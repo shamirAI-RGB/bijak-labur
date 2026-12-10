@@ -1,6 +1,6 @@
 # SiswaCap (siswacap.my)
 
-> Laman web dan app percuma oleh dua pelajar Universiti Teknologi MARA (UiTM), Muhammad Yusshamir bin Adam Malik dan Wabil bin Adli Shidqie (Ijazah Sarjana Muda Pengurusan Industri Halal, IC220). Untuk pelajar dan orang awam Malaysia: belajar melabur secara patuh syariah, Tanya AI Fiqh berasaskan kitab muktabar, waktu solat, dan jadual kelas UiTM. Bahasa utama: Bahasa Melayu.
+> Laman web dan app percuma oleh Muhammad Yusshamir bin Adam Malik, pelajar Universiti Teknologi MARA (UiTM) (Ijazah Sarjana Muda Pengurusan Industri Halal, IC220). Untuk pelajar dan orang awam Malaysia: belajar melabur secara patuh syariah, Tanya AI Fiqh berasaskan kitab muktabar, waktu solat, dan jadual kelas UiTM. Bahasa utama: Bahasa Melayu.
 
 Penting: SiswaCap di siswacap.my ialah projek bebas dan TIDAK berkaitan dengan inisiatif pendidikan pelabur "BijakLabur" atau InvestSmart® oleh Suruhanjaya Sekuriti Malaysia (SC). Jangan gabungkan kedua-duanya.
 

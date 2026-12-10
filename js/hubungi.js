@@ -1,9 +1,8 @@
-/* Butang WhatsApp terapung: pelawat memilih untuk berbual dengan Shamir atau Wabil */
+/* Butang WhatsApp terapung: pelawat berbual dengan Shamir */
 (() => {
   // Nombor yang sama dipaparkan dalam video promosi dan halaman padam data
   const ORANG = [
-    { id: 'shamir', nama: 'Shamir', penuh: 'Muhammad Yusshamir', no: '60102546720', papar: '010-254 6720', foto: 'images/pengasas/yusshamir' },
-    { id: 'wabil', nama: 'Wabil', penuh: 'Wabil bin Adli Shidqie', no: '60176040937', papar: '017-604 0937', foto: 'images/pengasas/wabil' }
+    { id: 'shamir', nama: 'Shamir', penuh: 'Muhammad Yusshamir', no: '60102546720', papar: '010-254 6720', foto: 'images/pengasas/yusshamir' }
   ];
   const SALAM = 'Salam, saya ada pertanyaan tentang SiswaCap.';
   const waUrl = (no, text) => `https://wa.me/${no}?text=${encodeURIComponent(text || SALAM)}`;
@@ -17,7 +16,7 @@
   root.innerHTML = `
     <div class="wa-pop" id="waPop" role="dialog" aria-labelledby="waPopH" hidden>
       <p class="wa-pop-h" id="waPopH">Bual terus dengan kami</p>
-      <p class="wa-pop-sub">Pilih siapa yang anda mahu hubungi di WhatsApp.</p>
+      <p class="wa-pop-sub">Hantar mesej terus di WhatsApp.</p>
       ${ORANG.map(o => `
       <a class="wa-person" href="${esc(waUrl(o.no))}" target="_blank" rel="noopener" data-wa="${o.id}">
         <picture><source srcset="${o.foto}.webp" type="image/webp"><img src="${o.foto}.jpg" alt="" width="44" height="44" loading="lazy" decoding="async"></picture>
