@@ -1140,17 +1140,17 @@ export default [
     await t.klik('#sqCopy');
     await t.ada('.toast', /^Soalan disalin$/);
     sama(await klip(page), 'Salam SiswaCap, saya Siti ada soalan.\n\nTopik: Maklum balas\nSoalan: Tambah jadual peperiksaan akhir.\n\n(Dihantar dari siswacap.my)', 'Teks disalin');
-    await t.klik('[data-sq-wa="60176040937"]');
+    await t.klik('[data-sq-wa="60102546720"]');
     const [url, sasar, ciri] = await page.evaluate(() => window.__dibuka);
     sama([sasar, ciri], ['_blank', 'noopener'], 'Tetingkap baharu');
     sama(decodeURIComponent(url.split('?text=')[1]), 'Salam SiswaCap, saya Siti ada soalan.\n\nTopik: Maklum balas\nSoalan: Tambah jadual peperiksaan akhir.\n\n(Dihantar dari siswacap.my)', 'Mesej WhatsApp');
-    padan(url, /^https:\/\/wa\.me\/60176040937\?text=/, 'Nombor Wabil');
+    padan(url, /^https:\/\/wa\.me\/60102546720\?text=/, 'Nombor Shamir');
     await t.ada('.toast', /WhatsApp dibuka/);
     sama(await nilai(page, '#sqTeks'), '', 'Soalan dikosongkan');
     // Butang WhatsApp terapung
     await t.klik('.wa-btn');
     await page.waitForSelector('#waPop:not([hidden])');
-    sama(await page.$$eval('.wa-person', a => a.map(x => x.getAttribute('href'))), ['https://wa.me/60102546720?text=Salam%2C%20saya%20ada%20pertanyaan%20tentang%20SiswaCap.', 'https://wa.me/60176040937?text=Salam%2C%20saya%20ada%20pertanyaan%20tentang%20SiswaCap.'], 'Pautan WhatsApp');
+    sama(await page.$$eval('.wa-person', a => a.map(x => x.getAttribute('href'))), ['https://wa.me/60102546720?text=Salam%2C%20saya%20ada%20pertanyaan%20tentang%20SiswaCap.'], 'Pautan WhatsApp');
     sama(await page.$eval('.wa-btn', b => b.getAttribute('aria-expanded')), 'true', 'aria-expanded');
     await page.keyboard.press('Escape');
     await page.waitForSelector('#waPop', { state: 'hidden' });

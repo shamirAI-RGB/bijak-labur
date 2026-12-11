@@ -185,8 +185,8 @@ kes.push({ kumpulan: 'Halaman', nama: 'Bahasa EN: placeholder textarea, rekod so
 
 const sama = (sebenar, jangka, apa) => { if (JSON.stringify(sebenar) !== JSON.stringify(jangka)) throw new Error(`${apa}: dijangka ${JSON.stringify(jangka)}, dapat ${JSON.stringify(sebenar)}`); };
 const pastikan = (syarat, mesej) => { if (!syarat) throw new Error(mesej); };
-// Servis YOUNIQUE VENTURES: selepas surat pengasas di Utama, pautan kaki laman, dan diterjemah ke EN
-kes.push({ kumpulan: 'Halaman', nama: 'Utama: bahagian Servis YOUNIQUE VENTURES selepas pengasas', langkah: async (t, page) => {
+// Servis SiswaCap: selepas surat pengasas di Utama, pautan kaki laman, dan diterjemah ke EN
+kes.push({ kumpulan: 'Halaman', nama: 'Utama: bahagian Servis SiswaCap selepas pengasas', langkah: async (t, page) => {
   await t.buka('#utama');
   pastikan(await page.$eval('.founders', s => s.nextElementSibling && s.nextElementSibling.matches('#servis')), 'Servis tidak terletak selepas pengasas');
   sama(await page.$$eval('#servis .sv-senarai h3', x => x.map(h => h.textContent)), ['Bina laman web dengan AI', 'Kelas buat video dengan AI'], 'Senarai servis');

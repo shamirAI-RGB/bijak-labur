@@ -79,7 +79,7 @@
       </div>
     </div>
     <div class="xb-kata">
-      <p class="xb-besar">Dibina oleh <b>dua pelajar IC220 UiTM</b> yang pernah keliru tentang saham halal dan waktu solat, <b>untuk siswa seperti anda</b>: belajar, melabur dan beribadah dalam satu app yang jujur dan percuma.</p>
+      <p class="xb-besar">Dibina oleh <b>seorang pelajar IC220 UiTM</b> yang pernah keliru tentang saham halal dan waktu solat, <b>untuk siswa seperti anda</b>: belajar, melabur dan beribadah dalam satu app yang jujur dan percuma.</p>
       <div class="xb-dua">
         <button type="button" class="xb-video" data-xb-taklimat>
           <span class="xb-play" aria-hidden="true">${icon('play')}</span>
@@ -88,7 +88,7 @@
         </button>
         <figure class="xb-saksi">
           <img src="images/pengasas/yusshamir.webp" alt="" width="48" height="60" loading="lazy" decoding="async">
-          <figcaption><b>Yusshamir</b><span>Pengasas bersama · IC220 UiTM</span></figcaption>
+          <figcaption><b>Yusshamir</b><span>Pengasas · IC220 UiTM</span></figcaption>
           <blockquote>"Halal bukan sekadar makanan. Ia juga cara kita mencari rezeki, mengurus wang dan menjalani hari. Jadi kami himpunkan semuanya dalam satu app percuma."</blockquote>
           <a href="tentang.html" class="xb-saksi-link">Tentang kami ${icon('chev')}</a>
         </figure>

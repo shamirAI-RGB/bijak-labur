@@ -1,4 +1,4 @@
-/* SiswaCap: bahagian "Servis YOUNIQUE VENTURES" di halaman utama (selepas pengasas) dan servis.html.
+/* SiswaCap: bahagian "Servis SiswaCap" di halaman utama (selepas pengasas) dan servis.html.
    Rupa mengikut token tema (Hitam/Putih); nombor merah takwim seperti bahagian lain. */
 .sv-blok { margin: 34px 0 18px; padding-top: 18px; border-top: 3px double var(--rule); scroll-margin-top: 70px; }
 .sv-kepala { max-width: 760px; margin-bottom: 16px; }

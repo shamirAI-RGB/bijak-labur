@@ -85,7 +85,7 @@
     { t: 'Komuniti pelajar', s: 'Rakan dan acara', h: '#komuniti', ic: 'chat', k: 'komuniti rakan acara forum' },
     { t: 'Audit Halal', s: 'Senarai semak skim pensijilan', h: '#halal', ic: 'shield', k: 'halal audit jakim pensijilan senarai semak' },
     { t: 'Premium', s: 'Pelan dan ciri Premium', h: '#premium', ic: 'star', k: 'premium bayar langgan pelan' },
-    { t: 'Ruang soalan', s: 'Hubungi Shamir dan Wabil', h: '#soalan', ic: 'mail', k: 'soalan hubungi whatsapp emel bantuan' },
+    { t: 'Ruang soalan', s: 'Hubungi Shamir', h: '#soalan', ic: 'mail', k: 'soalan hubungi whatsapp emel bantuan' },
     { t: 'Profil', s: 'Nama panggilan dan tetapan', h: '#ibadah/profil', ic: 'user', k: 'profil nama tetapan akaun' },
     { t: 'Peta Jalan 3D', s: 'Peta Malaysia dengan navigasi', h: 'peta.html', ic: 'compass', k: 'peta map jalan navigasi 3d', luar: true },
     { t: 'Tentang kami', s: 'Pengasas dan misi', h: 'tentang.html', ic: 'help', k: 'tentang pengasas siapa kami', luar: true },
