@@ -340,7 +340,7 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
         notified = store.get('notified', {});
         if (now >= d[k] && now - d[k] < 120 && !notified[key]) {
           notified = { [key]: 1 }; store.set('notified', notified);
-          if (notifOn) Notify.show(`Telah masuk waktu ${n}`, `${fmtT(d[k])} · ${zoneInfo().daerah}`);
+          if (notifOn) Notify.show(`Telah masuk waktu ${n}`, `${fmtT(d[k])} · ${zoneInfo().daerah}`, `azan-${k}`);
           if (azanSound) Azan.play(`Azan ${n} · ${zoneInfo().daerah.split(',')[0]}`);
         }
       }
@@ -397,7 +397,7 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
       notifOn = await Notify.request(); store.set('azanNotif', notifOn); paintSwitch();
       azanOff = azanOff.filter(x => x !== k);
     } else azanOff = azanOff.includes(k) ? azanOff.filter(x => x !== k) : [...azanOff, k];
-    store.set('azanOff', azanOff); listSig = ''; tick(); scheduleNative();
+    store.set('azanOff', azanOff); listSig = ''; tick(); scheduleNative(); segerak();
     const n = MAIN.find(p => p[0] === k)[1];
     toast(azanOff.includes(k) ? `Azan ${n} dimatikan` : `Azan ${n} diaktifkan`);
   });
@@ -503,7 +503,7 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
     zone = z; store.set('zone', zone);
     if (c) { city = c; store.set('solatCity', c); }
     setTZ(isGL() ? city.tz : 'Asia/Kuala_Lumpur');
-    month = nextMonth = null; renderZones(); load();
+    month = nextMonth = null; renderZones(); load(); segerak();
   }
   $('#zoneSel').addEventListener('change', e => {
     if (e.target.value === '__dunia') { renderZones(); openCity(); return; }
@@ -567,9 +567,19 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
     }, () => toast('Kebenaran lokasi ditolak.'), { timeout: 15000, maximumAge: 600000 });
   });
   const native = () => !!plugin('LocalNotifications');
+  // Segerakkan langganan Web Push dengan zon, loceng waktu dan suis peringatan (tidak berbuat apa-apa dalam app asli)
+  const segerak = () => { if (window.AzanPush && !native()) AzanPush.sync({ on: notifOn, zon: zone, mati: azanOff }); };
   const paintSwitch = () => {
     $('#notifBtn').setAttribute('aria-checked', String(notifOn));
-    $('#notifSub').textContent = notifOn ? 'Aktif untuk zon ' + zone + '. Tekan loceng untuk setiap waktu.' : 'Notifikasi apabila masuk waktu';
+    // Pelayar dan PWA: notifikasi latar belakang melalui Web Push (js/azan-push.js, pelayan azan.siswacap.my)
+    const st = window.AzanPush && !native() ? AzanPush.status() : 'mati';
+    $('#notifSub').textContent = !notifOn ? 'Notifikasi apabila masuk waktu'
+      : st === 'aktif' ? 'Aktif untuk zon anda, termasuk apabila SiswaCap ditutup.'
+      : st === 'perlu-pasang' ? 'Di iPhone, pasang SiswaCap ke Skrin Utama dahulu (Kongsi, Tambah ke Skrin Utama) supaya notifikasi sampai apabila app ditutup.'
+      : st === 'zon' ? 'Notifikasi hanya semasa laman dibuka. Notifikasi latar belakang hanya untuk zon Malaysia.'
+      : st === 'ralat' ? 'Notifikasi latar belakang belum dapat diaktifkan. Cuba hidupkan semula sebentar lagi.'
+      : 'Aktif untuk zon ' + zone + '. Tekan loceng untuk setiap waktu.';
+    $('#notifUji').classList.toggle('hidden', !(notifOn && st === 'aktif'));
     $('#azanBtn').setAttribute('aria-checked', String(azanSound));
     $('#azanSub').textContent = !azanSound ? 'Azan tidak dimainkan'
       : native() ? (notifOn ? 'Azan berbunyi walaupun app ditutup' : 'Hidupkan peringatan di atas supaya azan berbunyi walaupun app ditutup')
@@ -589,7 +599,11 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
   $('#notifBtn').addEventListener('click', async () => {
     if (notifOn) notifOn = false;
     else { notifOn = await Notify.request(); if (notifOn) toast('Peringatan waktu solat diaktifkan'); }
-    store.set('azanNotif', notifOn); paintSwitch(); scheduleNative();
+    store.set('azanNotif', notifOn); paintSwitch(); scheduleNative(); segerak();
+  });
+  $('#notifUji').addEventListener('click', async () => {
+    try { await AzanPush.uji(); toast('Notifikasi ujian dihantar. Ia sampai dalam beberapa saat.', 4000); }
+    catch { toast('Notifikasi ujian gagal. Cuba lagi.', 4000); }
   });
 
   (async () => {
@@ -600,7 +614,8 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
       } catch {}
     }
   })();
-  renderZones(); paintSwitch(); load(); zonGPS();
+  renderZones(); paintSwitch(); load(); zonGPS(); segerak();
+  document.addEventListener('azanpush', paintSwitch);
   let lastDay = partsKL(new Date()).day;
   setInterval(() => {
     const p = partsKL(new Date());

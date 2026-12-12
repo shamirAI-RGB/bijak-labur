@@ -90,6 +90,12 @@ await check('kritikal', 'Jadual UiTM', async () => {
   if (!d.code) throw new Error('tiada sesi');
   return d.label || d.code;
 });
+await check('amaran', 'Notifikasi azan (Web Push)', async () => {
+  const d = await json('https://azan.siswacap.my/', H);
+  if (!d.ok) throw new Error('tidak aktif');
+  const k = await json('https://azan.siswacap.my/kunci', H);
+  if (!/^[A-Za-z0-9_-]{87}$/.test(k.awam || '')) throw new Error('kunci VAPID tiada');
+});
 await check('kritikal', 'Kedai nota', async () => {
   const d = await json('https://nota.siswacap.my/notes', H);
   return `${(d.notes || []).length} nota`;

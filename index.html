@@ -2,7 +2,7 @@
 <html lang="ms">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://s3.tradingview.com https://apis.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://fiqh.siswacap.my https://nota.siswacap.my https://bijak-labur-premium.khanz-amir.workers.dev https://tile.openstreetmap.org https://tiles.openfreemap.org https://archive.org https://*.archive.org; font-src 'self' data:; connect-src 'self' https://tiles.openfreemap.org https://s3.amazonaws.com https://server.arcgisonline.com https://tile.openstreetmap.org https://api.aladhan.com https://geocoding-api.open-meteo.com https://api.bigdatacloud.net https://data-api.binance.vision wss://data-stream.binance.vision https://api.coingecko.com https://api.waktusolat.app https://api.alquran.cloud https://api.quran.com https://cdn.jsdelivr.net https://ms.wikipedia.org https://en.wikipedia.org https://open.er-api.com https://api.semanticscholar.org https://doaj.org https://www.ebi.ac.uk https://bijak-labur-premium.khanz-amir.workers.dev https://jadual.siswacap.my https://nota.siswacap.my https://fiqh.siswacap.my https://pusat.siswacap.my https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; media-src 'self' blob: data: https://cdn.islamic.network; frame-src https://*.tradingview.com https://*.tradingview-widget.com https://*.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://s3.tradingview.com https://apis.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://fiqh.siswacap.my https://nota.siswacap.my https://bijak-labur-premium.khanz-amir.workers.dev https://tile.openstreetmap.org https://tiles.openfreemap.org https://archive.org https://*.archive.org; font-src 'self' data:; connect-src 'self' https://tiles.openfreemap.org https://s3.amazonaws.com https://server.arcgisonline.com https://tile.openstreetmap.org https://api.aladhan.com https://geocoding-api.open-meteo.com https://api.bigdatacloud.net https://data-api.binance.vision wss://data-stream.binance.vision https://api.coingecko.com https://api.waktusolat.app https://api.alquran.cloud https://api.quran.com https://cdn.jsdelivr.net https://ms.wikipedia.org https://en.wikipedia.org https://open.er-api.com https://api.semanticscholar.org https://doaj.org https://www.ebi.ac.uk https://bijak-labur-premium.khanz-amir.workers.dev https://jadual.siswacap.my https://nota.siswacap.my https://fiqh.siswacap.my https://pusat.siswacap.my https://azan.siswacap.my https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; media-src 'self' blob: data: https://cdn.islamic.network; frame-src https://*.tradingview.com https://*.tradingview-widget.com https://*.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>SiswaCap (Siswa Capital) · Belajar Melabur Saham &amp; Kripto, Waktu Solat Malaysia</title>
@@ -615,7 +615,7 @@
 
           <div class="card toggle-row">
             <span class="sc-ico"><svg class="ic"><use href="#i-bell"/></svg></span>
-            <div class="sc-body"><div class="sc-title">Peringatan waktu solat</div><div class="sc-sub" id="notifSub">Notifikasi apabila masuk waktu</div></div>
+            <div class="sc-body"><div class="sc-title">Peringatan waktu solat</div><div class="sc-sub" id="notifSub">Notifikasi apabila masuk waktu</div><button type="button" class="azan-uji hidden" id="notifUji"><svg class="ic"><use href="#i-bell"/></svg>Hantar notifikasi ujian</button></div>
             <button class="switch" id="notifBtn" role="switch" aria-checked="false" aria-label="Peringatan waktu solat"><span></span></button>
           </div>
 
@@ -929,6 +929,7 @@
   <script src="js/bukupesanan.js" defer></script>
   <script src="js/demo.js" defer></script>
   <script src="js/saringan.js" defer></script>
+  <script src="js/azan-push.js" defer></script>
   <script src="js/solat.js" defer></script>
   <script src="js/quran-src.js" defer></script>
   <script src="js/ibadah-data.js" defer></script>
