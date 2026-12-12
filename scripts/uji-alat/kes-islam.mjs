@@ -148,7 +148,7 @@ const pushPalsu = (page, { iPhone = false } = {}) => page.addInitScript(iph => {
   window.__panggil = []; window.__sub = null;
   const buat = () => ({
     endpoint: 'https://fcm.googleapis.com/fcm/send/ujian-endpoint-1234567890abcdef', options: { applicationServerKey: null },
-    toJSON() { return { endpoint: this.endpoint, keys: { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' } }; },
+    toJSON() { return { endpoint: this.endpoint, keys: { p256dh: 'p256dh-ujian-palsu', auth: 'auth-ujian-palsu' }   /* nilai rekaan berentropi rendah supaya Gitleaks tidak menandanya */ }; },
     unsubscribe: async () => { window.__panggil.push('unsubscribe'); window.__sub = null; return true; }
   });
   const reg = { pushManager: { getSubscription: async () => window.__sub, subscribe: async o => { window.__panggil.push(['subscribe', o.userVisibleOnly]); return (window.__sub = buat()); } }, showNotification: async () => {} };
