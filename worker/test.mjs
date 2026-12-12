@@ -125,6 +125,9 @@ r = await call('/checkout', { plan: 'lengkap', period: 'm1', name: 'Ali Abu', em
 assert.equal(r.status, 502); assert.match(d.error, /KEY-DID-NOT-EXIST/);
 tpReply = null;
 assert.equal((await call('/checkout', { plan: 'emas', period: 'y1', name: 'A b', email: 'a@b.co', phone: '0123456789' })).status, 400);
+// Kunci prototaip bukan pelan atau tempoh yang sah
+for (const [plan, period] of [['constructor', 'y1'], ['__proto__', 'y1'], ['toString', 'm1'], ['lengkap', 'constructor'], ['lengkap', '__proto__'], ['hasOwnProperty', 'hasOwnProperty']])
+  assert.equal((await call('/checkout', { plan, period, name: 'A b', email: 'a@b.co', phone: '0123456789' })).status, 400, `${plan}/${period}`);
 assert.equal((await call('/checkout', { plan: 'lengkap', period: 'm1', name: 'A b', email: 'bukan-emel', phone: '0123456789' })).status, 400);
 // Pelan lama tidak lagi dijual
 assert.equal((await call('/checkout', { plan: 'pelajar', period: 'm1', name: 'A b', email: 'a@b.co', phone: '0123456789' })).status, 400);
@@ -191,6 +194,8 @@ assert.equal(r.headers.get('access-control-allow-origin'), 'https://shamirai-rgb
 assert.ok(ssml.includes('ms-MY-YasminNeural') && ssml.includes('+20%') && ssml.includes('&lt;pagi&gt; &amp; &quot;salam&quot;'), ssml);
 r = await tts('t=வணக்கம்&v=ta-m', undefined, envT); assert.equal(r.status, 200); assert.ok(ssml.includes('ta-MY-SuryaNeural'));
 assert.equal((await tts('t=Hai&v=fr-f', undefined, envT)).status, 400);
+assert.equal((await tts('t=Hai&v=constructor', undefined, envT)).status, 400);
+assert.equal((await tts('t=Hai&v=ms-f&r=constructor', undefined, envT)).status, 400);
 assert.equal((await tts('t=' + 'a'.repeat(301) + '&v=ms-f', undefined, envT)).status, 400);
 assert.equal((await tts('t=Hai&v=ms-f', 'https://jahat.example', envT)).status, 403);
 

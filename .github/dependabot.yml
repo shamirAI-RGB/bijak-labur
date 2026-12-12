@@ -1,0 +1,20 @@
+# Kemas kini kebergantungan dan GitHub Actions secara automatik (PR dibuka mingguan; pemilik menyemak dan merge).
+# Tindakan GitHub dipin pada SHA komit; Dependabot mencadangkan SHA baharu apabila ada versi baharu.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /worker-fiqh
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /worker-pusat
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5

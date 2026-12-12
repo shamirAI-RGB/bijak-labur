@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import worker, { peranti, kerjaBerjadual, prosesTelegram } from './src/app.js';
 import { Pusat, hariMY } from './src/pusat.js';
 import { pecah, webhookSecret, samaRahsia } from './src/telegram.js';
-import { ALAT, alatGemini, alatClaude, arahanPantas, jawab, namaLaluan } from './src/agen.js';
+import { ALAT, alatGemini, alatClaude, arahanPantas, jawab, namaLaluan, bacaLaman } from './src/agen.js';
 
 /* ---------- Durable Object palsu (SQLite dalam memori) ---------- */
 const db = new DatabaseSync(':memory:');
@@ -238,6 +238,17 @@ assert.equal(r.status, 200);
 j = await (await call('/papan', { headers: { authorization: 'Bearer ' + KEY } })).json();
 assert.equal(+j.tokenPenyedia.find(x => x.penyedia === 'deepseek').kos.toFixed(4), 0.1848, '200k tanpa cache x USD0.30 + 800k cache x USD0.006 + 100k keluar x USD1.20');
 
+// Agen hanya membaca siswacap.my dan subdomainnya (bukan domain lama yang sudah dipadam, atau hos luar), dan tidak mengikut pelencongan
+for (const u of ['https://bijaklabur.my/', 'https://nota.bijaklabur.my/', 'https://shamirai-rgb.github.io/bijak-labur/', 'https://evil.example/', 'https://siswacap.my.evil.example/', 'http://siswacap.my/', 'https://evilsiswacap.my/'])
+  assert.match((await bacaLaman(env, u)).error || '', /Hanya laman dan pelayan SiswaCap|URL tidak sah/, u);
+assert.equal((await bacaLaman(env, 'https://nota.siswacap.my/notes')).status, 200);
+{
+  const asal = globalThis.fetch; let pilihan = null;
+  globalThis.fetch = async (u, init) => { pilihan = init; return new Response(null, { status: 302, headers: { location: 'https://evil.example/' } }); };
+  const r = await bacaLaman(env, 'https://siswacap.my/x');
+  assert.equal(pilihan.redirect, 'manual'); assert.equal(r.status, 302); assert.match(r.teks, /tidak diikuti/);
+  globalThis.fetch = asal;
+}
 // Tanpa token Telegram, webhook 503 dan cron senyap
 const env2 = { ...env, TELEGRAM_BOT_TOKEN: '' };
 assert.equal((await worker.fetch(new Request(B + '/telegram', { method: 'POST', body: '{}' }), env2, ctx)).status, 503);

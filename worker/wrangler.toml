@@ -5,7 +5,8 @@ compatibility_date = "2026-09-01"
 
 [vars]
 SITE_URL = "https://siswacap.my/"
-ALLOWED_ORIGINS = "https://siswacap.my,https://www.siswacap.my,https://bijaklabur.my,https://www.bijaklabur.my,https://shamirai-rgb.github.io,capacitor://localhost,https://localhost"
+# Hanya laman dan app SiswaCap. Jangan tambah domain yang tidak dikawal pemilik (domain lama bijaklabur.my dipadam dan boleh didaftar semula oleh orang lain).
+ALLOWED_ORIGINS = "https://siswacap.my,https://www.siswacap.my,capacitor://localhost,https://localhost"
 # Tukar ke https://dev.toyyibpay.com untuk ujian sandbox
 TOYYIBPAY_BASE = "https://toyyibpay.com"
 # Projek Firebase untuk log masuk (Tetapan projek > Umum). Kunci API web ini memang awam.

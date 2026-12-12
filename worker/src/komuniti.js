@@ -477,6 +477,6 @@ export async function handleKomuniti(req, env, path, authed) {
     for (const key of [`u:${who.uid}`, `ip:${req.headers.get('cf-connecting-ip') || 'x'}`])
       if (!(await env.KOMUNITI_LIMIT.limit({ key })).success) return { status: 429, data: { error: 'Terlalu banyak permintaan. Cuba lagi sebentar.' } };
   }
-  const r = await stub(env).fetch('https://komuniti/', { method: 'POST', body: JSON.stringify({ op, uid: who.uid, nama: who.claims.name || (who.claims.email || '').split('@')[0], data }) });
+  const r = await stub(env).fetch('https://komuniti/', { method: 'POST', body: JSON.stringify({ op, uid: who.uid, nama: who.claims.name || `Pengguna ${String(who.uid).slice(-4).toUpperCase()}`, data }) });
   return { status: r.status, data: await r.json() };
 }

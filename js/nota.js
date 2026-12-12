@@ -217,8 +217,8 @@
       </form>` : ''}
       ${S.tab === 'kunci' ? `<form id="ntKey" class="nt-form nt-key">
         <p class="nt-hint">Kunci pemilik ialah kata laluan ruang ini. Simpan di tempat selamat dan jangan kongsikan. Selepas ditukar, peranti lain perlu log masuk semula dengan kunci baharu.</p>
-        <div class="field"><label for="ntNewKey">Kunci baharu (sekurang-kurangnya 12 aksara)</label><input id="ntNewKey" type="password" minlength="12" autocomplete="new-password" required></div>
-        <div class="field"><label for="ntNewKey2">Ulang kunci baharu</label><input id="ntNewKey2" type="password" minlength="12" autocomplete="new-password" required></div>
+        <div class="field"><label for="ntNewKey">Kunci baharu (sekurang-kurangnya 20 aksara)</label><input id="ntNewKey" type="password" minlength="20" autocomplete="new-password" required></div>
+        <div class="field"><label for="ntNewKey2">Ulang kunci baharu</label><input id="ntNewKey2" type="password" minlength="20" autocomplete="new-password" required></div>
         <button class="btn" type="submit">${icon('lock')}Tukar kunci</button>
       </form>` : ''}
     </section>`;
@@ -255,9 +255,10 @@
         const btn = $('button[type=submit]', d); btn.disabled = true;
         S.key = $('#ntLoginKey', d).value.trim();
         try {
-          await api('/admin/check');
+          const c = await api('/admin/check');
           store.set('nota_key', S.key);
           d.close(); toast('Log masuk sebagai pemilik.'); load();
+          if (c && c.lemah) toast('Kunci pemilik anda masih menggunakan cincang lama yang terdedah dalam repo. Tukar sekarang di tab Kunci (sekurang-kurangnya 20 aksara).', 12000);
         } catch (err) {
           S.key = '';
           const el = $('#ntLoginErr', d); el.textContent = err.message.includes('Kunci') ? 'Kunci pemilik salah.' : err.message; el.classList.remove('hidden');
