@@ -23,6 +23,8 @@ export const PLANS = {
   lengkap: { name: 'Premium', m1: 690, y1: 4900 }
 };
 export const PERIODS = { m1: { days: 30, label: '30 Hari' }, y1: { days: 365, label: '1 Tahun' } };
+// Cari kunci milik sendiri sahaja: PLANS['constructor'] atau PERIODS['__proto__'] tidak boleh dianggap pelan atau tempoh yang sah
+export const ownKey = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined;
 
 const SEC = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
 const json = (data, status, headers) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...SEC, ...headers } });
@@ -56,7 +58,7 @@ async function checkout(req, env, url) {
   if (env.CHECKOUT_LIMIT && !(await env.CHECKOUT_LIMIT.limit({ key: who.uid })).success)
     return { status: 429, data: { error: 'Terlalu banyak permintaan. Cuba lagi sebentar.' } };
   const b = await req.json().catch(() => ({}));
-  const plan = PLANS[b.plan], period = PERIODS[b.period];
+  const plan = ownKey(PLANS, b.plan), period = ownKey(PERIODS, b.period);
   const name = String(b.name || '').replace(/[^\p{L}\p{N} .'@-]/gu, '').trim().slice(0, 60);
   const email = cleanEmail(b.email);
   const phone = String(b.phone || '').replace(/\D/g, '');
@@ -131,6 +133,7 @@ async function claim(req, env) {
   // Hanya akaun yang mencipta bil boleh menuntutnya (kod bil boleh terdedah dalam pautan /return)
   if (rec.data.by && rec.data.by !== who.uid) return { status: 403, data: { error: 'Bil ini dicipta oleh akaun lain. Log masuk dengan akaun yang membuat pembayaran.' } };
   const { plan, period, sen } = rec.data;
+  if (!ownKey(PERIODS, period)) return { status: 400, data: { error: 'Rekod bil tidak sah.' } };
   const tx = await toyyib(env, 'getBillTransactions', { billCode: code });
   const list = Array.isArray(tx) ? tx : [];
   const paid = list.find(t => String(t.billpaymentStatus) === '1');
@@ -171,7 +174,7 @@ async function tts(req, env, url, h) {
   // Hanya laman dan app SiswaCap (elak orang lain menghabiskan kuota)
   if (!h['access-control-allow-origin']) return json({ error: 'Tidak dibenarkan.' }, 403, h);
   const text = String(url.searchParams.get('t') || '').replace(/\s+/g, ' ').trim();
-  const v = TTS_VOICES[url.searchParams.get('v')], rate = TTS_RATES[url.searchParams.get('r') || '1'];
+  const v = ownKey(TTS_VOICES, url.searchParams.get('v')), rate = ownKey(TTS_RATES, url.searchParams.get('r') || '1');
   if (!text || text.length > 300 || !v || !rate) return json({ error: 'Permintaan tidak sah.' }, 400, h);
 
   const key = new Request(`${url.origin}/tts-cache?v=${v[1]}&r=${rate}&t=${encodeURIComponent(text)}`);

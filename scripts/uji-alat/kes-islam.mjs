@@ -85,7 +85,19 @@ const HADIS = { 'ara-4093': 'حَدَّثَنَا مُحَمَّدُ بْنُ ا
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGNQTX6NFTEMLQkADGRcwcht3uAAAAAASUVORK5CYII=', 'base64');
 
 /* ---------- Data contoh API luar untuk kumpulan ini ---------- */
+/* Pelayan azan (Web Push): setiap permintaan direkod dalam globalThis.__azan; menjawab CORS (termasuk pra-penerbangan) */
+globalThis.__azan = [];
+const azanApi = (u, req) => {
+  const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'content-type': 'application/json' };
+  if (req.method() === 'OPTIONS') return new Response(null, { status: 204, headers: h });
+  const path = new URL(u).pathname;
+  let b = null; try { b = JSON.parse(req.postData() || 'null'); } catch {}
+  globalThis.__azan.push({ path, kaedah: req.method(), badan: b });
+  if (path === '/kunci') return new Response(JSON.stringify({ awam: 'B'.repeat(87) }), { status: 200, headers: h });
+  return new Response(JSON.stringify({ ok: true }), { status: 200, headers: h });
+};
 export const fixture = [
+  [/^https:\/\/azan\.siswacap\.my\//, azanApi],
   [/^https:\/\/api\.waktusolat\.app\/v2\/solat\/([A-Z]{3}\d{2})\?year=(\d{4})&month=(\d{1,2})/, u => { const [, z, y, m] = u.match(/solat\/(\w+)\?year=(\d+)&month=(\d+)/); return bulanSolat(z, +y, +m); }],
   // Lokasi -> zon JAKIM: di Malaysia sahaja; di luar Malaysia pelayan memulangkan 404
   [/^https:\/\/api\.waktusolat\.app\/zones\/-?[\d.]+\/-?[\d.]+/, u => { const [lat, lon] = u.split('/zones/')[1].split('/').map(Number);
@@ -131,6 +143,19 @@ export const fixture = [
 const lompat = (page, hash) => page.evaluate(h => { location.hash = h; }, hash);
 const masa = (page, iso = SEKARANG) => page.clock.setFixedTime(new Date(iso));
 // Audio azan/bacaan tidak dibunyikan: setiap main() dibisukan dahulu
+/* Pelayar palsu dengan Web Push: service worker disekat dalam ujian, jadi pushManager dipalsukan. Panggilan direkod dalam window.__panggil. */
+const pushPalsu = (page, { iPhone = false } = {}) => page.addInitScript(iph => {
+  window.__panggil = []; window.__sub = null;
+  const buat = () => ({
+    endpoint: 'https://fcm.googleapis.com/fcm/send/ujian-endpoint-1234567890abcdef', options: { applicationServerKey: null },
+    toJSON() { return { endpoint: this.endpoint, keys: { p256dh: 'p256dh-ujian-palsu', auth: 'auth-ujian-palsu' }   /* nilai rekaan berentropi rendah supaya Gitleaks tidak menandanya */ }; },
+    unsubscribe: async () => { window.__panggil.push('unsubscribe'); window.__sub = null; return true; }
+  });
+  const reg = { pushManager: { getSubscription: async () => window.__sub, subscribe: async o => { window.__panggil.push(['subscribe', o.userVisibleOnly]); return (window.__sub = buat()); } }, showNotification: async () => {} };
+  Object.defineProperty(navigator, 'serviceWorker', { value: { ready: Promise.resolve(reg), register: async () => reg, controller: null, addEventListener() {} }, configurable: true });
+  if (iph) Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148', configurable: true });
+}, iPhone);
+const tungguAzan = async (page, syarat, apa) => { for (let i = 0; i < 60; i++) { if (syarat(globalThis.__azan)) return; await page.waitForTimeout(100); } throw new Error(`Azan: ${apa}; direkod ${JSON.stringify(globalThis.__azan.map(x => [x.path, x.badan && x.badan.zon, x.badan && x.badan.solat]))}`); };
 const senyap = page => page.addInitScript(() => { const p = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.muted = true; return p.call(this); }; });
 async function tiadaLimpahan(page) {
   const [w, v] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
@@ -405,6 +430,66 @@ const KES = [
     await t.ada('#notifSub', /^Aktif untuk zon WLY01\./);
     sama(await page.$eval('#notifBtn', b => b.getAttribute('aria-checked')), 'true', 'Suis peringatan');
     sama(await page.$$eval('.pr-bell', bs => bs.map(b => b.getAttribute('aria-pressed'))), ['true', 'true', 'true', 'false', 'true'], 'Loceng ikut peringatan (Maghrib kekal mati)');
+  } },
+
+  { kumpulan: K, nama: 'Waktu Solat: notifikasi latar belakang (Web Push) didaftar, mengikut zon dan loceng, diuji dan dibatalkan', langkah: async (t, page) => {
+    await masa(page); await senyap(page); await pushPalsu(page);
+    await page.context().grantPermissions(['notifications']);
+    globalThis.__azan = [];
+    await t.buka('#solat');
+    pastikan(await page.evaluate(() => !!(window.AzanPush && AzanPush.sokong())), 'Web Push sepatutnya disokong');
+    // Hidupkan peringatan: langganan didaftar dengan zon dan kelima-lima waktu
+    await t.klik('#notifBtn');
+    await t.ada('#notifSub', /^Aktif untuk zon anda, termasuk apabila SiswaCap ditutup\.$/);
+    let langgan = globalThis.__azan.filter(x => x.path === '/langgan');
+    sama(langgan.length, 1, 'Satu pendaftaran');
+    sama([langgan[0].badan.zon, langgan[0].badan.solat, langgan[0].badan.endpoint.startsWith('https://fcm.googleapis.com/'), Object.keys(langgan[0].badan.keys).sort()], ['WLY01', 31, true, ['auth', 'p256dh']], 'Badan /langgan');
+    sama(await page.evaluate(() => window.__panggil), [['subscribe', true]], 'userVisibleOnly diminta');
+    pastikan(globalThis.__azan.some(x => x.path === '/kunci'), 'Kunci VAPID tidak diambil');
+    // Butang uji
+    await t.ada('#notifUji', /Hantar notifikasi ujian/);
+    await t.klik('#notifUji');
+    await t.ada('.toast', /^Notifikasi ujian dihantar/);
+    pastikan(globalThis.__azan.some(x => x.path === '/uji' && x.badan.endpoint.includes('ujian-endpoint')), 'Ujian tidak dihantar');
+    // Loceng Subuh dimatikan: daftar semula dengan 30 (tanpa bit Subuh)
+    await t.klik('.pr-bell[data-k="fajr"]');
+    await tungguAzan(page, a => a.filter(x => x.path === '/langgan').length === 2, 'daftar semula selepas loceng');
+    sama(globalThis.__azan.filter(x => x.path === '/langgan')[1].badan.solat, 30, 'Subuh dimatikan = 30');
+    // Tukar zon
+    await page.selectOption('#zoneSel', 'JHR02');
+    await tungguAzan(page, a => a.filter(x => x.path === '/langgan').length === 3, 'daftar semula selepas tukar zon');
+    sama(globalThis.__azan.filter(x => x.path === '/langgan')[2].badan.zon, 'JHR02', 'Zon baharu');
+    sama(await page.evaluate(() => window.__panggil.filter(x => x === 'unsubscribe').length), 0, 'Langganan yang sama digunakan semula, bukan dilanggan semula');
+    // Matikan peringatan: langganan dibatalkan di pelayan dan pelayar
+    await t.klik('#notifBtn');
+    await t.ada('#notifSub', /^Notifikasi apabila masuk waktu$/);
+    await tungguAzan(page, a => a.some(x => x.path === '/batal'), 'batal');
+    sama(globalThis.__azan.find(x => x.path === '/batal').badan.endpoint.startsWith('https://fcm.googleapis.com/'), true, 'Badan /batal');
+    sama(await page.evaluate(() => window.__panggil.includes('unsubscribe')), true, 'Pelayar dinyahlanggan');
+    pastikan(await page.$eval('#notifUji', e => e.classList.contains('hidden')), 'Butang uji sepatutnya tersembunyi');
+  } },
+
+  { kumpulan: K, nama: 'Waktu Solat: bandar luar negara tidak mendaftar Web Push dan diberi penjelasan', langkah: async (t, page) => {
+    await masa(page); await senyap(page); await pushPalsu(page);
+    await page.context().grantPermissions(['notifications']);
+    globalThis.__azan = [];
+    await t.buka('#solat');
+    // Zon luar Malaysia (GL): notifikasi latar belakang tidak disokong, dengan penjelasan
+    await page.evaluate(() => { localStorage.setItem('bl_zone', '"GL"'); localStorage.setItem('bl_solatCity', JSON.stringify({ name: 'London', country: 'United Kingdom', lat: 51.50853, lon: -0.12574, tz: 'Europe/London' })); localStorage.setItem('bl_azanNotif', 'true'); });
+    await page.reload(); await page.waitForSelector('#notifBtn');
+    await t.ada('#notifSub', /^Notifikasi hanya semasa laman dibuka\. Notifikasi latar belakang hanya untuk zon Malaysia\.$/);
+    sama(globalThis.__azan.filter(x => x.path === '/langgan').length, 0, 'Tiada pendaftaran untuk zon luar negara');
+  } },
+
+  { kumpulan: K, nama: 'Waktu Solat: iPhone yang belum dipasang ke Skrin Utama diberi panduan', langkah: async (t, page) => {
+    await masa(page); await senyap(page); await pushPalsu(page, { iPhone: true });
+    await page.context().grantPermissions(['notifications']);
+    globalThis.__azan = [];
+    await t.buka('#solat');
+    await t.klik('#notifBtn');
+    await t.ada('#notifSub', /^Di iPhone, pasang SiswaCap ke Skrin Utama dahulu/);
+    await page.waitForTimeout(800);
+    sama(globalThis.__azan.filter(x => x.path === '/langgan').length, 0, 'Tiada pendaftaran sebelum dipasang');
   } },
 
   { kumpulan: K, nama: 'Takwim Siswa: hari Jumaat dicetak merah', langkah: async (t, page) => {

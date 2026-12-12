@@ -46,11 +46,12 @@ const Notify = {
     if (plugin('LocalNotifications')) return true;
     return 'Notification' in window && Notification.permission === 'granted';
   },
-  show(title, body) {
+  show(title, body, tag) {
     const LN = plugin('LocalNotifications');
     if (LN) { LN.schedule({ notifications: [{ id: Math.floor(Math.random() * 1e9), title, body }] }).catch(() => toast(title)); return; }
     if (!this.granted()) { toast(`${title}. ${body}`, 5000); return; }
-    const opts = { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' };
+    // tag yang sama dengan notifikasi tolakan (azan-fajr dan lain-lain) menggantikannya, jadi tiada dua notifikasi bagi satu waktu
+    const opts = { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', ...(tag ? { tag } : {}) };
     if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, opts));
     else { try { new Notification(title, opts); } catch { toast(`${title}. ${body}`, 5000); } }
   }

@@ -85,7 +85,7 @@
         e.preventDefault();
         const btn = $('button[type=submit]', d); btn.disabled = true;
         store.set('nota_key', $('#pmKey', d).value.trim());
-        try { await api('/admin/check'); d.close(); toast('Log masuk sebagai pemilik.'); paintEntry(); then && then(); }
+        try { const c = await api('/admin/check'); d.close(); toast('Log masuk sebagai pemilik.'); paintEntry(); then && then(); if (c && c.lemah) toast('Kunci pemilik anda masih menggunakan cincang lama yang terdedah dalam repo. Tukar sekarang di Kedai Nota, tab Kunci (sekurang-kurangnya 20 aksara).', 12000); }
         catch (err) { store.set('nota_key', ''); const el = $('#pmErr', d); el.textContent = /Kunci/.test(err.message) ? 'Kunci pemilik salah.' : err.message; el.classList.remove('hidden'); btn.disabled = false; }
       });
     });

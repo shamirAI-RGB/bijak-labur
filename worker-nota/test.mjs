@@ -1,6 +1,6 @@
 // Ujian pelayan nota tanpa rangkaian: node worker-nota/test.mjs
 import assert from 'node:assert/strict';
-import worker, { sha256, waNumber, price, sanitizeSettings, adUrl, sanitizeAd, live, mergeText, stockSyms, parseChart, parseCarta, sanitizeTanya, mimeTanya, TANYA_HARIAN } from './src/index.js';
+import worker, { sha256, samaMasa, hashKunci, MIN_KUNCI, waNumber, price, sanitizeSettings, adUrl, sanitizeAd, live, mergeText, stockSyms, parseChart, parseCarta, sanitizeTanya, mimeTanya, TANYA_HARIAN } from './src/index.js';
 
 assert.equal(waNumber('010-254 6720'), '60102546720');
 assert.equal(waNumber('0176040973'), '60176040973');
@@ -38,6 +38,8 @@ assert.equal(j.settings.msg, 'Hi saya berminat nak beli nota untuk belajar');
 assert.equal((await call('/admin/check')).status, 401);
 assert.equal((await call('/admin/check', {}, 'kunci-salah-sekali-123')).status, 401);
 assert.equal((await call('/admin/check', {}, KEY)).status, 200);
+// Kunci masih skema lama (cincang tanpa garam dalam repo): /admin/check memberi amaran supaya pemilik menukarnya
+assert.equal((await (await call('/admin/check', {}, KEY)).json()).lemah, true);
 // Had cubaan: apabila had habis, kunci yang betul pun ditolak buat sementara
 env.ADMIN_LIMIT = { limit: async () => ({ success: false }) };
 assert.equal((await call('/admin/check', {}, KEY)).status, 429);
@@ -98,6 +100,8 @@ assert.equal(r.status, 200);
 j = await (await call('/notes')).json();
 assert.ok(j.settings.qr.startsWith('/qr?v='));
 assert.equal((await call('/qr')).headers.get('Content-Type'), 'image/png');
+// Fail yang dihidangkan tidak boleh menjalankan skrip walaupun dibuka terus
+{ const q = await call('/qr'); assert.equal(q.headers.get('Content-Security-Policy'), "default-src 'none'; sandbox"); assert.equal(q.headers.get('X-Content-Type-Options'), 'nosniff'); }
 
 // Padam
 assert.equal((await call(`/admin/notes/${note.id}`, { method: 'DELETE' }, KEY)).status, 200);
@@ -107,13 +111,25 @@ assert.equal((await call(note.preview)).status, 404);
 
 // Tukar kunci
 assert.equal((await call('/admin/key', { method: 'POST', body: JSON.stringify({ key: 'pendek' }) }, KEY)).status, 400);
+assert.equal((await call('/admin/key', { method: 'POST', body: JSON.stringify({ key: 'x'.repeat(MIN_KUNCI - 1) }) }, KEY)).status, 400);
 assert.equal((await call('/admin/key', { method: 'POST', body: JSON.stringify({ key: 'kunci-baharu-yang-panjang' }) }, KEY)).status, 200);
+// Selepas ditukar: kunci lama (dan cincang dalam repo) tidak lagi diterima, kunci baharu disimpan sebagai cincang bergaram dalam KV
 assert.equal((await call('/admin/check', {}, KEY)).status, 401);
-assert.equal((await call('/admin/check', {}, 'kunci-baharu-yang-panjang')).status, 200);
+r = await call('/admin/check', {}, 'kunci-baharu-yang-panjang');
+assert.equal(r.status, 200); assert.equal((await r.json()).lemah, false);
+{
+  const rec = JSON.parse(env.NOTA.m.get('owner2').v);
+  assert.equal(rec.v, 2); assert.match(rec.salt, /^[0-9a-f]{32}$/); assert.equal(rec.hash, await sha256(`${rec.salt}:kunci-baharu-yang-panjang`));
+  assert.ok(!JSON.stringify(rec).includes('kunci-baharu'), 'kunci tidak disimpan');
+  assert.equal(env.NOTA.m.has('owner'), false);
+  const a = await hashKunci('sama'), b = await hashKunci('sama');
+  assert.notEqual(a.hash, b.hash, 'garam rawak');
+  assert.ok(samaMasa('abc123', 'abc123') && !samaMasa('abc123', 'abc124') && !samaMasa('abc', 'abcd') && !samaMasa('', ''));
+}
 
 const KEY2 = 'kunci-baharu-yang-panjang';   // kunci telah ditukar di atas
 // Iklan
-assert.equal(adUrl('javascript:alert(1)'), null); assert.equal(adUrl(''), ''); assert.equal(adUrl('https://kedai.my/a?b=1'), 'https://kedai.my/a?b=1');
+assert.equal(adUrl('http://kedai.my'), null, 'iklan mesti https'); assert.equal(adUrl('https://user:pw@kedai.my'), null, 'tiada bukti kelayakan dalam URL'); assert.equal(adUrl('javascript:alert(1)'), null); assert.equal(adUrl(''), ''); assert.equal(adUrl('https://kedai.my/a?b=1'), 'https://kedai.my/a?b=1');
 assert.throws(() => sanitizeAd({ url: 'ftp://x' }), /https/); assert.throws(() => sanitizeAd({ aktif: '1' }), /Tajuk/);
 const d = new Date('2026-10-04T20:00:00Z');   // 5 Okt, 4 pagi waktu Malaysia
 assert.equal(live({ aktif: true, tajuk: 'A', mula: '2026-10-05' }, d), true);

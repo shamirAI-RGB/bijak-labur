@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import worker, { peranti, kerjaBerjadual, prosesTelegram } from './src/app.js';
 import { Pusat, hariMY } from './src/pusat.js';
 import { pecah, webhookSecret, samaRahsia } from './src/telegram.js';
-import { ALAT, alatGemini, alatClaude, arahanPantas, jawab, namaLaluan } from './src/agen.js';
+import { ALAT, alatGemini, alatClaude, arahanPantas, jawab, namaLaluan, bacaLaman } from './src/agen.js';
 
 /* ---------- Durable Object palsu (SQLite dalam memori) ---------- */
 const db = new DatabaseSync(':memory:');
@@ -117,7 +117,7 @@ assert.match(j.jawapan, /belum diaktifkan/);
 j = await (await post('/papan/arahan', { teks: '/pr' }, { headers: { authorization: 'Bearer ' + KEY } })).json();
 assert.match(j.jawapan, /#5 Ujian PR/);
 j = await (await post('/papan/arahan', { teks: '/sihat' }, { headers: { authorization: 'Bearer ' + KEY } })).json();
-assert.equal((j.jawapan.match(/✅/g) || []).length, 5);
+assert.equal((j.jawapan.match(/✅/g) || []).length, 6);
 j = await (await post('/papan/arahan', { teks: '/amaran off' }, { headers: { authorization: 'Bearer ' + KEY } })).json();
 assert.match(j.jawapan, /dimatikan/);
 assert.equal((await (await call('/papan', { headers: { authorization: 'Bearer ' + KEY } })).json()).tetapan.amaran, false);
@@ -213,12 +213,12 @@ sihatOk = false;
 let k = await kerjaBerjadual(env, new Date('2026-10-09T03:00:00Z'));
 assert.equal(k.peralihan.length, 0, 'kegagalan pertama: belum amaran');
 k = await kerjaBerjadual(env, new Date('2026-10-09T03:15:00Z'));
-assert.equal(k.peralihan.length, 5); assert.equal(dihantar.length, 5); assert.match(dihantar[0], /🔴 .* rosak/);
+assert.equal(k.peralihan.length, 6); assert.equal(dihantar.length, 6); assert.match(dihantar[0], /🔴 .* rosak/);
 k = await kerjaBerjadual(env, new Date('2026-10-09T03:30:00Z'));
-assert.equal(dihantar.length, 5, 'tiada amaran berulang');
+assert.equal(dihantar.length, 6, 'tiada amaran berulang');
 sihatOk = true;
 k = await kerjaBerjadual(env, new Date('2026-10-09T03:45:00Z'));
-assert.equal(k.peralihan.filter(p => p.ok).length, 5); assert.match(dihantar[dihantar.length - 1], /pulih/);
+assert.equal(k.peralihan.filter(p => p.ok).length, 6); assert.match(dihantar[dihantar.length - 1], /pulih/);
 // Laporan harian pada 00:0x UTC sahaja
 dihantar.length = 0;
 await kerjaBerjadual(env, new Date('2026-10-09T00:05:00Z'));
@@ -238,6 +238,17 @@ assert.equal(r.status, 200);
 j = await (await call('/papan', { headers: { authorization: 'Bearer ' + KEY } })).json();
 assert.equal(+j.tokenPenyedia.find(x => x.penyedia === 'deepseek').kos.toFixed(4), 0.1848, '200k tanpa cache x USD0.30 + 800k cache x USD0.006 + 100k keluar x USD1.20');
 
+// Agen hanya membaca siswacap.my dan subdomainnya (bukan domain lama yang sudah dipadam, atau hos luar), dan tidak mengikut pelencongan
+for (const u of ['https://bijaklabur.my/', 'https://nota.bijaklabur.my/', 'https://shamirai-rgb.github.io/bijak-labur/', 'https://evil.example/', 'https://siswacap.my.evil.example/', 'http://siswacap.my/', 'https://evilsiswacap.my/'])
+  assert.match((await bacaLaman(env, u)).error || '', /Hanya laman dan pelayan SiswaCap|URL tidak sah/, u);
+assert.equal((await bacaLaman(env, 'https://nota.siswacap.my/notes')).status, 200);
+{
+  const asal = globalThis.fetch; let pilihan = null;
+  globalThis.fetch = async (u, init) => { pilihan = init; return new Response(null, { status: 302, headers: { location: 'https://evil.example/' } }); };
+  const r = await bacaLaman(env, 'https://siswacap.my/x');
+  assert.equal(pilihan.redirect, 'manual'); assert.equal(r.status, 302); assert.match(r.teks, /tidak diikuti/);
+  globalThis.fetch = asal;
+}
 // Tanpa token Telegram, webhook 503 dan cron senyap
 const env2 = { ...env, TELEGRAM_BOT_TOKEN: '' };
 assert.equal((await worker.fetch(new Request(B + '/telegram', { method: 'POST', body: '{}' }), env2, ctx)).status, 503);

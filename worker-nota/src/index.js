@@ -42,7 +42,7 @@
  *   Alamat penerima ialah rahsia TANYA_KE (bukan dalam repo); tanpa ikatan EMEL atau TANYA_KE -> 503.
  *
  * Kunci KV: idx (senarai nota), f:<id> (fail), p:<id> (pratonton), cfg (tetapan), qr, owner (cincang kunci baru),
- *           dl:<token> (pautan pembeli, tamat sendiri), iklan (4 ruang), ig:<n> (gambar iklan),
+ *           owner2 (cincang bergaram kunci pemilik; menggantikan owner), dl:<token> (pautan pembeli, tamat sendiri), iklan (4 ruang), ig:<n> (gambar iklan),
  *           klik:<n>:<YYYY-MM> (kiraan klik), kandungan (teks laman), tanya:<YYYY-MM-DD> (kiraan soalan)
  */
 
@@ -125,7 +125,7 @@ const ymd = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
 export function adUrl(v) {
   const u = String(v || '').trim();
   if (!u) return '';
-  try { const x = new URL(u); return /^https?:$/.test(x.protocol) && u.length <= 500 ? x.toString() : null; } catch { return null; }
+  try { const x = new URL(u); return x.protocol === 'https:' && !x.username && !x.password && u.length <= 500 ? x.toString() : null; } catch { return null; }
 }
 export function sanitizeAd(b, base = {}) {
   const out = { ...base };
@@ -160,19 +160,42 @@ export function mergeText(cur, patch) {
 }
 
 /* ---------- Pengesahan pemilik ----------
- * Kini: satu kunci pemilik rahsia. Cincangnya ada dalam OWNER_KEY_HASH (wrangler.toml) atau dalam KV jika ditukar.
+ * Satu kunci pemilik rahsia. Skema baharu (owner2): cincang SHA-256 bergaram rawak disimpan dalam KV sahaja, bukan dalam repo.
+ * Skema lama: SHA-256 tanpa garam dalam OWNER_KEY_HASH (wrangler.toml, awam dalam repo) atau KV "owner". Ia hanya diterima
+ * sehingga pemilik menukar kunci (POST /admin/key); selepas itu cincang dalam repo tidak lagi digunakan. /admin/check
+ * memulangkan lemah: true selagi kunci masih menggunakan skema lama, supaya app memaklumkan pemilik untuk menukarnya.
  * Apabila log masuk akaun siap, gantikan fungsi ini sahaja (cth. sahkan token akaun dan peranan "owner"). */
-export async function isOwner(req, env) {
+export const MIN_KUNCI = 20;
+const hexOf = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+/** Perbandingan tanpa kebocoran masa (rentetan heks sama panjang) */
+export function samaMasa(a, b) {
+  a = String(a || ''); b = String(b || '');
+  if (a.length !== b.length || !a) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+export async function hashKunci(key) {
+  const salt = hexOf(crypto.getRandomValues(new Uint8Array(16)));
+  return { v: 2, salt, hash: await sha256(`${salt}:${key}`) };
+}
+/** 'baru' | 'lama' | false */
+export async function ownerLevel(req, env) {
   const m = (req.headers.get('Authorization') || '').match(/^Bearer\s+(.{12,200})$/);
   if (!m) return false;
+  const key = m[1].trim();
+  const rec = await env.NOTA.get('owner2', 'json');
+  if (rec && rec.salt && rec.hash) return samaMasa(await sha256(`${rec.salt}:${key}`), rec.hash) ? 'baru' : false;
   const want = (await env.NOTA.get('owner')) || env.OWNER_KEY_HASH || '';
-  return !!want && (await sha256(m[1].trim())) === want;
+  return want && samaMasa(await sha256(key), want) ? 'lama' : false;
 }
+export async function isOwner(req, env) { return !!(await ownerLevel(req, env)); }
 
 function fileResponse(got, h, disposition, cache) {
   if (!got || !got.value) throw new HttpError(404, 'Fail tidak dijumpai.');
   const meta = got.metadata || {};
-  const headers = { ...h, 'Content-Type': meta.type || 'application/octet-stream', 'Cache-Control': cache };
+  // sandbox + default-src 'none': fail yang dimuat naik tidak boleh menjalankan skrip walaupun dibuka terus dalam pelayar
+  const headers = { ...h, 'Content-Type': meta.type || 'application/octet-stream', 'Cache-Control': cache, 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'cross-origin' };
   if (disposition) headers['Content-Disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(meta.name || 'nota')}`;
   return new Response(got.value, { headers });
 }
@@ -371,9 +394,10 @@ async function handle(req, env, h) {
   // Had cubaan per alamat IP: kunci pemilik tidak boleh diteka secara beramai-ramai
   if (env.ADMIN_LIMIT && !(await env.ADMIN_LIMIT.limit({ key: req.headers.get('cf-connecting-ip') || 'x' })).success)
     throw new HttpError(429, 'Terlalu banyak cubaan. Cuba lagi selepas seminit.');
-  if (!(await isOwner(req, env))) throw new HttpError(401, 'Kunci pemilik salah.');
+  const level = await ownerLevel(req, env);
+  if (!level) throw new HttpError(401, 'Kunci pemilik salah.');
 
-  if (p === '/admin/check' && M === 'GET') return json({ ok: true }, 200, h);
+  if (p === '/admin/check' && M === 'GET') return json({ ok: true, lemah: level === 'lama' }, 200, h);
   if (p === '/admin/notes' && M === 'GET') {
     const [idx, cfg, qr] = await Promise.all([getIdx(env), getCfg(env), env.NOTA.get('qrv')]);
     return json({ notes: idx.map(n => ({ ...pub(n), hidden: !!n.hidden, name: n.name })), settings: { wa: cfg.wa, msg: cfg.msg, payNote: cfg.payNote, qr: qr ? `/qr?v=${qr}` : '' } }, 200, h);
@@ -470,8 +494,9 @@ async function handle(req, env, h) {
   }
   if (p === '/admin/key' && M === 'POST') {
     const key = String((await req.json().catch(() => ({}))).key || '').trim();
-    if (key.length < 12) throw new HttpError(400, 'Kunci baharu mesti sekurang-kurangnya 12 aksara.');
-    await env.NOTA.put('owner', await sha256(key));
+    if (key.length < MIN_KUNCI) throw new HttpError(400, `Kunci baharu mesti sekurang-kurangnya ${MIN_KUNCI} aksara (guna frasa laluan panjang atau kunci rawak).`);
+    await env.NOTA.put('owner2', JSON.stringify(await hashKunci(key)));
+    await env.NOTA.delete('owner');
     return json({ ok: true }, 200, h);
   }
   throw new HttpError(404, 'Laluan tidak dijumpai.');

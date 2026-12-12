@@ -537,7 +537,7 @@ async function aiRoute(req, env, h, r) {
 async function halaman(env, url) {
   const m = url.pathname.match(/^\/halaman\/([a-z]{2,12})\/(\d{1,4})\.jpg$/);
   const tiada = () => new Response('Tidak dijumpai', { status: 404 });
-  if (!m || !DOC[m[1]] || DOC[m[1]].jenis === 'kitab' || !env.RUJUKAN) return tiada();
+  if (!m || !Object.hasOwn(DOC, m[1]) || DOC[m[1]].jenis === 'kitab' || !env.RUJUKAN) return tiada();
   const r = await env.RUJUKAN.fetch(new Request(`https://aset/${gambarAset(m[1], +m[2])}`));
   if (!r.ok) return tiada();
   return new Response(r.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=604800', 'cross-origin-resource-policy': 'cross-origin', 'x-content-type-options': 'nosniff' } });

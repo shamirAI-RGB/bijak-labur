@@ -1,0 +1,38 @@
+# Pelayan notifikasi azan SiswaCap (Cloudflare Workers + Durable Object SQLite, pelan percuma)
+# Menghantar notifikasi Web Push apabila masuk waktu solat kepada pengguna yang memasang SiswaCap sebagai app (PWA)
+# atau membuka laman di Android/desktop, walaupun laman ditutup. Waktu solat ialah data JAKIM yang sama dengan laman.
+name = "bijak-labur-azan"
+main = "src/index.js"
+compatibility_date = "2026-09-01"
+workers_dev = true
+
+# Domain tetap (zon siswacap.my dalam akaun Cloudflare yang sama)
+routes = [{ pattern = "azan.siswacap.my", custom_domain = true }]
+
+[vars]
+# Hanya laman dan app SiswaCap. Jangan tambah domain yang tidak dikawal pemilik.
+ALLOWED_ORIGINS = "https://siswacap.my,https://www.siswacap.my,capacitor://localhost,https://localhost"
+SITE_URL = "https://siswacap.my"
+
+# Tiada rahsia perlu ditetapkan: pasangan kunci VAPID dijana oleh pelayan ini pada permintaan pertama dan disimpan
+# dalam Durable Object (bukan dalam repo atau GitHub Secrets). Jika storan itu dipadam, kunci baharu dijana dan
+# pelanggan mendaftar semula secara automatik apabila app dibuka.
+
+[[durable_objects.bindings]]
+name = "LANGGAN"
+class_name = "Langgan"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Langgan"]
+
+# Setiap minit: semak waktu solat yang masuk dan hantar notifikasi
+[triggers]
+crons = ["* * * * *"]
+
+# Daftar, batal dan ujian langganan: 10 seminit bagi setiap alamat IP
+[[unsafe.bindings]]
+name = "LANGGAN_LIMIT"
+type = "ratelimit"
+namespace_id = "6001"
+simple = { limit = 10, period = 60 }
