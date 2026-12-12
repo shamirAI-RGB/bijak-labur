@@ -569,7 +569,8 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
   const native = () => !!plugin('LocalNotifications');
   // Segerakkan langganan Web Push dengan zon, loceng waktu dan suis peringatan (tidak berbuat apa-apa dalam app asli)
   const segerak = () => { if (window.AzanPush && !native()) AzanPush.sync({ on: notifOn, zon: zone, mati: azanOff }); };
-  const paintSwitch = () => {
+  // Hanya kad peringatan (ringan, tidak melukis semula senarai waktu): dipanggil juga apabila keadaan Web Push berubah
+  const paintNotif = () => {
     $('#notifBtn').setAttribute('aria-checked', String(notifOn));
     // Pelayar dan PWA: notifikasi latar belakang melalui Web Push (js/azan-push.js, pelayan azan.siswacap.my)
     const st = window.AzanPush && !native() ? AzanPush.status() : 'mati';
@@ -580,6 +581,9 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
       : st === 'ralat' ? 'Notifikasi latar belakang belum dapat diaktifkan. Cuba hidupkan semula sebentar lagi.'
       : 'Aktif untuk zon ' + zone + '. Tekan loceng untuk setiap waktu.';
     $('#notifUji').classList.toggle('hidden', !(notifOn && st === 'aktif'));
+  };
+  const paintSwitch = () => {
+    paintNotif();
     $('#azanBtn').setAttribute('aria-checked', String(azanSound));
     $('#azanSub').textContent = !azanSound ? 'Azan tidak dimainkan'
       : native() ? (notifOn ? 'Azan berbunyi walaupun app ditutup' : 'Hidupkan peringatan di atas supaya azan berbunyi walaupun app ditutup')
@@ -615,7 +619,7 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
     }
   })();
   renderZones(); paintSwitch(); load(); zonGPS(); segerak();
-  document.addEventListener('azanpush', paintSwitch);
+  document.addEventListener('azanpush', paintNotif);
   let lastDay = partsKL(new Date()).day;
   setInterval(() => {
     const p = partsKL(new Date());
