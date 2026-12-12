@@ -6,6 +6,6 @@
     "test": "node test.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.131.0"
+    "@anthropic-ai/sdk": "^1.18.0"
   }
 }
