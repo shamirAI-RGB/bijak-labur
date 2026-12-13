@@ -260,10 +260,13 @@ const ramai = []; for (let i = 0; i < 75; i++) ramai.push(await baru('SGR01', 31
   let a = luar.length;
   await tik(mt(HARI + 1, 5, 50) + 2);          // Subuh hari berikutnya
   pasti(luar.length - a, 'tik'); assert.equal(tolak.length, KELOMPOK); assert.ok(alarmAt, 'alarm dijadualkan untuk kelompok seterusnya');
+  // alarm() membaca jam sebenar; bekukan jam pada waktu ujian supaya ujian tidak bergantung pada tarikh hari ini
+  const jamAsal = Date.now; Date.now = () => (mt(HARI + 1, 5, 50) + 3) * 1000;
   alarmAt = null; a = luar.length;
   await sesi().alarm(); pasti(luar.length - a, 'alarm 1'); assert.equal(tolak.length, KELOMPOK * 2); assert.ok(alarmAt);
   alarmAt = null; a = luar.length;
   await sesi().alarm(); pasti(luar.length - a, 'alarm 2'); assert.equal(tolak.length, 75); assert.equal(alarmAt, null, 'tiada alarm apabila siap');
+  Date.now = jamAsal;
   assert.equal(new Set(tolak.map(t => t.u)).size, 75, 'setiap pelanggan menerima tepat sekali');
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM kerja').get().n, 0);
   assert.ok(BAJET_AMBIL + KELOMPOK <= 45);
@@ -305,11 +308,11 @@ assert.equal((await call('/', {}, undefined, { ...env, LANGGAN: undefined })).st
 {
   const vm = await import('node:vm'), fs = await import('node:fs');
   const kod = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  const pengendali = {}, tunjuk = [], ambil = [], klien = { dibuka: [], fokus: 0, navigasi: [] };
+  const pengendali = {}, tunjuk = [], ambil = [], klien = { dibuka: [], fokus: 0, navigasi: [], pesan: [] };
   const cacheIsi = new Map();
   const self_ = {
     addEventListener: (n, f) => { pengendali[n] = f; }, skipWaiting() {}, clients: {
-      claim() {}, matchAll: async () => klien.ada ? [{ focus: async () => { klien.fokus++; return { navigate: async u => { klien.navigasi.push(u); } }; } }] : [],
+      claim() {}, matchAll: async () => klien.ada ? [{ focus: async () => { klien.fokus++; return { postMessage: m => { klien.pesan.push(m); }, navigate: async u => { klien.navigasi.push(u); } }; } }] : [],
       openWindow: async u => { klien.dibuka.push(u); } },
     registration: { showNotification: async (t, o) => { tunjuk.push([t, o]); }, pushManager: { subscribe: async o => { ambil.push(['subscribe', o.userVisibleOnly]); return { toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/baru', keys: { p256dh: 'p', auth: 'a' } }) }; } } },
     location: { origin: 'https://siswacap.my' }
@@ -328,11 +331,16 @@ assert.equal((await call('/', {}, undefined, { ...env, LANGGAN: undefined })).st
   assert.deepEqual([tunjuk[1][0], tunjuk[1][1].tag], ['Waktu solat', 'azan']); assert.equal(tunjuk[2][0], 'Waktu solat');
   assert.equal(tunjuk[3][0].length, 80); assert.equal(tunjuk[3][1].body.length, 200); assert.equal(tunjuk[3][1].tag, 'azan');
   // Klik: buka #solat; laluan luar tidak diikut
-  const klik = u => hantar('notificationclick', { notification: { close() {}, data: u === undefined ? undefined : { u } } });
+  const klik = (u, tag) => hantar('notificationclick', { notification: { close() {}, tag, data: u === undefined ? undefined : { u } } });
   await klik('./#solat'); assert.deepEqual(klien.dibuka, ['./#solat']);
   await klik('https://evil.example/'); await klik('javascript:alert(1)'); await klik('//evil.example'); await klik(undefined);
   assert.deepEqual(klien.dibuka, ['./#solat', './', './', './', './']);
   klien.ada = true; await klik('./#solat'); assert.equal(klien.fokus, 1); assert.deepEqual(klien.navigasi, ['./#solat']);
+  // Klik notifikasi azan: laman memainkan suara azan (mesej kepada tetingkap sedia ada, atau ?azan= untuk tetingkap baharu)
+  klien.ada = true; klien.pesan.length = 0; await klik('./#solat', 'azan-maghrib'); assert.equal(JSON.stringify(klien.pesan), '[{"azan":"maghrib"}]');
+  await klik('./#solat', 'azan'); assert.equal(JSON.stringify(klien.pesan[1]), '{"azan":"uji"}');
+  await klik('./#solat', 'azan-../x'); assert.equal(klien.pesan.length, 2, 'tag luar senarai tidak mencetus azan');
+  klien.ada = false; klien.dibuka.length = 0; await klik('./#solat', 'azan-fajr'); assert.deepEqual(klien.dibuka, ['./?azan=fajr#solat']);
   // Pertukaran langganan: hanya mendaftar ke azan.siswacap.my dengan pilihan terakhir
   cacheIsi.set('pref', JSON.stringify({ api: 'https://evil.example', zon: 'SGR01', solat: 31 }));
   await hantar('pushsubscriptionchange', { oldSubscription: { options: { applicationServerKey: new Uint8Array(65) } } });

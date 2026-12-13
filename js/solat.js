@@ -160,6 +160,19 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
     return { play, stop, unlock, playing: () => !el.paused && el.src !== SILENT };
   })();
 
+  /* Ketik notifikasi azan (Web Push): laman dibuka dan suara azan dimainkan. Jika pelayar menyekat bunyi,
+     bar azan memaparkan butang Main. Pilihan "Bunyi azan" dihormati. */
+  const NAMA_AZAN = { fajr: 'Subuh', dhuhr: 'Zuhur', asr: 'Asar', maghrib: 'Maghrib', isha: 'Isyak' };
+  const dariNotif = k => {
+    if (!store.get('azanSound', true) || !/^(uji|fajr|dhuhr|asr|maghrib|isha)$/.test(k)) return;
+    Azan.play(k === 'uji' ? 'Contoh azan' : `Azan ${NAMA_AZAN[k]}`);
+  };
+  try {
+    const q = new URLSearchParams(location.search).get('azan');
+    if (q) { history.replaceState(null, '', location.pathname + location.hash); dariNotif(q); }
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', ev => { if (ev.data && typeof ev.data.azan === 'string') dariNotif(ev.data.azan); });
+  } catch {}
+
   function renderZones() {
     const byState = {};
     zones.forEach(z => (byState[z.negeri] = byState[z.negeri] || []).push(z));

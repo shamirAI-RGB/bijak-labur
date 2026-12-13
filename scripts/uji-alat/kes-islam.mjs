@@ -396,6 +396,19 @@ const KES = [
     sama((await storan(page, 'bl_solatCity')).tz, 'Europe/London', 'Zon waktu bandar');
   } },
 
+  { kumpulan: K, nama: 'Waktu Solat: ketik notifikasi azan memainkan suara azan dan param ?azan dibuang', langkah: async (t, page) => {
+    await senyap(page);
+    await t.buka('?azan=maghrib#solat');
+    await t.ada('#azanBarText', /^Azan Maghrib$/);
+    sama(await page.evaluate(() => location.search), '', 'Param ?azan dibuang daripada URL');
+    // Param tidak sah diabaikan; bunyi azan dimatikan pengguna dihormati
+    await t.buka('?azan=<b>#solat');
+    pastikan(await page.$eval('#azanBar', e => e.classList.contains('hidden')), 'Param tidak sah tidak boleh memainkan azan');
+    await page.evaluate(() => localStorage.setItem('bl_azanSound', 'false'));
+    await t.buka('?azan=fajr#solat');
+    pastikan(await page.$eval('#azanBar', e => e.classList.contains('hidden')), 'Azan dimainkan walaupun bunyi dimatikan');
+  } },
+
   { kumpulan: K, nama: 'Waktu Solat: azan apabila masuk Asar, loceng setiap waktu, suis azan dan peringatan', langkah: async (t, page) => {
     // 20 saat selepas masuk waktu Asar
     await masa(page, new Date((tsSolat('WLY01', 2026, 10, 10, 'asr') + 20) * 1000).toISOString()); await senyap(page);
