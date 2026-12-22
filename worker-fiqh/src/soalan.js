@@ -4,10 +4,11 @@
  * Tiada jawapan yang dijana: soalan, ringkasan, huraian dan dalil ialah teks asal artikel, dengan pautan ke laman jabatan.
  *
  * Dibina semasa pemasangan oleh scripts/muat-rujukan.mjs daripada artikel yang dimuat oleh scripts/muat-mufti.mjs:
- *   rujukan/soalan.json        { n, senarai: [[id, soalan, k, bab, jenis, tarikh, kata carian, konteks], ...] } (yang bertajuk jelas dan berdalil dahulu)
+ *   rujukan/soalan.json        { n, senarai: [[id, soalan, k, bab, jenis, tarikh, kata carian, konteks, 1 jika ada halaman kitab], ...] } (yang bertajuk jelas dan berdalil dahulu)
  *   rujukan/s/<baldi>.json     { id: { q, k, bab, jenis, tarikh, url, tanya, ringkas, isi, penuh, quran, hadis, kitab } }
  * Id terbit daripada alamat artikel, jadi pautan kekal sama selepas pemasangan semula.
  */
+import { padanKitab } from './padan-kitab.js';
 import { normText } from './rujukan.js';
 
 export const BALDI_SOALAN = 512;
@@ -180,14 +181,15 @@ export function soalanArtikel(k, [url, tajuk, tarikh, teks]) {
   const no = (laluan.match(/\/(\d{2,6})-[^/]*\/?$/) || [])[1];
   const kunci = no ? `${k}:${no}` : `${k}:${laluan.replace(/\/$/, '')}${u.search}`;
   const isi = potongAyat(h.isi, MAKS_ISI), d = dalil(`${h.ringkas} ${h.isi}`);
-  return { id: idSoalan(k, kunci), kunci, q, k, bab: babSoalan(q, h.tanya, jenis), jenis, tarikh: tarikh || '', url, tanya: h.tanya, ringkas: h.ringkas, isi, penuh: isi.length >= h.isi.length, ...d,
+  return { id: idSoalan(k, kunci), kunci, q, k, bab: babSoalan(q, h.tanya, jenis), jenis, tarikh: tarikh || '', url, tanya: h.tanya, ringkas: h.ringkas, isi, penuh: isi.length >= h.isi.length, ...d, asal: h.isi,
     susun: (dariTanya ? 0 : 2) + (d.quran.length || d.hadis.length || d.kitab.length ? 1 : 0),
     mutu: (/\/ms\//.test(laluan) ? 4 : 0) + (u.protocol === 'https:' ? 2 : 0) + (u.hostname.startsWith('www.') ? 1 : 0) + (h.berlabel ? 8 : 0) };
 }
 
 /* ---------- Bina ---------- */
 const HENTI = new Set('assalamualaikum assalamualaikum ustaz tuan mufti mohon pencerahan terima kasih saya soalan ingin bertanya adakah apakah boleh bolehkah hukum yang dan dengan untuk dalam ini itu atau pada oleh dari daripada kepada ialah adalah tidak akan juga bagi telah serta jika maka secara tersebut sebagai iaitu lebih kerana hendaklah mereka kami kita seseorang sekiranya apabila seperti orang ada satu dia nak datuk salam sejahtera penjelasan terhadap'.split(' '));
-export function bankSoalan(laman) {
+/** kitab = { k: [teks halaman Shamela, ...] }: jika diberi, petikan Arab dalam jawapan dipadankan dengan halaman kitabnya (padan-kitab.js) */
+export function bankSoalan(laman, kitab = null) {
   const pilih = new Map(), kira2 = {};
   for (const [k, artikel] of Object.entries(laman)) {
     for (const a of artikel) {
@@ -204,20 +206,22 @@ export function bankSoalan(laman) {
     if (!lama || s.mutu > lama.mutu || (s.mutu === lama.mutu && s.tarikh > lama.tarikh)) tajuk.set(n, s);
   }
   const semua = [...tajuk.values()].sort((a, b) => b.susun - a.susun || b.tarikh.localeCompare(a.tarikh) || a.id.localeCompare(b.id));
+  const padan = kitab ? padanKitab(semua.map(s => ({ id: s.id, teks: s.asal })), kitab) : new Map();
   const files = new Map(), baldi = {};
-  const senarai = semua.map(({ kunci, mutu, susun, ...s }) => {
+  const senarai = semua.map(({ kunci, mutu, susun, asal, ...s }) => {
+    s.halaman = padan.get(s.id) || [];
     (baldi[laluanSoalan(s.id)] ||= {})[s.id] = s;
     kira2[s.k] = (kira2[s.k] || 0) + 1;
     // Konteks: permulaan soalan, jika tajuk hanya satu ayat daripada soalan yang lebih panjang (cth. "Apa hukumnya?")
     const awal = susun < 2 ? pembuka(s.tanya.replace(/\s+/g, ' ')) : '';
-    const konteks = awal && !normText(awal).startsWith(normText(s.q.replace(/…$/, '')).slice(0, 40)) ? awal.slice(0, 95).replace(/\s+\S*$/, '') + '…' : '';
+    const konteks = awal && !normText(awal).startsWith(normText(s.q.replace(/…$/, '')).slice(0, 40)) ? awal.slice(0, 95).replace(/\s+\S*$/, '').replace(/[\s.,;:…]+$/, '') + '…' : '';
     const ada = new Set(normText(s.q + ' ' + konteks).split(' '));
     const kata = unik(normText(s.tanya).split(' ').filter(w => w.length > 3 && !AR.test(w) && !HENTI.has(w) && !ada.has(w)), 10).join(' ');
-    return [s.id, s.q, s.k, s.bab, s.jenis, s.tarikh, kata, konteks];
+    return [s.id, s.q, s.k, s.bab, s.jenis, s.tarikh, kata, konteks, s.halaman.length ? 1 : 0];
   });
   for (const [p, o] of Object.entries(baldi)) files.set(p, JSON.stringify(o));
   files.set('rujukan/soalan.json', JSON.stringify({ n: senarai.length, senarai }));
-  return { files, semua, kira: kira2 };
+  return { files, semua, kira: kira2, padan };
 }
 
 /* ---------- Pelayan ---------- */

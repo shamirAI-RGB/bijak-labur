@@ -1,0 +1,69 @@
+/*
+ * Padankan petikan Arab dalam artikel Jabatan Mufti dengan halaman kitab muktabar di Shamela, perkataan demi perkataan dan tanpa AI.
+ * Dijalankan semasa pemasangan (scripts/muat-rujukan.mjs) supaya soal jawab dalam bank soalan boleh memaparkan muka surat kitab
+ * yang dipetiknya. Hanya padanan teks yang jelas diterima; nombor jilid dan halaman yang ditulis dalam artikel tidak digunakan
+ * kerana ia bergantung pada edisi cetakan.
+ */
+import { normText } from './rujukan.js';
+
+// Nama kitab dalam tulisan Rumi seperti yang ditulis dalam artikel (selepas normText)
+const NAMA = {
+  majmu: /\bal majm(?:u|uk|oo)?\b/, mughni: /\bmughni al muhtaj\b/, raudhah: /\b(?:raudhah|raudah|raudhat|raudat|rawdah|rawdat) (?:al|at) ?t?h?(?:alibin|olibin)\b/,
+  ianah: /\bi ?anah (?:al|at)? ?t?h?(?:alibin|olibin)\b/, zuhaili: /\bfiqh al islami? wa ?adillatuh/, manhaji: /\bfiqh al manhaji\b/, kifayah: /\bkifayah al akhyar\b/,
+  minhaj: /\bminhaj (?:al|at) t?h?(?:alibin|olibin)\b/, asybah: /\b(?:asybah|ashbah) wa (?:al|an) ?na/, bulugh: /\bbulugh al maram\b/, bidayah: /\bbidayah al mujtahid\b/,
+  fathqarib: /\bfath al qarib\b/, abisyuja: /\b(?:matan? abi syuja|ghayah wa (?:al|at) ?taqrib)/
+};
+export const kitabDisebut = teks => { const t = normText(String(teks || '').replace(/['‘’`ʿ]/g, ' ')); return Object.keys(NAMA).filter(k => NAMA[k].test(t)); };
+
+const N = 5;          // perkataan berturutan dalam satu kunci
+const MIN = 9;        // perkataan yang sepadan sekurang-kurangnya
+const MAKS = 3;       // halaman kitab bagi setiap soal jawab
+export const kataArab = t => normText(String(t || '').replace(/\[[^\]]*\]/g, ' ')).split(' ').filter(w => /^[\u0600-\u06FF]+$/.test(w) && !/[٠-٩]/.test(w));
+
+/** Petikan Arab dalam satu artikel. Ayat al-Quran tidak diambil (dipaparkan oleh QuranSrc); hadis hanya dicari dalam Bulugh al-Maram. */
+export function petikanArab(teks) {
+  const t = String(teks || ''), L = [...t.matchAll(/[\u0600-\u06FF][\u0600-\u06FF\s\d.,:;!?()«»"“”'‘’\-–\[\]{}﴿﴾…]{25,}/g)];
+  return L.map((m, i) => {
+    const hujung = m.index + m[0].length, lepas = t.slice(hujung, Math.min(L[i + 1] ? L[i + 1].index : t.length, hujung + 900));
+    const surah = lepas.search(/\bSurah\b/i), riwayat = lepas.search(/\b(?:Riwayat|Hadis riwayat|HR)\b/i);
+    if (/[﴿﴾]/.test(m[0]) || (surah >= 0 && (riwayat < 0 || surah < riwayat))) return null;
+    return { teks: m[0].replace(/\s+/g, ' ').trim(), kata: kataArab(m[0]), hadis: riwayat >= 0 };
+  }).filter(p => p && p.kata.length >= MIN);
+}
+
+/**
+ * entri = [{ id, teks }], kitab = { k: [teks halaman 1, ...] }
+ * -> Map(id -> [{ k, n, petikan, sebut }]) dengan sebut = artikel itu menyebut nama kitab tersebut
+ */
+export function padanKitab(entri, kitab) {
+  const P = [], kunci = new Map();
+  for (const e of entri) {
+    const sebut = new Set(kitabDisebut(e.teks));
+    for (const p of petikanArab(e.teks)) {
+      const i = P.push({ ...p, id: e.id, sebut, calon: [] }) - 1;
+      for (let a = 0; a + N <= p.kata.length; a++) {
+        const s = p.kata.slice(a, a + N).join(' ');
+        if (!kunci.has(s)) kunci.set(s, []);
+        kunci.get(s).push([i, a]);
+      }
+    }
+  }
+  for (const [k, halaman] of Object.entries(kitab)) halaman.forEach((teks, h) => {
+    const w = kataArab(teks), kena = new Map();
+    for (let a = 0; a + N <= w.length; a++) for (const [i, x] of kunci.get(w.slice(a, a + N).join(' ')) || []) {
+      if (!kena.has(i)) kena.set(i, new Set());
+      for (let z = 0; z < N; z++) kena.get(i).add(x + z);
+    }
+    for (const [i, set] of kena) { const p = P[i]; if (set.size >= MIN && (!p.hadis || k === 'bulugh')) p.calon.push({ k, n: h + 1, kira: set.size, liput: set.size / p.kata.length }); }
+  });
+  const hasil = new Map();
+  for (const p of P) {
+    // Kitab yang disebut dalam artikel didahulukan; kitab lain hanya jika hampir keseluruhan petikan panjang itu ada di situ
+    const c = p.calon.map(x => ({ ...x, sebut: p.sebut.has(x.k) })).filter(x => x.sebut || p.hadis ? x.liput >= 0.4 || x.kira >= 25 : x.liput >= 0.8 && x.kira >= 12)
+      .sort((a, b) => b.sebut - a.sebut || b.kira - a.kira)[0];
+    if (!c) continue;
+    const L = hasil.get(p.id) || []; hasil.set(p.id, L);
+    if (L.length < MAKS && !L.some(x => x.k === c.k && x.n === c.n)) L.push({ k: c.k, n: c.n, petikan: p.teks.slice(0, 500), sebut: c.sebut });
+  }
+  return hasil;
+}

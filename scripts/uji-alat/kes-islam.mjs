@@ -994,7 +994,7 @@ const KES = [
     await t.klik('[data-fb-salin]'); await t.ada('.toast', /Jawapan disalin/);
     pastikan((await page.evaluate(() => navigator.clipboard.readText())).includes('Sumber: Pejabat Mufti Wilayah Persekutuan (2025-05-23), https://www.muftiwp.gov.my/ms/'), 'Sumber disalin');
     await tiadaLimpahan(page);
-    await lompat(page, '#ibadah/fiqh/soalan/tiada'); await t.ada('.note', /^Soalan tidak dijumpai\.$/);
+    await lompat(page, '#ibadah/fiqh/soalan/tiada'); await t.ada('#view-ibadah .note', /^Soalan tidak dijumpai\.$/);
     sama(ai, [], 'Permintaan AI');
   } },
 

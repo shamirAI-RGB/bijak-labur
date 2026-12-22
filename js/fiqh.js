@@ -244,7 +244,7 @@
   function serupa() {
     const n = $('#fqSerupa'), ta = $('#fqAsk'); if (!n || !ta) return;
     const r = ta.value.trim().length < 4 ? [] : FiqhSoalan.cari(ta.value);
-    const papar = bank => { n.innerHTML = r.length || bank.length ? `<p class="small muted">Jawapan sudah tersedia untuk soalan ini:</p><div class="list">${r.map(barisSoalan).join('')}${bank.map(FiqhBank.baris).join('')}</div>` : ''; };
+    const papar = bank => { n.innerHTML = r.length || bank.length ? `<p class="small muted">Soalan serupa yang sudah dijawab:</p><div class="list">${r.map(barisSoalan).join('')}${bank.map(FiqhBank.baris).join('')}</div>` : ''; };
     const q = ta.value.trim();
     papar(q.length < 4 ? [] : FiqhBank.cari(q, 0.55).slice(0, 4));
     // Bank soalan Jabatan Mufti dimuat kali pertama pengguna menaip; cadangan ditambah apabila ia siap

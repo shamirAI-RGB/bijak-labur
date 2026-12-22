@@ -1,27 +1,25 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { bankSoalan } from '../src/soalan.js';
-const D = '.cache/mufti', laman = {};
+import { petikanArab, kitabDisebut } from '../src/padan-kitab.js';
+import { KITAB, cetakan } from '../src/rujukan.js';
+const D = '.cache/mufti', laman = {}, kitab = {};
 for (const f of (await readdir(D)).sort()) laman[f.replace('.json', '')] = JSON.parse(await readFile(`${D}/${f}`, 'utf8')).artikel || [];
-const t0 = Date.now(), b = bankSoalan(laman), S = b.semua;
-console.log('JUMLAH', S.length, JSON.stringify(b.kira), Date.now() - t0, 'ms; indeks', b.files.get('rujukan/soalan.json').length, 'bait; semua', [...b.files.values()].reduce((n, x) => n + x.length, 0));
-const kum = f => { const o = {}; S.forEach(s => { const k = f(s); o[k] = (o[k] || 0) + 1; }); return JSON.stringify(o); };
-console.log('bab', kum(s => s.bab), 'jenis', kum(s => s.jenis), 'ringkas', S.filter(s => s.ringkas).length, 'tanya', S.filter(s => s.tanya).length, 'quran', S.filter(s => s.quran.length).length, 'hadis', S.filter(s => s.hadis.length).length, 'kitab', S.filter(s => s.kitab.length).length, 'tiada dalil', S.filter(s => !s.quran.length && !s.hadis.length && !s.kitab.length).length);
-const langkah = Math.max(1, Math.floor(S.length / 170));
-for (let i = 0; i < S.length; i += langkah) console.log('Q|', S[i].k, S[i].bab, S[i].jenis, '|', S[i].q, '|', S[i].quran.join(' '), '|', S[i].hadis.slice(0, 2).join('; '), '|', S[i].kitab.slice(0, 2).join('; '));
-
-const A = S.filter(s => s.k === 'selangor' && s.tanya); for (let i = 1; i < A.length; i += Math.floor(A.length / 70)) console.log('S|', A[i].q, '<<', JSON.parse(b.files.get('rujukan/soalan.json')).senarai.find(x => x[0] === A[i].id)[7], '<=', A[i].tanya.replace(/\n/g, ' ').slice(0, 170));
-const pj = {}; S.forEach(s => { const n = Math.min(220, Math.floor(s.q.length / 20) * 20); pj[n] = (pj[n] || 0) + 1; }); console.log('panjang q', JSON.stringify(pj));
-import { gzipSync } from 'node:zlib'; console.log('gzip indeks', gzipSync(b.files.get('rujukan/soalan.json')).length, 'fail', b.files.size, 'baldi terbesar', Math.max(...[...b.files].filter(x => x[0].startsWith('rujukan/s/')).map(x => x[1].length)));
-const pdf = S.filter(s => /pdf/i.test(s.url)); for (const s of pdf.filter((x, i) => i % Math.ceil(pdf.length / 6) === 0)) console.log('P>>>', s.q, '|', s.isi.slice(0, 500).replace(/\n/g, ' / '));
-
-// Carian pelanggan sebenar terhadap bank sebenar
-{
-  const vm = await import('node:vm'), { readFileSync } = await import('node:fs');
-  const el = { addEventListener() {} };
-  const c = vm.createContext({ console, document: el, window: {}, store: { get: (k, d) => d }, esc: x => x, icon: () => '', toast() {}, $: () => null, $$: () => [], setTimeout, clearTimeout,
-    fetch: async () => ({ ok: true, json: async () => JSON.parse(b.files.get('rujukan/soalan.json')) }) });
-  for (const f of ['fiqh-data', 'fiqh-soalan', 'fiqh-bank']) vm.runInContext(readFileSync(new URL(`../../js/${f}.js`, import.meta.url), 'utf8') + `;globalThis.${{ 'fiqh-data': 'FiqhData', 'fiqh-soalan': 'FiqhSoalan', 'fiqh-bank': 'FiqhBank' }[f]} = ${{ 'fiqh-data': 'FiqhData', 'fiqh-soalan': 'FiqhSoalan', 'fiqh-bank': 'FiqhBank' }[f]}`, c);
-  let t = Date.now(); await c.FiqhBank.muat(); console.log('C| indeks', Date.now() - t, 'ms');
-  for (const q of ['hukum pakai emas lelaki', 'boleh ke puasa kalau muntah', 'jamak solat di pejabat', 'forex halal ke', 'talak dalam whatsapp', 'zakat kwsp', 'kucing masuk kereta', 'hukum tatu', 'solat dalam kapal terbang', 'bitcoin', 'isteri keluar rumah tanpa izin suami', 'darah istihadah solat', 'aqiqah dan korban serentak', 'makan sup di kedai bukan islam'])
-    { t = Date.now(); const r = c.FiqhBank.cari(q, 0.55); console.log('C|', q, '=>', r.length, Date.now() - t, 'ms |', r.slice(0, 4).map(x => x.q.slice(0, 80)).join(' | ')); }
-}
+for (const b of KITAB) try { kitab[b.k] = JSON.parse(await readFile(`.cache/shamela/${b.id}.json`, 'utf8')).pages.map(t => String(t || '').trim()); } catch { console.log('K| tiada', b.k); }
+console.log('K|', Object.entries(kitab).map(([k, p]) => `${k} ${p.filter(x => x.length > 20).length}/${p.length}`).join(', '));
+let peta = {}; try { peta = JSON.parse(await readFile('.cache/cetakan.json', 'utf8')).kitab; console.log('K| medan', JSON.stringify(Object.fromEntries(Object.entries(peta).map(([k, c]) => [k, [Object.keys(c).join(), c.liputan]])))); } catch (e) { console.log('K| cetakan', e.message); }
+const t0 = Date.now(), b = bankSoalan(laman, kitab), S = b.semua, P = b.padan;
+console.log('M| masa', Date.now() - t0, 'jumlah', S.length, 'berpadanan', P.size);
+const kum = (L, f) => { const o = {}; L.forEach(s => { const k = f(s); o[k] = (o[k] || 0) + 1; }); return JSON.stringify(o); };
+const semua = [...P].flatMap(([id, L]) => L.map(x => ({ id, ...x })));
+console.log('M| kitab', kum(semua, x => x.k), 'sebut', kum(semua, x => x.sebut), 'negeri', kum([...P.keys()], x => x.split('-')[0]));
+const arab = S.filter(s => petikanArab(s.asal).length); console.log('M| artikel berpetikan', arab.length, kum(arab, s => s.k), 'bukan hadis', arab.filter(s => petikanArab(s.asal).some(p => !p.hadis)).length);
+const sebut = S.filter(s => kitabDisebut(s.asal).length); console.log('M| menyebut kitab', sebut.length, 'antaranya berpadanan', sebut.filter(s => P.has(s.id)).length, kum(sebut.flatMap(s => kitabDisebut(s.asal)), x => x));
+const byId = new Map(S.map(s => [s.id, s]));
+// Ketepatan: adakah jilid/halaman yang ditulis dalam artikel sama dengan halaman yang dipadankan?
+const NAMA = { majmu: /majmu/i, mughni: /mughni al-muhtaj/i, raudhah: /r[aw]+[uw]?d/i, ianah: /anah/i, zuhaili: /islami/i, manhaji: /manhaji/i, kifayah: /kifayah/i };
+const beza = {}; let n = 0;
+for (const x of semua) { const s = byId.get(x.id), ce = cetakan(kitab[x.k][x.n - 1]); for (const r of s.kitab) { const m = r.match(/(\d+)\s*\/\s*(\d+)/); if (!m || !NAMA[x.k] || !NAMA[x.k].test(r)) continue; const d = (+m[1] === +ce.jilid ? 'j=' : 'j!') + (Math.abs(m[2] - ce.halaman) <= 1 ? 'h=' : 'h!'); (beza[x.k] ||= {})[d] = (beza[x.k][d] || 0) + 1; if (n++ < 12) console.log('J|', x.k, r, '~', ce.jilid + '/' + ce.halaman); } }
+console.log('M| beza', JSON.stringify(beza));
+for (let i = 0; i < semua.length; i += Math.max(1, Math.floor(semua.length / 28))) { const x = semua[i], s = byId.get(x.id); console.log('X|', x.k, x.n, x.sebut, '|', s.q.slice(0, 90), '|', x.petikan.slice(0, 160)); }
+const tiada = sebut.filter(s => !P.has(s.id)); for (let i = 0; i < tiada.length; i += Math.max(1, Math.floor(tiada.length / 12))) console.log('T|', kitabDisebut(tiada[i].asal), petikanArab(tiada[i].asal).map(p => [p.hadis, p.kata.length, p.teks.slice(0, 90)]).slice(0, 3), tiada[i].kitab.slice(0, 3));
+const ada = semua.filter(x => { const c = peta[x.k]; return c && c.peta && c.peta[x.n]; }); console.log('M| bergambar', ada.length, '/', semua.length);
