@@ -68,11 +68,11 @@ const TANYA = /\?|\b(hukum|adakah|bolehkah|apakah|bagaimana|bagaimanakah|benarka
 const BUKAN = /jurnal|journal|juffas|bengkel|himpunan|senarai|borang|buku|risalah|brosur|khutbah siri|maklum balas|lawatan|program|laporan|taklimat|penerbitan|peruntukan undang/i;
 
 /* ---------- Bahagian artikel ---------- */
-const SAMPAH = /^(jumlah paparan|paparan|hits?|artikel views?|views?|الزيارات|tarikh|disediakan oleh|disemak oleh|penulis|oleh|kategori|umum|cetak|e-?mel|print|kongsi|share|share this|navigation|#\S+|\d{1,2} \S+ \d{4}|\d+)\s*(:.*)?$/i;
+const SAMPAH = /^(written by.*|\.|jumlah paparan|paparan|hits?|artikel views?|views?|الزيارات|tarikh|disediakan oleh|disemak oleh|penulis|oleh|kategori|umum|cetak|e-?mel|print|kongsi|share|share this|navigation|#\S+|\d{1,2} \S+ \d{4}|\d+)\s*(:.*)?$/i;
 const SALAM = /^[\s‎]*(wa ?['‘’]?alaikum|waalaikum|alhamdulillah|segala puji|الحمد لله|وعليكم)/i;
 const L_SOAL = /^(?:soalan|persoalan|soalan pemohon|persoalan \/ soalan pemohon)\s*(?::\s*(.*)|)$/i;
 const L_RINGKAS = /^(?:ringkasan(?: jawapan)?|jawapan ringkas|kesimpulan ringkas)\s*(?:[:.]\s*(.*)|)$/i;
-const L_JAWAB = /^(?:huraian(?: jawapan)?|jawapan(?: penuh)?|penjelasan|jawapan \/ ulasan|ulasan)\s*(?:[:.]\s*(.*)|)$/i;
+const L_JAWAB = /^(?:huraian(?: jawapan)?|jawapan(?: penuh| \/ ulasan| (?:prof|dr|dato|ss|sohibus)[^:]{0,40})?|penjelasan|ulasan)\s*(?:[:.]\s*(.*)|)$/i;
 const AR = /[\u0600-\u06FF]/;
 const potongAyat = (t, max) => {
   if (t.length <= max) return t;
@@ -106,9 +106,26 @@ export function huraiArtikel(teks, tajuk = '') {
   // Tanpa label: keseluruhan artikel selain tajuk dan maklumat halaman
   if (!berlabel) { bahagian.isi = b; bahagian.tanya = []; bahagian.ringkas = []; }
   const nt = normText(tajuk);
-  const kemas = L => L.filter((x, i) => !SAMPAH.test(x) && !(SALAM.test(x) && x.length < 480) && !(i < 6 && nt && normText(x) === nt)).join('\n').trim();
+  const kemas = L => L.filter((x, i) => !SAMPAH.test(x) && !(SALAM.test(x) && x.length < 480) && !(i < 6 && nt && normText(x) === nt) && x !== L[i - 1]).join('\n').trim();
   return { kepala: berlabel ? bahagian.kepala : b.slice(0, 12), tanya: potongAyat(bahagian.tanya.join('\n').trim(), MAKS_TANYA), ringkas: potongAyat(kemas(bahagian.ringkas), MAKS_RINGKAS), isi: kemas(bahagian.isi), berlabel };
 }
+
+/* Tajuk daripada soalan yang diajukan (sistem soal jawab tanpa tajuk, cth. e-Musykil Selangor): ayat tanya yang paling jelas */
+const KT = /\b(apa|apakah|adakah|ada ?kah|boleh|bolehkah|bagaimana|bagaimanakah|macam ?mana|benarkah|betulkah|sahkah|wajibkah|perlukah|haruskah|berdosakah|jatuhkah|mengapa|kenapa|siapa|siapakah|bila|bilakah|berapa|berapakah|di ?manakah?|hukum|hukumnya)\b/i;
+const pembuka = t => { let a; do { a = t; t = t.replace(/^[\s"'“”‘’*.,:;)\d-]+(?=\p{L})/u, '').replace(/^(?:as+al+am+u?['‘’]?\s*['‘’]?(?:al+ai?ku?m)?|as salam|salam(?: sejahtera| hormat)?)(?:\s*(?:w\.?b\.?t\.?|wrt|wr\.?\s*wb\.?|warahmatullahi\s*wabarakatuh))?(?:\s*(?:dan salam sejahtera|tuan mufti|datuk mufti|ss mufti|mufti|ustaz(?:ah)?(?:\/ustazah)?|tuan(?:\/puan)?))*[\s,.!:-]+/i, '')
+  .replace(/^(?:tuan mufti|ustaz|tuan)\s*[,.]\s*/i, '').replace(/^(?:soalan|persoalan|pertanyaan)(?:\s*(?:saya|sy|\d+))?(?:\s+(?:ialah|adalah|di sini))?\s*[,:.)-]?\s+(?=\p{L})/iu, '').replace(/^(?:saya|sy) (?:ingin|nak|mahu|hendak) (?:ber)?tanya(?:kan)?(?: soalan)?\s*[,:.]\s*/i, ''); } while (t !== a); return t; };
+export function tajukTanya(tanya) {
+  const teks = String(tanya || '').replace(/&\w{2,8};/g, ' ').replace(/\s+/g, ' ').trim(); if (!teks) return '';
+  const A = (teks.match(/[^?.!]+(?:[?!]+|\.(?=\s|$)|$)|[.]/g) || [teks]).map(x => pembuka(x.trim())).filter(x => x.split(' ').length >= 3);
+  const nilai = x => (x.endsWith('?') ? 3 : 0) + (KT.test(x) ? 3 : 0) + (x.length >= 35 ? 2 : 0) + (x.length >= 60 && x.length <= 170 ? 1 : 0) - (x.length > 220 ? 2 : 0) - (/\b(tersebut|di atas|begini|perkara ini|perkara begitu|situasi ini|keadaan ini)\b/i.test(x) ? 1 : 0) - (/pencerahan|terima kasih|beberapa soalan|izinkan/i.test(x) ? 3 : 0);
+  let t = A.map((x, i) => [x, nilai(x) - i * 0.01]).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  // Tiada ayat tanya yang jelas: permulaan soalan itu sendiri
+  if (!KT.test(t) && !t.endsWith('?')) t = pembuka(teks);
+  if (t.length > 180) t = t.slice(0, 170).replace(/\s+\S*$/, '') + '…';
+  return t ? t[0].toUpperCase() + t.slice(1) : '';
+}
+// Maklumat peribadi yang mungkin tertinggal dalam soalan awam: nombor telefon, kad pengenalan atau e-mel
+export const peribadi = t => /\b01\d[- ]?\d{3,4}[- ]?\d{4}\b|\b\d{6}-?\d{2}-?\d{4}\b|[\w.+-]+@(?:gmail|yahoo|hotmail|outlook|icloud)\.[a-z.]{2,}/i.test(t);
 
 /* ---------- Dalil yang disebut dalam artikel ---------- */
 const SURAH = "Fatihah|Baqarah|Ali Imran|Nisa|Maidah|Anam|Araf|Anfal|Taubah|Yunus|Hud|Yusuf|Rad|Ibrahim|Hijr|Nahl|Isra|Kahfi|Maryam|Taha|Anbiya|Hajj|Mukminun|Nur|Furqan|Syuara|Naml|Qasas|Ankabut|Rum|Luqman|Sajdah|Ahzab|Saba|Fatir|Yasin|Saffat|Sad|Zumar|Ghafir|Fussilat|Syura|Zukhruf|Dukhan|Jathiyah|Ahqaf|Muhammad|Fath|Hujurat|Qaf|Zariyat|Tur|Najm|Qamar|Rahman|Waqiah|Hadid|Mujadalah|Hasyr|Mumtahanah|Saff|Jumuah|Munafiqun|Taghabun|Talaq|Tahrim|Mulk|Qalam|Haqqah|Maarij|Nuh|Jin|Muzzammil|Muddaththir|Qiyamah|Insan|Mursalat|Naba|Naziat|Abasa|Takwir|Infitar|Mutaffifin|Insyiqaq|Buruj|Tariq|Ala|Ghasyiyah|Fajr|Balad|Syams|Lail|Duha|Syarh|Tin|Alaq|Qadr|Bayyinah|Zalzalah|Adiyat|Qariah|Takathur|Asr|Humazah|Fil|Quraisy|Maun|Kauthar|Kafirun|Nasr|Masad|Ikhlas|Falaq|Nas".split('|');
@@ -138,12 +155,17 @@ export function soalanArtikel(k, [url, tajuk, tarikh, teks]) {
   if (/^juffas\./.test(u.hostname) || !melayu(teks)) return null;
   // PDF pendek sahaja (warta dan irsyad); buku dan laporan panjang kekal dalam carian Tanya AI
   if (teks.includes('\f') && (teks.split('\f').length > 8 || teks.length > 25000)) return null;
-  const h = huraiArtikel(teks, tajuk);
+  // Huruf Arab dalam PDF kerap tersusun salah apabila diekstrak: baris Arab dibuang supaya ayat dan hadis tidak dipaparkan rosak
+  const h = huraiArtikel(teks.includes('\f') || /\.pdf(\W|$)/i.test(url) ? teks.split('\n').filter(x => !AR.test(x) && !/[\ufb50-\ufeff]/.test(x)).join('\n') : teks, tajuk);
+  if (peribadi(h.tanya)) return null;
   // Tajuk sebenar: baris bersiri dalam artikel, kemudian nama halaman dalam alamat (laman WP), kemudian tajuk yang disimpan
   const siri = h.kepala.find(x => x.length < 260 && (SIRI.test(x) || SIRI_TANPA_TITIK.test(x)) && bersihTajuk(x).length > 7);
   const slug = dariSlug(url), adaSiri = SIRI_SLUG.test(slug);
   let q = SIRI.test(tajuk) || SIRI_TANPA_TITIK.test(tajuk) ? tajuk : siri || (adaSiri ? slug.replace(SIRI_SLUG, '') : tajuk);
   q = bersihTajuk(q);
+  // Tajuk tersimpan hanyalah ayat daripada artikel: guna soalan yang diajukan
+  if (h.tanya && !adaSiri && !siri && (/emusykil|kemusy|soalan|jawapan\?id/i.test(url) || normText(h.tanya).includes(normText(q).slice(0, 60)) || normText(h.isi).includes(normText(q).slice(0, 60)))) q = tajukTanya(h.tanya) || q;
+  if (/^(apakah|adakah|bolehkah|bagaimanakah|bagaimana|benarkah|siapakah|mengapa|mengapakah|kenapa|bilakah|perlukah|wajibkah|sahkah|berapakah)\b/i.test(q) && !/[?…]$/.test(q)) q += '?';
   if (AR.test(q) || q.length > 220 || q.split(' ').length < 2) q = bersihTajuk(slug.replace(SIRI_SLUG, ''));
   if (q.length < 8 || q.length > 220 || q.split(' ').length < 2 || !/[a-z]{3}/i.test(q) || BUKAN.test(q) || /^(irsyad|bayan|al[- ]?kafi|fatwa|soal ?jawab)\b[^a-z]*$/i.test(q)) return null;
   const jalan = laluan + ' ' + u.search;
