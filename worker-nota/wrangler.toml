@@ -1,4 +1,4 @@
-# Pelayan kedai nota IC220 SiswaCap (Cloudflare Workers + Workers KV, pelan percuma)
+# Pelayan kedai nota IC220 Ar-Rushd (Cloudflare Workers + Workers KV, pelan percuma)
 name = "bijak-labur-nota"
 main = "src/index.js"
 compatibility_date = "2026-09-01"
@@ -8,7 +8,7 @@ workers_dev = true
 routes = [{ pattern = "nota.siswacap.my", custom_domain = true }]
 
 [vars]
-# Hanya laman dan app SiswaCap. Jangan tambah domain yang tidak dikawal pemilik (domain lama bijaklabur.my dipadam dan boleh didaftar semula oleh orang lain).
+# Hanya laman dan app Ar-Rushd. Jangan tambah domain yang tidak dikawal pemilik (domain lama bijaklabur.my dipadam dan boleh didaftar semula oleh orang lain).
 ALLOWED_ORIGINS = "https://siswacap.my,https://www.siswacap.my,capacitor://localhost,https://localhost"
 # Cincang SHA-256 kunci pemilik (bukan kunci itu sendiri). Kunci boleh ditukar dari ruang pemilik.
 OWNER_KEY_HASH = "ba63c8003b26e061933c6529ee7e103940ec510c1aa7aa6438f5ecf2e221d4ef"

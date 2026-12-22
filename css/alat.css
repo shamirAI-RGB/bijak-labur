@@ -1,4 +1,4 @@
-/* SiswaCap: halaman Alat, E-mel pelajar dan Pelajar Halal, butang kecil dan kaki laman berlajur (asalnya dikongsi dengan Alat Pelajar, yang sudah dibuang) */
+/* Ar-Rushd: halaman Alat, E-mel pelajar dan Pelajar Halal, butang kecil dan kaki laman berlajur (asalnya dikongsi dengan Alat Pelajar, yang sudah dibuang) */
 [data-view="alat"] #view-alat, [data-view="emel"] #view-emel, [data-view="pelajar-halal"] #view-pelajar-halal { display: block; }
 
 .al-lain { display: grid; gap: 10px; margin-bottom: 18px; }

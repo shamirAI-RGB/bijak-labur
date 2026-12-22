@@ -1,4 +1,4 @@
-/* SiswaCap: kerangka ujian hujung ke hujung bagi setiap alat di laman (Playwright, tanpa rangkaian luar).
+/* Ar-Rushd: kerangka ujian hujung ke hujung bagi setiap alat di laman (Playwright, tanpa rangkaian luar).
    - Laman dihidangkan secara tempatan; setiap permintaan ke luar dipintas.
    - Pelayan AI (fiqh.siswacap.my) dijalankan dalam proses ini menggunakan kod worker-fiqh sebenar; hanya model AI
      digantikan dengan penjana JSON yang mengikut skema jawapan, supaya kontrak app <-> pelayan turut diuji.

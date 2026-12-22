@@ -1,4 +1,4 @@
-/* SiswaCap: rujukan gaya APA edisi ke-7 bagi setiap sumber Tanya AI Fiqh (kitab, dokumen rasmi, fatwa, laman Mufti,
+/* Ar-Rushd: rujukan gaya APA edisi ke-7 bagi setiap sumber Tanya AI Fiqh (kitab, dokumen rasmi, fatwa, laman Mufti,
    Al-Quran, hadis dan laman web lain), berserta petikan dalam teks dan senarai rujukan yang disusun mengikut abjad.
    Unsur APA ditulis dalam bentuk asal APA (n.d., p., Vol., Trans.). Tajuk karya dalam huruf condong dan huruf besar ayat.
    Tiada DOM di sini supaya modul ini boleh diuji dalam Node (worker-fiqh/test.mjs). */
@@ -178,8 +178,8 @@ const FiqhApa = (() => {
       return { pengarang: [], kumpulan: muftiNama(m), tajuk: ayat(s.tajuk || m.by), jenisTajuk: pdfUrl ? 'buku' : 'laman', sumber: m.k === 'esmaf' ? 'e-SMAF' : '',
         tahun: t.y || '', md: pdfUrl ? '' : t.md || '', url: tanpaKepala(url), lokasi: muka ? `p. ${muka}` : '', pdf: !!muka };
     }
-    // Rujukan SiswaCap (ringkasan bahagian Fiqh)
-    if (jenisId === 'masalah' || s.jenis === 'bijaklabur') return { pengarang: [], kumpulan: 'SiswaCap', tajuk: ayat(s.tajuk), jenisTajuk: 'laman', url: tanpaKepala(url) };
+    // Rujukan Ar-Rushd (ringkasan bahagian Fiqh)
+    if (jenisId === 'masalah' || s.jenis === 'bijaklabur') return { pengarang: [], kumpulan: 'Ar-Rushd', tajuk: ayat(s.tajuk), jenisTajuk: 'laman', url: tanpaKepala(url) };
     // Laman rasmi lain: pemilik laman sebagai pengarang; jika tidak dikenali, tajuk didahulukan
     if (!url) return null;
     const pemilik = cariHos(HOS, url), t = tarikhUrl(url) || {};

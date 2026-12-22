@@ -1,4 +1,4 @@
-# Pusat Kawalan SiswaCap (Cloudflare Workers + Durable Object SQLite, pelan percuma)
+# Pusat Kawalan Ar-Rushd (Cloudflare Workers + Durable Object SQLite, pelan percuma)
 # Pelawat langsung, penggunaan token AI setiap ciri, kesihatan perkhidmatan dan agen AI pemilik melalui Telegram.
 name = "bijak-labur-pusat"
 main = "src/index.js"
@@ -9,7 +9,7 @@ workers_dev = true
 routes = [{ pattern = "pusat.siswacap.my", custom_domain = true }]
 
 [vars]
-# Hanya laman dan app SiswaCap. Jangan tambah domain yang tidak dikawal pemilik (domain lama bijaklabur.my dipadam dan boleh didaftar semula oleh orang lain).
+# Hanya laman dan app Ar-Rushd. Jangan tambah domain yang tidak dikawal pemilik (domain lama bijaklabur.my dipadam dan boleh didaftar semula oleh orang lain).
 ALLOWED_ORIGINS = "https://siswacap.my,https://www.siswacap.my,capacitor://localhost,https://localhost"
 SITE_URL = "https://siswacap.my"
 REPO = "shamirAI-RGB/bijak-labur"

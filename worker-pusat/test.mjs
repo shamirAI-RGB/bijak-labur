@@ -36,7 +36,7 @@ globalThis.fetch = async (u, init = {}) => {
   if (u.includes('generativelanguage.googleapis.com')) { const body = JSON.parse(init.body); return new Response(JSON.stringify(geminiJawab(body))); }
   // Perkhidmatan yang disemak kesihatannya
   if (!sihatOk) return new Response('rosak', { status: 503 });
-  if (u === 'https://siswacap.my/') return new Response('<title>SiswaCap (siswacap.my)</title>');
+  if (u === 'https://siswacap.my/') return new Response('<title>Ar-Rushd (siswacap.my)</title>');
   if (u.includes('/notes')) return new Response('{"notes":[]}');
   return new Response('{"ok":true}');
 };
@@ -222,7 +222,7 @@ assert.equal(k.peralihan.filter(p => p.ok).length, 6); assert.match(dihantar[dih
 // Laporan harian pada 00:0x UTC sahaja
 dihantar.length = 0;
 await kerjaBerjadual(env, new Date('2026-10-09T00:05:00Z'));
-assert.equal(dihantar.length, 1); assert.ok(dihantar[0].includes(`Laporan SiswaCap ${new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10)}`)); assert.match(dihantar[0], /Kesihatan/);
+assert.equal(dihantar.length, 1); assert.ok(dihantar[0].includes(`Laporan Ar-Rushd ${new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10)}`)); assert.match(dihantar[0], /Kesihatan/);
 await kerjaBerjadual(env, new Date('2026-10-09T01:05:00Z'));
 assert.equal(dihantar.length, 1);
 // Amaran dimatikan: tiada mesej
@@ -240,7 +240,7 @@ assert.equal(+j.tokenPenyedia.find(x => x.penyedia === 'deepseek').kos.toFixed(4
 
 // Agen hanya membaca siswacap.my dan subdomainnya (bukan domain lama yang sudah dipadam, atau hos luar), dan tidak mengikut pelencongan
 for (const u of ['https://bijaklabur.my/', 'https://nota.bijaklabur.my/', 'https://shamirai-rgb.github.io/bijak-labur/', 'https://evil.example/', 'https://siswacap.my.evil.example/', 'http://siswacap.my/', 'https://evilsiswacap.my/'])
-  assert.match((await bacaLaman(env, u)).error || '', /Hanya laman dan pelayan SiswaCap|URL tidak sah/, u);
+  assert.match((await bacaLaman(env, u)).error || '', /Hanya laman dan pelayan Ar-Rushd|URL tidak sah/, u);
 assert.equal((await bacaLaman(env, 'https://nota.siswacap.my/notes')).status, 200);
 {
   const asal = globalThis.fetch; let pilihan = null;

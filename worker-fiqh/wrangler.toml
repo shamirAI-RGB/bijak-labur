@@ -1,4 +1,4 @@
-# Pelayan Tanya AI Fiqh SiswaCap (Cloudflare Workers)
+# Pelayan Tanya AI Fiqh Ar-Rushd (Cloudflare Workers)
 # Menjawab soalan fiqh dengan Claude, hanya bersandarkan rujukan yang boleh dibuka dan disemak.
 name = "bijak-labur-fiqh"
 main = "src/index.js"
@@ -9,7 +9,7 @@ workers_dev = true
 routes = [{ pattern = "fiqh.siswacap.my", custom_domain = true }]
 
 [vars]
-# Hanya laman dan app SiswaCap. Jangan tambah domain yang tidak dikawal pemilik (domain lama bijaklabur.my dipadam dan boleh didaftar semula oleh orang lain).
+# Hanya laman dan app Ar-Rushd. Jangan tambah domain yang tidak dikawal pemilik (domain lama bijaklabur.my dipadam dan boleh didaftar semula oleh orang lain).
 ALLOWED_ORIGINS = "https://siswacap.my,https://www.siswacap.my,capacitor://localhost,https://localhost"
 # Pusat Kawalan pemilik: token setiap panggilan model dilaporkan ke sini (rahsia PUSAT_SECRET mesti sama dengan worker-pusat)
 PUSAT_URL = "https://pusat.siswacap.my"

@@ -1,4 +1,4 @@
-/* Setiap halaman SiswaCap: dibuka tanpa ralat pada telefon dan desktop, tema cerah dan gelap, tiada tatal mendatar,
+/* Setiap halaman Ar-Rushd: dibuka tanpa ralat pada telefon dan desktop, tema cerah dan gelap, tiada tatal mendatar,
    tiada gambar atau fail tempatan yang rosak, dan setiap pautan dalaman menuju ke halaman yang wujud. */
 const VIEWS = ['utama', 'pasaran', 'solat', 'ibadah', 'alat', 'jadual', 'emel', 'nota', 'komuniti', 'premium', 'soalan', 'halal', 'pelajar-halal', 'demo'];
 const LAMAN = ['siswa.html', 'tentang.html', 'servis.html', 'cara.html', 'terma.html', 'terma-guna.html', 'terma-app.html', 'privacy.html', 'penafian-ai.html', 'bayaran-balik.html', 'padam-data.html', '404.html'];
@@ -184,8 +184,8 @@ kes.push({ kumpulan: 'Halaman', nama: 'Bahasa EN: placeholder textarea, rekod so
 } });
 
 const pastikan = (syarat, mesej) => { if (!syarat) throw new Error(mesej); };
-// Servis SiswaCap: selepas surat pengasas di Utama, pautan kaki laman, dan diterjemah ke EN
-kes.push({ kumpulan: 'Halaman', nama: 'Utama: bahagian Servis SiswaCap selepas pengasas', langkah: async (t, page) => {
+// Servis Ar-Rushd: selepas surat pengasas di Utama, pautan kaki laman, dan diterjemah ke EN
+kes.push({ kumpulan: 'Halaman', nama: 'Utama: bahagian Servis Ar-Rushd selepas pengasas', langkah: async (t, page) => {
   await t.buka('#utama');
   pastikan(await page.$eval('.founders', s => s.nextElementSibling && s.nextElementSibling.matches('#servis')), 'Servis tidak terletak selepas pengasas');
   sama(await page.$$eval('#servis .sv-senarai h3', x => x.map(h => h.textContent)), ['Bina laman web dengan AI', 'Kelas buat video dengan AI'], 'Senarai servis');

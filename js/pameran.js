@@ -1,4 +1,4 @@
-/* SiswaCap: pameran gaya agensi di halaman utama (rujukan video "Web Design: Before / After").
+/* Ar-Rushd: pameran gaya agensi di halaman utama (rujukan video "Web Design: Before / After").
    1. Pada pentas: jenama gergasi lut sinar terpotong di tepi bawah, kad petikan dengan gambar kecil
       ciri seterusnya dan anak panah, serta ikon hubungan di kiri bawah.
    2. Jalur putih selepas pentas: bab "01" dengan tajuk besar dan butang pil, karusel kad gelap bergambar
@@ -12,7 +12,7 @@
 
   /* ---------- Pentas: jenama gergasi, ikon hubungan, kad petikan ---------- */
   const tanda = document.createElement('div');
-  tanda.className = 'xb-mark'; tanda.setAttribute('aria-hidden', 'true'); tanda.textContent = 'SiswaCap';
+  tanda.className = 'xb-mark'; tanda.setAttribute('aria-hidden', 'true'); tanda.textContent = 'Ar-Rushd';
   stage.appendChild(tanda);
 
   const orang = window.Hubungi && Hubungi.ORANG && Hubungi.ORANG[0];
@@ -21,7 +21,7 @@
   sosial.innerHTML = `
     ${orang ? `<a href="${esc(Hubungi.waUrl(orang.no))}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(orang.nama)}" title="WhatsApp">${Hubungi.LOGO}</a>` : ''}
     <a href="mailto:hello@siswacap.my" aria-label="Emel hello@siswacap.my" title="Emel">${icon('mail')}</a>
-    <button type="button" data-xb-kongsi aria-label="Kongsi SiswaCap" title="Kongsi">${icon('share')}</button>`;
+    <button type="button" data-xb-kongsi aria-label="Kongsi Ar-Rushd" title="Kongsi">${icon('share')}</button>`;
   stage.appendChild(sosial);
 
   const petik = document.createElement('div');
@@ -45,7 +45,7 @@
   new MutationObserver(gambarSeterusnya).observe(stage, { attributes: true, attributeFilter: ['data-ciri'] });
   gambarSeterusnya();
   async function kongsi() {
-    const data = { title: 'SiswaCap', text: 'Tanya AI Fiqh dengan rujukan kitab, waktu solat seluruh Malaysia dan pasaran patuh Syariah.', url: 'https://siswacap.my/' };
+    const data = { title: 'Ar-Rushd', text: 'Tanya AI Fiqh dengan rujukan kitab, waktu solat seluruh Malaysia dan pasaran patuh Syariah.', url: 'https://siswacap.my/' };
     try { if (navigator.share) { await navigator.share(data); return; } } catch { return; }
     try { await navigator.clipboard.writeText(data.url); toast('Pautan disalin'); } catch { toast('siswacap.my'); }
   }
@@ -58,7 +58,7 @@
     { id: 'jadual', e: 'Pelajar · universiti', t: 'Jadual Kelas', s: 'UiTM, UIAM dan lain-lain', d: 'Jadual mingguan yang boleh disimpan ke kalendar dan skrin kunci telefon.', h: '#jadual' }
   ];
   const sec = document.createElement('section');
-  sec.className = 'xb'; sec.setAttribute('aria-label', 'Tentang SiswaCap');
+  sec.className = 'xb'; sec.setAttribute('aria-label', 'Tentang Ar-Rushd');
   sec.innerHTML = `
     <div class="xb-bab">
       <div class="xb-kiri">

@@ -97,7 +97,7 @@ export class Langgan {
   async uji(b) {
     const s = this.one('SELECT id, endpoint, p256dh, auth FROM langgan WHERE id = ?', String(b.id || ''));
     if (!s) return json({ error: 'Langganan tidak dijumpai. Hidupkan notifikasi semula.' }, 404);
-    const r = await hantarTolak(s, JSON.stringify({ t: 'Notifikasi azan aktif', b: 'Anda akan menerima notifikasi apabila masuk waktu solat, walaupun SiswaCap ditutup.', g: 'azan-uji', u: './#solat' }),
+    const r = await hantarTolak(s, JSON.stringify({ t: 'Notifikasi azan aktif', b: 'Anda akan menerima notifikasi apabila masuk waktu solat, walaupun Ar-Rushd ditutup.', g: 'azan-uji', u: './#solat' }),
       await this.vapid(), { ttl: 120, topik: 'azan-uji', fetchFn: this.fetchFn }).catch(() => ({ status: 0, ok: false }));
     if (r.tamat) this.run('DELETE FROM langgan WHERE id = ?', s.id);
     return json({ ok: r.ok, status: r.status }, r.ok ? 200 : 502);

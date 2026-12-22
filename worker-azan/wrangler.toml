@@ -1,5 +1,5 @@
-# Pelayan notifikasi azan SiswaCap (Cloudflare Workers + Durable Object SQLite, pelan percuma)
-# Menghantar notifikasi Web Push apabila masuk waktu solat kepada pengguna yang memasang SiswaCap sebagai app (PWA)
+# Pelayan notifikasi azan Ar-Rushd (Cloudflare Workers + Durable Object SQLite, pelan percuma)
+# Menghantar notifikasi Web Push apabila masuk waktu solat kepada pengguna yang memasang Ar-Rushd sebagai app (PWA)
 # atau membuka laman di Android/desktop, walaupun laman ditutup. Waktu solat ialah data JAKIM yang sama dengan laman.
 name = "bijak-labur-azan"
 main = "src/index.js"
@@ -10,7 +10,7 @@ workers_dev = true
 routes = [{ pattern = "azan.siswacap.my", custom_domain = true }]
 
 [vars]
-# Hanya laman dan app SiswaCap. Jangan tambah domain yang tidak dikawal pemilik.
+# Hanya laman dan app Ar-Rushd. Jangan tambah domain yang tidak dikawal pemilik.
 ALLOWED_ORIGINS = "https://siswacap.my,https://www.siswacap.my,capacitor://localhost,https://localhost"
 SITE_URL = "https://siswacap.my"
 

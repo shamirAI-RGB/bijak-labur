@@ -1,5 +1,5 @@
 /*
- * SiswaCap: Semak Kertas, audit lanjutan universal (Gemini)
+ * Ar-Rushd: Semak Kertas, audit lanjutan universal (Gemini)
  *
  * POST /audit { text, lang: 'ms' | 'en' }
  *   -> { bidang, profil, soalan,

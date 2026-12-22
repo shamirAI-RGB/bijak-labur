@@ -69,7 +69,7 @@ export async function kumpulan(fetchImpl, { kuly, course, sem, ses, tahap }) {
   const kod = course.replace(/^([A-Z]+) ?/, '$1 ');
   const q = new URLSearchParams({ action: 'view', sem, ses, ctype: tahap === 'PG' ? '>=' : '<', kuly, view: '50', course: kod });
   // Lencongan tidak diikuti: jawapan hanya diterima daripada hos UIAM yang ditetapkan
-  const r = await fetchImpl(UIAM_URL + '?' + q, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; SiswaCap/1.0; +https://siswacap.my)' }, redirect: 'manual', signal: AbortSignal.timeout(15000) });
+  const r = await fetchImpl(UIAM_URL + '?' + q, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; Ar-Rushd/1.0; +https://siswacap.my)' }, redirect: 'manual', signal: AbortSignal.timeout(15000) });
   if (r.status !== 200) throw new Error(`UIAM menjawab ${r.status}`);
   return parseJadual(await r.text(), kod);
 }

@@ -1,4 +1,4 @@
-/* SiswaCap: kerja awal sebelum skrip utama dimuatkan, supaya kandungan dilukis serta-merta
+/* Ar-Rushd: kerja awal sebelum skrip utama dimuatkan, supaya kandungan dilukis serta-merta
    (bukan selepas semua skrip selesai). Senarai halaman sama dengan VIEWS dalam app.js. */
 (function () {
   // Anti-clickjacking: GitHub Pages tidak boleh menetapkan X-Frame-Options atau frame-ancestors, jadi laman menyembunyikan

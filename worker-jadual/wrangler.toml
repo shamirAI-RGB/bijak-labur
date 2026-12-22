@@ -1,4 +1,4 @@
-# Pelayan jadual kelas UiTM dan UIAM SiswaCap (Cloudflare Workers, pelan percuma)
+# Pelayan jadual kelas UiTM dan UIAM Ar-Rushd (Cloudflare Workers, pelan percuma)
 # Membaca jadual awam iCress (simsweb4.uitm.edu.my) dan UIAM (albiruni.iium.edu.my) dan menghantarnya sebagai JSON dengan CORS.
 name = "bijak-labur-jadual"
 main = "src/index.js"
@@ -10,7 +10,7 @@ workers_dev = true
 routes = [{ pattern = "jadual.siswacap.my", custom_domain = true }]
 
 [vars]
-# Hanya laman dan app SiswaCap. Jangan tambah domain yang tidak dikawal pemilik (domain lama bijaklabur.my dipadam dan boleh didaftar semula oleh orang lain).
+# Hanya laman dan app Ar-Rushd. Jangan tambah domain yang tidak dikawal pemilik (domain lama bijaklabur.my dipadam dan boleh didaftar semula oleh orang lain).
 ALLOWED_ORIGINS = "https://siswacap.my,https://www.siswacap.my,capacitor://localhost,https://localhost"
 
 # Permintaan yang tiada dalam cache (setiap satu membaca iCress): 60 seminit bagi setiap alamat IP

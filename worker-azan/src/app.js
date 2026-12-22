@@ -1,5 +1,5 @@
 /*
- * SiswaCap: notifikasi azan di latar belakang (Cloudflare Worker + Durable Object)
+ * Ar-Rushd: notifikasi azan di latar belakang (Cloudflare Worker + Durable Object)
  *
  * Awam (asal laman dan app sahaja, kecuali /kunci yang hanya kunci awam):
  *   GET  /kunci                    -> { awam }   kunci awam VAPID untuk pushManager.subscribe

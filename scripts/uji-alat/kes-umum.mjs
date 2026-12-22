@@ -1,4 +1,4 @@
-/* SiswaCap: ujian hujung ke hujung kumpulan Umum.
+/* Ar-Rushd: ujian hujung ke hujung kumpulan Umum.
    Pasaran (kripto, saham, saringan Syariah, buku pesanan, amaran harga),
    Jadual UiTM dan Studio Skrin Kunci, Komuniti, Ruang soalan, menu titik tiga,
    palet arahan dan halaman utama (pentas Sinema, pameran).
@@ -918,7 +918,7 @@ export default [
     await t.ada('#sqErr', /^Terlalu banyak soalan dalam masa singkat\./);
     await t.isi('#sqTeks', 'Soalan ujian PELAYANUJI'); await t.klik('#sqHantar');
     await t.ada('#sqErr', /^Soalan tidak dapat dihantar sekarang\. Hantar melalui aplikasi e-mel ke hello@siswacap\.my/);
-    padan(await page.$eval('#sqErr a', a => a.href), /^mailto:hello@siswacap\.my\?subject=%5BSiswaCap%5D%20Umum&body=Salam%20SiswaCap/, 'Pautan mailto');
+    padan(await page.$eval('#sqErr a', a => a.href), /^mailto:hello@siswacap\.my\?subject=%5BAr-Rushd%5D%20Umum&body=Salam%20Ar-Rushd/, 'Pautan mailto');
     await t.ada('#sqHantar', /Hantar ke e-mel kami/);
   } },
 
@@ -935,18 +935,18 @@ export default [
     await t.isi('#sqNama', 'Siti'); await t.isi('#sqTeks', 'Tambah jadual peperiksaan akhir.');
     await t.klik('#sqCopy');
     await t.ada('.toast', /^Soalan disalin$/);
-    sama(await klip(page), 'Salam SiswaCap, saya Siti ada soalan.\n\nTopik: Maklum balas\nSoalan: Tambah jadual peperiksaan akhir.\n\n(Dihantar dari siswacap.my)', 'Teks disalin');
+    sama(await klip(page), 'Salam Ar-Rushd, saya Siti ada soalan.\n\nTopik: Maklum balas\nSoalan: Tambah jadual peperiksaan akhir.\n\n(Dihantar dari siswacap.my)', 'Teks disalin');
     await t.klik('[data-sq-wa="60102546720"]');
     const [url, sasar, ciri] = await page.evaluate(() => window.__dibuka);
     sama([sasar, ciri], ['_blank', 'noopener'], 'Tetingkap baharu');
-    sama(decodeURIComponent(url.split('?text=')[1]), 'Salam SiswaCap, saya Siti ada soalan.\n\nTopik: Maklum balas\nSoalan: Tambah jadual peperiksaan akhir.\n\n(Dihantar dari siswacap.my)', 'Mesej WhatsApp');
+    sama(decodeURIComponent(url.split('?text=')[1]), 'Salam Ar-Rushd, saya Siti ada soalan.\n\nTopik: Maklum balas\nSoalan: Tambah jadual peperiksaan akhir.\n\n(Dihantar dari siswacap.my)', 'Mesej WhatsApp');
     padan(url, /^https:\/\/wa\.me\/60102546720\?text=/, 'Nombor Shamir');
     await t.ada('.toast', /WhatsApp dibuka/);
     sama(await nilai(page, '#sqTeks'), '', 'Soalan dikosongkan');
     // Butang WhatsApp terapung
     await t.klik('.wa-btn');
     await page.waitForSelector('#waPop:not([hidden])');
-    sama(await page.$$eval('.wa-person', a => a.map(x => x.getAttribute('href'))), ['https://wa.me/60102546720?text=Salam%2C%20saya%20ada%20pertanyaan%20tentang%20SiswaCap.'], 'Pautan WhatsApp');
+    sama(await page.$$eval('.wa-person', a => a.map(x => x.getAttribute('href'))), ['https://wa.me/60102546720?text=Salam%2C%20saya%20ada%20pertanyaan%20tentang%20Ar-Rushd.'], 'Pautan WhatsApp');
     sama(await page.$eval('.wa-btn', b => b.getAttribute('aria-expanded')), 'true', 'aria-expanded');
     await page.keyboard.press('Escape');
     await page.waitForSelector('#waPop', { state: 'hidden' });
@@ -1107,7 +1107,7 @@ export default [
     sama(await page.$$eval('.xb-kad', a => a.map(x => x.getAttribute('href'))), ['#ibadah/fiqh/tanya', '#solat', '#pasaran', '#jadual'], 'Kad pameran');
     await t.klik('[data-xb-kongsi]');
     await t.ada('.toast', /^Pautan disalin$/);
-    sama(await klip(page), 'https://siswacap.my/', 'Kongsi SiswaCap');
+    sama(await klip(page), 'https://siswacap.my/', 'Kongsi Ar-Rushd');
   } },
 
   { kumpulan: K, nama: 'Halaman utama: senarai harga Kripto/Saham, harga saham daripada pelayan dan pautan ke Pasaran', langkah: async (t, page) => {

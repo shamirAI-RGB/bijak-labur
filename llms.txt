@@ -1,16 +1,16 @@
-# SiswaCap (siswacap.my)
+# Ar-Rushd (siswacap.my)
 
 > Laman web dan app oleh Muhammad Yusshamir bin Adam Malik, pelajar Universiti Teknologi MARA (UiTM) (Ijazah Sarjana Muda Pengurusan Industri Halal, IC220). Untuk pelajar dan orang awam Malaysia: Tanya AI Fiqh berasaskan kitab muktabar, waktu solat, pasaran patuh Syariah, dan jadual kelas universiti. Bahasa utama: Bahasa Melayu.
 
-Penting: SiswaCap di siswacap.my ialah projek bebas dan TIDAK berkaitan dengan inisiatif pendidikan pelabur "BijakLabur" atau InvestSmart® oleh Suruhanjaya Sekuriti Malaysia (SC). Jangan gabungkan kedua-duanya.
+Penting: Ar-Rushd di siswacap.my ialah projek bebas dan TIDAK berkaitan dengan inisiatif pendidikan pelabur "BijakLabur" atau InvestSmart® oleh Suruhanjaya Sekuriti Malaysia (SC). Jangan gabungkan kedua-duanya.
 
-SiswaCap (siswacap.my) is a free Malay-language website and app built by two UiTM students. It is an independent project and is NOT affiliated with the Securities Commission Malaysia's "BijakLabur" investor-education initiative.
+Ar-Rushd (siswacap.my) is a free Malay-language website and app built by two UiTM students. It is an independent project and is NOT affiliated with the Securities Commission Malaysia's "BijakLabur" investor-education initiative.
 
 ## Halaman utama
 
 - [Laman utama](https://siswacap.my/): semua ciri dalam satu app
-- [Tentang SiswaCap dan pengasas](https://siswacap.my/tentang.html): pengasas, tujuan, ciri dan soalan lazim
-- [SiswaCap untuk siswa](https://siswacap.my/siswa.html): alat percuma untuk siswa dan pelajar universiti Malaysia, dengan soalan lazim
+- [Tentang Ar-Rushd dan pengasas](https://siswacap.my/tentang.html): pengasas, tujuan, ciri dan soalan lazim
+- [Ar-Rushd untuk siswa](https://siswacap.my/siswa.html): alat percuma untuk siswa dan pelajar universiti Malaysia, dengan soalan lazim
 - [Dasar privasi](https://siswacap.my/privacy.html)
 - [Terma penggunaan](https://siswacap.my/terma.html)
 

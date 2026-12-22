@@ -1,4 +1,4 @@
-/* SiswaCap: ujian hujung ke hujung kumpulan "Ibadah & Hidup".
+/* Ar-Rushd: ujian hujung ke hujung kumpulan "Ibadah & Hidup".
    Waktu Solat (dan Takwim), Ibadah (Al-Quran, tasbih, kalendar, tukar tarikh, zakat, doa, Asmaul Husna, galeri, panduan,
    mod uzur, profil, tetapan), Fiqh dan Tanya AI (APA 7), dan Audit Halal.
    Masa pelayar ditetapkan (Sabtu, 10 Oktober 2026, 3:00 ptg waktu Malaysia) supaya kiraan detik dan tarikh Hijri tetap.
@@ -458,7 +458,7 @@ const KES = [
     pastikan(await page.evaluate(() => !!(window.AzanPush && AzanPush.sokong())), 'Web Push sepatutnya disokong');
     // Hidupkan peringatan: langganan didaftar dengan zon dan kelima-lima waktu
     await t.klik('#notifBtn');
-    await t.ada('#notifSub', /^Aktif untuk zon anda, termasuk apabila SiswaCap ditutup\.$/);
+    await t.ada('#notifSub', /^Aktif untuk zon anda, termasuk apabila Ar-Rushd ditutup\.$/);
     let langgan = globalThis.__azan.filter(x => x.path === '/langgan');
     sama(langgan.length, 1, 'Satu pendaftaran');
     sama([langgan[0].badan.zon, langgan[0].badan.solat, langgan[0].badan.endpoint.startsWith('https://fcm.googleapis.com/'), Object.keys(langgan[0].badan.keys).sort()], ['WLY01', 31, true, ['auth', 'p256dh']], 'Badan /langgan');
@@ -505,7 +505,7 @@ const KES = [
     globalThis.__azan = [];
     await t.buka('#solat');
     await t.klik('#notifBtn');
-    await t.ada('#notifSub', /^Di iPhone, pasang SiswaCap ke Skrin Utama dahulu/);
+    await t.ada('#notifSub', /^Di iPhone, pasang Ar-Rushd ke Skrin Utama dahulu/);
     await page.waitForTimeout(800);
     sama(globalThis.__azan.filter(x => x.path === '/langgan').length, 0, 'Tiada pendaftaran sebelum dipasang');
   } },
@@ -756,7 +756,7 @@ const KES = [
     await lompat(page, '#ibadah/galeri');
     await page.waitForFunction(() => { const i = [...document.querySelectorAll('#galGrid img')]; return i.length > 10 && i.every(x => x.src.startsWith('data:image/jpeg')); });
     const d = await muatTurun(page, '[data-gal="0"]');
-    sama(d.suggestedFilename(), 'siswacap-1.png', 'Nama fail kad');
+    sama(d.suggestedFilename(), 'ar-rushd-1.png', 'Nama fail kad');
     await t.ada('.toast', /^Kad dimuat turun$/);
   } },
 
@@ -852,7 +852,7 @@ const KES = [
     pastikan(!(await page.$eval('[data-fq-ask]', b => b.disabled)), 'Butang Tanya kekal dinyahaktif');
     const s = await salin(page, '[data-fq-copyai]');
     await t.ada('.toast', /^Jawapan disalin$/);
-    pastikan(s.startsWith('Soalan: Apakah hukum trading forex secara individu?') && s.trim().endsWith('Dijana oleh Tanya AI SiswaCap. Bukan fatwa; semak sumber asal.'), `Jawapan disalin: ${s}`);
+    pastikan(s.startsWith('Soalan: Apakah hukum trading forex secara individu?') && s.trim().endsWith('Dijana oleh Tanya AI Ar-Rushd. Bukan fatwa; semak sumber asal.'), `Jawapan disalin: ${s}`);
     await t.ada('#fqBaki', /^Baki 4 daripada 5 soalan percuma\./);
   } },
 
@@ -887,7 +887,7 @@ const KES = [
     sama(await page.$$eval('.fq-ai-src .fq-apa', x => x.length), 8, 'Blok APA setiap sumber');
     await t.ada('#fqApaH', /^Senarai rujukan \(APA 7\)$/);
     const senarai = await page.$$eval('.fq-apa-list .fq-apa-ref', x => x.map(p => p.textContent));
-    sama(senarai.map(s => s.split(/[.(]/)[0].trim()), ['Al-Ghazzi, M', 'Jabatan Kemajuan Islam Malaysia', 'Jabatan Mufti Negeri Selangor', 'Jabatan Mufti Negeri Selangor', 'Muslim ibn al-Hajjaj', 'Al-Nawawi, Y', 'Al-Quran al-Karim', 'SiswaCap'], 'Susunan senarai rujukan');
+    sama(senarai.map(s => s.split(/[.(]/)[0].trim()), ['Al-Ghazzi, M', 'Jabatan Kemajuan Islam Malaysia', 'Jabatan Mufti Negeri Selangor', 'Jabatan Mufti Negeri Selangor', 'Muslim ibn al-Hajjaj', 'Al-Nawawi, Y', 'Al-Quran al-Karim', 'Ar-Rushd'], 'Susunan senarai rujukan');
     pastikan(senarai.includes('Al-Nawawi, Y. S. (n.d.). Minhaj al-talibin. Al-Maktabah al-Shamilah. https://shamela.ws/book/12096'), `Rujukan Minhaj: ${senarai.join(' | ')}`);
     pastikan(senarai.includes('Jabatan Mufti Negeri Selangor. (2023, May 10). Hukum forex secara individu. https://www.muftiselangor.gov.my/fatwa/hukum-forex-individu'), 'Rujukan laman Mufti');
     pastikan(await page.$$eval('.fq-apa-list i', x => x.length) === 8, 'Tajuk karya tidak dicondongkan');

@@ -93,7 +93,7 @@
     }
     if (e.target.closest('#kmShare')) {
       close();
-      const data = { title: 'SiswaCap', text: 'Tanya AI Fiqh dengan rujukan kitab, waktu solat seluruh Malaysia dan pasaran patuh Syariah.', url: 'https://siswacap.my/' };
+      const data = { title: 'Ar-Rushd', text: 'Tanya AI Fiqh dengan rujukan kitab, waktu solat seluruh Malaysia dan pasaran patuh Syariah.', url: 'https://siswacap.my/' };
       try {
         if (navigator.share) await navigator.share(data);
         else { await navigator.clipboard.writeText(data.url); toast('Pautan disalin'); }
@@ -107,11 +107,11 @@
   /* ---------- Ruang Soalan ---------- */
   const TOPICS = ['Umum', 'Pasaran & alat', 'Waktu solat & ibadah', 'Premium & bayaran', 'Maklum balas', 'Laporkan masalah'];
   const FAQ = [
-    ['Umum', 'Adakah SiswaCap percuma?', 'Ya. Waktu solat, ibadah, pasaran, jadual kelas dan semua alat percuma untuk semua orang. Tanya AI Fiqh memerlukan log masuk, dengan 5 soalan percuma bagi setiap akaun; Premium membuang had itu.'],
+    ['Umum', 'Adakah Ar-Rushd percuma?', 'Ya. Waktu solat, ibadah, pasaran, jadual kelas dan semua alat percuma untuk semua orang. Tanya AI Fiqh memerlukan log masuk, dengan 5 soalan percuma bagi setiap akaun; Premium membuang had itu.'],
     ['Umum', 'Perlukah saya daftar akaun?', 'Tidak. Anda boleh guna sebagai tetamu; akaun hanya untuk Premium dan Komuniti. Tetapan, profil dan rekod disimpan dalam peranti anda sahaja.'],
-    ['Umum', 'Bagaimana pasang SiswaCap seperti app?', 'Di iPhone, buka siswacap.my dalam Safari, tekan butang Kongsi, kemudian Add to Home Screen. Di Android, buka dalam Chrome dan tekan Install app, atau guna Pasang app dalam menu ini.'],
+    ['Umum', 'Bagaimana pasang Ar-Rushd seperti app?', 'Di iPhone, buka siswacap.my dalam Safari, tekan butang Kongsi, kemudian Add to Home Screen. Di Android, buka dalam Chrome dan tekan Install app, atau guna Pasang app dalam menu ini.'],
     ['Umum', 'Bolehkah saya guna tanpa internet?', 'Halaman utama dan waktu solat yang sudah dimuat turun boleh dibuka tanpa internet. Harga pasaran, audio Al-Quran dan ciri AI memerlukan internet.'],
-    ['Pasaran & alat', 'Adakah ini nasihat kewangan?', 'Tidak. SiswaCap ialah bahan pendidikan. Buat kajian sendiri dan rujuk penasihat berlesen sebelum melabur. Kami tidak bergabung dengan mana-mana broker yang disebut.'],
+    ['Pasaran & alat', 'Adakah ini nasihat kewangan?', 'Tidak. Ar-Rushd ialah bahan pendidikan. Buat kajian sendiri dan rujuk penasihat berlesen sebelum melabur. Kami tidak bergabung dengan mana-mana broker yang disebut.'],
     ['Pasaran & alat', 'Dari mana harga kripto dan saham diambil?', 'Harga kripto dan carta saham AS daripada data pasaran awam yang dikemas kini secara masa nyata. Untuk saham Bursa Malaysia, semak kaunter dalam app broker anda.'],
     ['Pasaran & alat', 'Bagaimana tahu saham atau kripto patuh Syariah?', 'Buka Pasaran untuk melihat status setiap saham dan kripto beserta sebabnya. Bahagian Fiqh menerangkan kaedah saringan Suruhanjaya Sekuriti dan pandangan ulama, dengan rujukan. Untuk keputusan muktamad, rujuk senarai rasmi SC dan Majlis Penasihat Syariah.'],
     ['Waktu solat & ibadah', 'Dari mana waktu solat diambil?', 'Daripada data waktu solat rasmi Malaysia, mengikut zon yang anda pilih di halaman Waktu Solat.'],
@@ -140,7 +140,7 @@
       <div class="page-head">
         <p class="eyebrow">Bantuan</p>
         <h1 id="h-soalan">Ruang soalan</h1>
-        <p class="lead">Cari jawapan kepada soalan lazim, atau hantar soalan anda terus kepada pasukan SiswaCap.</p>
+        <p class="lead">Cari jawapan kepada soalan lazim, atau hantar soalan anda terus kepada pasukan Ar-Rushd.</p>
       </div>
       <div class="sq-grid">
         <div>
@@ -149,7 +149,7 @@
         </div>
         <aside class="card sq-ask">
           <h2>Tanya kami</h2>
-          <p class="muted small">Soalan anda terus masuk ke e-mel pasukan SiswaCap. Isi e-mel anda supaya kami boleh membalas.</p>
+          <p class="muted small">Soalan anda terus masuk ke e-mel pasukan Ar-Rushd. Isi e-mel anda supaya kami boleh membalas.</p>
           <form id="sqForm" novalidate>
             <div class="field"><label for="sqNama">Nama (pilihan)</label><input id="sqNama" maxlength="40" autocomplete="name" value="${esc(draft.nama)}"></div>
             <div class="field"><label for="sqEmel">E-mel anda</label><input id="sqEmel" type="email" inputmode="email" maxlength="120" autocomplete="email" placeholder="nama@gmail.com" value="${esc(draft.emel)}"></div>
@@ -176,7 +176,7 @@
   const EMEL_RE = /^[^\s@<>()",;:]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/i;
   function message() {
     const nama = $('#sqNama').value.trim(), emel = $('#sqEmel').value.trim(), topik = $('#sqTopik').value, teks = $('#sqTeks').value.trim();
-    return { nama, emel, topik, teks, msg: `Salam SiswaCap, saya ${nama || 'pengguna'} ada soalan.\n\nTopik: ${topik}\nSoalan: ${teks}\n\n(Dihantar dari siswacap.my)` };
+    return { nama, emel, topik, teks, msg: `Salam Ar-Rushd, saya ${nama || 'pengguna'} ada soalan.\n\nTopik: ${topik}\nSoalan: ${teks}\n\n(Dihantar dari siswacap.my)` };
   }
   const saveDraft = () => store.set('soalanDraf', { nama: $('#sqNama').value, emel: $('#sqEmel').value, topik: $('#sqTopik').value, teks: $('#sqTeks').value });
   function clearQuestion() {
@@ -191,7 +191,7 @@
   }
   // Jika pelayan tidak dapat dihubungi, tawarkan aplikasi e-mel pengguna sebagai jalan lain
   function fallback(m, why) {
-    const href = `mailto:${EMEL}?subject=${encodeURIComponent('[SiswaCap] ' + m.topik)}&body=${encodeURIComponent(m.msg)}`;
+    const href = `mailto:${EMEL}?subject=${encodeURIComponent('[Ar-Rushd] ' + m.topik)}&body=${encodeURIComponent(m.msg)}`;
     $('#sqErr').innerHTML = `${esc(why)} <a href="${esc(href)}">Hantar melalui aplikasi e-mel</a> ke ${EMEL}, atau pilih WhatsApp di bawah.`;
   }
   root.addEventListener('input', e => {

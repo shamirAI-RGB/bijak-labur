@@ -1,4 +1,4 @@
-/* SiswaCap: Ibadah. Al-Quran, doa, tasbih, kalendar Islam, Asmaul Husna, panduan dan tetapan */
+/* Ar-Rushd: Ibadah. Al-Quran, doa, tasbih, kalendar Islam, Asmaul Husna, panduan dan tetapan */
 (function () {
   const D = IbadahData;
   const TZ = 'Asia/Kuala_Lumpur';
@@ -406,8 +406,8 @@
   async function shareCard(i) {
     const c = drawCard(galCache[i], i, 1080, 1350);
     const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-    const file = new File([blob], `siswacap-${i + 1}.png`, { type: 'image/png' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'SiswaCap' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const file = new File([blob], `ar-rushd-${i + 1}.png`, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Ar-Rushd' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     toast('Kad dimuat turun');

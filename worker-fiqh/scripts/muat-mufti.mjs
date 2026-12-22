@@ -18,7 +18,7 @@ import '../../js/fiqh-data.js';
 const MUFTI = globalThis.FiqhData.MUFTI;
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), CACHE = join(ROOT, '.cache', 'mufti');
 const VERSI = 4;
-const UA = 'Mozilla/5.0 (compatible; SiswaCap-Fatwa/1.0; +https://siswacap.my/tentang.html)';
+const UA = 'Mozilla/5.0 (compatible; Ar-Rushd-Fatwa/1.0; +https://siswacap.my/tentang.html)';
 const DEADLINE = Date.now() + (+process.env.MUFTI_MINIT || 20) * 60000;
 const SEKATAN = +process.env.MUFTI_HAD || 0;          // had halaman bagi setiap laman dalam satu larian (0 = tiada had)
 const PEKERJA = 1, JEDA = 1000, MAX_BAIT = 25e6, MAX_TEKS = 60000, MAX_TEKS_PDF = 400000, MAX_PDF = 300, MAX_GILIRAN = 40000;

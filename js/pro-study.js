@@ -1,4 +1,4 @@
-/* SiswaCap: alat pelajar (PNGK, muka depan tugasan, bandingkan draf) */
+/* Ar-Rushd: alat pelajar (PNGK, muka depan tugasan, bandingkan draf) */
 (function () {
   const { numIn, field, persist } = ProTools.kit;
 
