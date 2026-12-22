@@ -17,6 +17,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { BY_ID, CORPUS_TEXT } from './corpus.js';
+import { laluanBank } from './soalan.js';
 import { DOC, KITAB, MUFTI, search, expand, pagesText, pageUrl, cetakan, cetakPdf, muatCetakan, assetTag, gambarAset } from './rujukan.js';
 import { GEMINI_MODEL, GEMINI_FALLBACKS, geminiModels, geminiGenerate, geminiText, aiSedia, routerGenerate } from './gemini.js';
 import { senaraiAktif, combo, PENYEDIA_GAMBAR, penyediaGenerate, penghalaGenerate } from './penghala.js';
@@ -567,6 +568,7 @@ export default {
     try {
       if (req.method === 'POST' && url.pathname === '/tanya') return await tanya(req, env, url, h);
       if (req.method === 'GET' && url.pathname === '/tanya/baki') return await bakiTanya(req, env, h);
+      if (req.method === 'GET' && (url.pathname === '/soalan' || url.pathname.startsWith('/soalan/'))) return await laluanBank(req, env, url, h, json);
       if (req.method === 'POST' && url.pathname === '/semak') return await semakRoute(req, env, h);
       if (req.method === 'POST' && url.pathname === '/kalori') return await kaloriRoute(req, env, h);
       if (req.method === 'POST' && url.pathname === '/gambar') return await gambarRoute(req, env, h);

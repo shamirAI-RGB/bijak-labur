@@ -123,6 +123,6 @@ const FiqhSoalan = (function () {
   }
   const tepat = teks => { const n = norma(teks); return S.find(s => norma(s.q) === n) || null; };
 
-  return { S, cari, tepat };
+  return { S, cari, tepat, kata };
 })();
 if (typeof module === 'object' && module.exports) module.exports = FiqhSoalan;

@@ -228,6 +228,7 @@
         <div class="chips fq-ai-eg" role="group" aria-label="Pilih bab">${D.BAB.map(b => `<button class="chip" data-fq-bab="${b.k}">${esc(b.name)}</button>`).join('')}</div>
         <div class="list" id="fqSenarai"></div>
       </section>
+      <a class="card fq-ai-cta fq-bank-cta" href="#ibadah/fiqh/soalan"><span class="fq-ai-ico">${icon('book')}</span><span class="q-main"><b>Bank soalan Jabatan Mufti</b><small>Lebih 10,000 soal jawab dan fatwa yang ditulis oleh jabatan mufti, bersama dalilnya. Percuma, tanpa log masuk.</small></span>${icon('chev', 'ic chev')}</a>
       <p class="note">${icon('alert')}<span>Tanya AI membantu mencari dan menyusun rujukan. Ia bukan mufti dan jawapannya bukan fatwa. AI boleh tersilap memahami teks, jadi bukalah muka surat sumber untuk menyemak. Untuk kes peribadi, rujuk Jabatan Mufti negeri anda atau guru yang bertauliah.</span></p>`;
   }
 
@@ -243,7 +244,11 @@
   function serupa() {
     const n = $('#fqSerupa'), ta = $('#fqAsk'); if (!n || !ta) return;
     const r = ta.value.trim().length < 4 ? [] : FiqhSoalan.cari(ta.value);
-    n.innerHTML = r.length ? `<p class="small muted">Jawapan sudah tersedia untuk soalan ini:</p><div class="list">${r.map(barisSoalan).join('')}</div>` : '';
+    const papar = bank => { n.innerHTML = r.length || bank.length ? `<p class="small muted">Soalan serupa yang sudah dijawab:</p><div class="list">${r.map(barisSoalan).join('')}${bank.map(FiqhBank.baris).join('')}</div>` : ''; };
+    const q = ta.value.trim();
+    papar(q.length < 4 ? [] : FiqhBank.cari(q, 0.55).slice(0, 4));
+    // Bank soalan Jabatan Mufti dimuat kali pertama pengguna menaip; cadangan ditambah apabila ia siap
+    if (q.length >= 4) FiqhBank.muat().then(() => { if (n.isConnected && ta.value.trim() === q) papar(FiqhBank.cari(q, 0.55).slice(0, 4)); }).catch(() => {});
   }
   function jawabSedia(s, skrol) {
     const m = M[s.m], box = $('#fqAns'); if (!box) return;
@@ -411,7 +416,8 @@
 
   /* ---------- Penghala ---------- */
   function render(target, args, head) {
-    el = target; seq++;
+    el = target; seq++; FiqhBank.tutup();
+    if (args[0] === 'soalan') { args[1] ? FiqhBank.satu(el, args[1], head) : FiqhBank.senarai(el, head); return; }
     if (args[0] === 'tanya') { tanya(head); senaraiSoalan('muamalat'); if (akhir) answer(akhir.d, akhir.q); muatKuota(); window.scrollTo({ top: 0 }); return; }
     const b = args[0] && BAB[args[0]];
     if (!b) return home(head);
@@ -461,5 +467,5 @@
     if (c) { const m = D.MASALAH.find(x => x.k === c.dataset.fqCopy); try { await navigator.clipboard.writeText(citeText(m)); toast('Rujukan disalin'); } catch { toast('Tidak dapat menyalin'); } }
   });
 
-  window.Fiqh = { render, serupa };
+  window.Fiqh = { render, serupa, cetakPage };
 })();
