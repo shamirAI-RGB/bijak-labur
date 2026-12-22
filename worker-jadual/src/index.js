@@ -1,5 +1,5 @@
 /*
- * SiswaCap: pelayan jadual kelas UiTM (Cloudflare Worker, pelan percuma)
+ * SiswaCap: pelayan jadual kelas UiTM dan UIAM (Cloudflare Worker, pelan percuma)
  *
  * Membaca halaman awam iCress UiTM (jadual kelas mengikut kampus, kod kursus dan kumpulan)
  * dan memulangkannya sebagai JSON. Tiada log masuk, tiada kata laluan, tiada data peribadi:
@@ -17,14 +17,18 @@
  *   Jadual peribadi mengikut No. Pelajar daripada fail awam UiTM (cdn.uitm.link), sumber yang sama
  *   digunakan oleh penjana jadual pelajar lain. Tidak disimpan dalam cache (data peribadi).
  *
+ * GET /uiam/kuliyyah, /uiam/kumpulan              -> jadual awam UIAM (lihat uiam.js)
+ *
  * slot = { d: 1-7 (Isnin = 1), s: minit dari tengah malam, e: minit, room, mode }
  */
+
+import { KULIYYAH, RE_UIAM, kumpulan } from './uiam.js';
 
 export const BASE = 'https://simsweb4.uitm.edu.my/estudent/class_timetable/';
 const HOST = new URL(BASE).hostname;
 export const STUDENT_URL = 'https://cdn.uitm.link/jadual/baru/';
 const UA = 'Mozilla/5.0 (compatible; SiswaCap/1.0; +https://siswacap.my)';
-const TTL = { session: 3600, campuses: 21600, faculties: 21600, courses: 3600, groups: 1200, timetable: 1200 };
+const TTL = { session: 3600, campuses: 21600, faculties: 21600, courses: 3600, groups: 1200, timetable: 1200, uiam: 1800 };
 const MAX_PICKS = 15;
 
 const RE = {
@@ -287,7 +291,7 @@ const json = (data, status, headers, ttl = 0) => new Response(JSON.stringify(dat
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': ttl ? `public, max-age=${ttl}` : 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...headers }
 });
 // Parameter yang diketahui sahaja menjadi kunci cache (parameter rawak tidak boleh memintas cache)
-const PARAMS = ['campus', 'faculty', 'course', 'pick', 'id'];
+const PARAMS = ['campus', 'faculty', 'course', 'pick', 'id', 'kuly', 'sem', 'ses', 'tahap'];
 function cacheKey(url) {
   const q = new URLSearchParams();
   for (const k of PARAMS) { const v = (url.searchParams.get(k) || '').trim().toUpperCase(); if (v) q.set(k, v); }
@@ -306,7 +310,7 @@ function param(url, name, re, required = true) {
   return v;
 }
 
-export async function handle(url, ic) {
+export async function handle(url, ic, fetchImpl = fetch) {
   switch (url.pathname) {
     case '/session': {
       const i = await ic.index();
@@ -349,6 +353,14 @@ export async function handle(url, ic) {
       if (!out || !out.items.length) return [{ error: 'Tiada jadual dijumpai untuk No. Pelajar ini. Semak nombornya, atau cuba lagi selepas pendaftaran kursus disahkan.' }, 0, 404];
       return [out, 0];
     }
+    case '/uiam/kuliyyah': return [KULIYYAH, TTL.campuses];
+    case '/uiam/kumpulan': {
+      const kuly = param(url, 'kuly', /^[A-Z]{3,6}$/), course = param(url, 'course', RE_UIAM.course);
+      if (!KULIYYAH.some(k => k.id === kuly)) throw new BadRequest('Kuliyyah tidak dikenali');
+      const list = await kumpulan(fetchImpl, { kuly, course, sem: param(url, 'sem', RE_UIAM.sem), ses: param(url, 'ses', RE_UIAM.ses), tahap: param(url, 'tahap', RE_UIAM.tahap, false) });
+      if (!list.length) return [{ error: `Kursus ${course} tiada dalam jadual kuliyyah dan semester ini.` }, 0, 404];
+      return [list, TTL.uiam];
+    }
     case '/': return [{ ok: true, service: 'bijak-labur-jadual', source: BASE }, 0];
     default: return [{ error: 'Tidak dijumpai' }, 0, 404];
   }
@@ -375,7 +387,7 @@ export default {
     // Had permintaan yang tidak ada dalam cache supaya pelayan UiTM tidak dibanjiri melalui pelayan ini
     if (url.pathname !== '/pelajar' && await limited(env, 'JADUAL_LIMIT', req)) return json({ error: 'Terlalu banyak permintaan. Cuba lagi sebentar.' }, 429, h);
     try {
-      const [data, ttl, status = 200] = await handle(url, client(deps.fetch));
+      const [data, ttl, status = 200] = await handle(url, client(deps.fetch), deps.fetch || fetch);
       if (cache && ttl && status === 200) {
         const store = json(data, 200, {}, ttl);
         const p = cache.put(key, store);
@@ -386,7 +398,8 @@ export default {
       if (e instanceof BadRequest) return json({ error: e.message }, 400, h);
       console.log('ralat', e && e.stack || e);
       const timeout = e && e.name === 'TimeoutError';
-      return json({ error: timeout ? 'Laman jadual UiTM lambat menjawab. Cuba lagi sebentar.' : 'Laman jadual UiTM (iCress) tidak dapat dibaca sekarang. Cuba lagi sebentar.' }, timeout ? 504 : 502, h);
+      const uni = url.pathname.startsWith('/uiam/') ? 'UIAM' : 'UiTM (iCress)';
+      return json({ error: timeout ? `Laman jadual ${uni} lambat menjawab. Cuba lagi sebentar.` : `Laman jadual ${uni} tidak dapat dibaca sekarang. Cuba lagi sebentar.` }, timeout ? 504 : 502, h);
     }
   }
 };

@@ -69,7 +69,7 @@
 .xb-kad::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(0,0,0,.05) 30%, rgba(0,0,0,.78) 100%); }
 .xb-kad:hover { transform: translateY(-4px); box-shadow: 0 28px 50px rgba(0,0,0,.28); }
 .xb-kad:nth-child(even):hover { transform: translateY(18px); }
-.xb-kad[data-ciri="belajar"] { --img: url("../images/jelajah/belajar.svg"); }
+.xb-kad[data-ciri="jadual"] { --img: url("../images/jelajah/jadual.svg"); }
 .xb-kad[data-ciri="pasaran"] { --img: url("../images/jelajah/pasaran.svg"); }
 .xb-kad[data-ciri="solat"] { --img: url("../images/jelajah/solat.svg"); }
 .xb-kad[data-ciri="fiqh"] { --img: url("../images/jelajah/fiqh.svg"); }
@@ -86,24 +86,7 @@
 .xb-kata { margin-top: clamp(56px, 9vw, 120px); display: grid; gap: clamp(26px, 4vw, 44px); }
 .xb-besar { margin: 0 auto; max-width: 30ch; text-align: center; font-size: clamp(1.25rem, 2.6vw, 1.9rem); font-weight: 400; letter-spacing: -0.02em; line-height: 1.3; color: var(--xb-muted); }
 .xb-besar b { font-weight: 600; color: var(--xb-ink); }
-.xb-dua { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
-.xb-video {
-  position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 4px;
-  min-height: 260px; padding: 22px; border: 0; border-radius: 22px; cursor: pointer; text-align: left; color: #fff;
-  background: #0b0c10 url("../images/jelajah/ibadah.svg") center / cover no-repeat; box-shadow: 0 24px 48px rgba(0,0,0,.2); font-family: inherit;
-}
-.xb-video::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(0,0,0,.1), rgba(0,0,0,.7)); }
-.xb-play {
-  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -60%); width: 64px; height: 64px; border-radius: 999px; display: grid; place-items: center;
-  background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  transition: transform .4s cubic-bezier(.34, 1.56, .64, 1), background .2s;
-}
-.xb-play .ic { width: 24px; height: 24px; }
-.xb-video:hover .xb-play { transform: translate(-50%, -60%) scale(1.1); background: #f3f2ee; color: #07080b; }
-.xb-video.on .xb-play { background: #7fe3b9; color: #06110c; animation: xbDenyut 1.4s ease-in-out infinite; }
-.xb-video-t { font-size: 1.1rem; font-weight: 600; letter-spacing: -0.02em; }
-.xb-video-s { font-size: .8rem; color: rgba(255,255,255,.75); }
-@keyframes xbDenyut { 50% { box-shadow: 0 0 0 10px rgba(127, 227, 185, .25); } }
+.xb-dua { display: grid; gap: 16px; }
 .xb-saksi {
   margin: 0; display: grid; grid-template-columns: 48px 1fr; grid-template-rows: auto 1fr auto; column-gap: 12px; row-gap: 10px; align-items: center;
   padding: 22px; border-radius: 22px; background: #fff; border: 1px solid rgba(0,0,0,.08); box-shadow: 0 12px 30px rgba(0,0,0,.06);
@@ -117,8 +100,8 @@
 .xb-saksi-link .ic { width: 13px; height: 13px; }
 
 /* Masuk perlahan */
-.xb-kiri, .xb-besar, .xb-video, .xb-saksi { transition: opacity .8s cubic-bezier(.22, 1, .36, 1), translate .8s cubic-bezier(.22, 1, .36, 1); }
-.xb-kiri, .xb-kad, .xb-besar, .xb-video, .xb-saksi { opacity: 0; translate: 0 22px; }
+.xb-kiri, .xb-besar, .xb-saksi { transition: opacity .8s cubic-bezier(.22, 1, .36, 1), translate .8s cubic-bezier(.22, 1, .36, 1); }
+.xb-kiri, .xb-kad, .xb-besar, .xb-saksi { opacity: 0; translate: 0 22px; }
 .xb-kad:nth-child(2) { transition-delay: .08s; } .xb-kad:nth-child(3) { transition-delay: .16s; } .xb-kad:nth-child(4) { transition-delay: .24s; }
 .xb-saksi { transition-delay: .1s; }
 .nampak { opacity: 1; translate: 0 0; }
@@ -126,10 +109,7 @@
 @media (max-width: 899px) {
   .xb-bab { grid-template-columns: 1fr; }
   .xb-kad:nth-child(even), .xb-kad:nth-child(even):hover { transform: none; }
-  .xb-dua { grid-template-columns: 1fr; }
-  .xb-video { min-height: 220px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .xb-kiri, .xb-kad, .xb-besar, .xb-video, .xb-saksi { opacity: 1; translate: none; transition: none; }
-  .xb-video.on .xb-play { animation: none; }
+  .xb-kiri, .xb-kad, .xb-besar, .xb-saksi { opacity: 1; translate: none; transition: none; }
 }

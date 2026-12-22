@@ -15,7 +15,7 @@
   const bila = t => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? 'baru' : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} jam` : `${Math.round(m / 1440)} hari`; };
   const jam = t => new Date(t * 1000).toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
   const NAMA = { '/tanya': 'Tanya AI Fiqh', '/semak': 'Semak Kertas', '/kalori': 'Sihat (kalori)', '/gambar': 'Studio Gambar', '/buku': 'Buku Nota AI', '/kerja': 'Kerjaya AI', '/manusia': 'Semakan gaya AI', '/audit': 'Audit lanjutan', '/coach': 'AI Coach', '/agen': 'Agen Telegram' };
-  const LAMAN = { utama: 'Utama', belajar: 'Belajar', pasaran: 'Pasaran', solat: 'Solat', ibadah: 'Ibadah', semak: 'Semak Kertas', jadual: 'Jadual', nota: 'Nota', sihat: 'Sihat', studio: 'Studio', buku: 'Buku Nota', kerja: 'Kerjaya', jejak: 'Jejak', komuniti: 'Komuniti', premium: 'Premium', soalan: 'Soalan', halal: 'Halal' };
+  const LAMAN = { utama: 'Utama', alat: 'Alat', emel: 'E-mel pelajar', demo: 'Akaun demo', belajar: 'Belajar (lama)', pasaran: 'Pasaran', solat: 'Solat', ibadah: 'Ibadah', semak: 'Semak Kertas', jadual: 'Jadual', nota: 'Nota', sihat: 'Sihat', studio: 'Studio', buku: 'Buku Nota', kerja: 'Kerjaya', jejak: 'Jejak', komuniti: 'Komuniti', premium: 'Premium', soalan: 'Soalan', halal: 'Halal' };
   const namaLaman = l => LAMAN[l] || l;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let toastT;

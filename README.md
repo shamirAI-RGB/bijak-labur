@@ -1,11 +1,10 @@
 # SiswaCap
 
-Laman web + app (PWA) percuma: Belajar saham menggunakan Moomoo, harga saham & kripto masa nyata, dan waktu solat seluruh Malaysia.
+Laman web + app (PWA): Tanya AI Fiqh dengan rujukan kitab, waktu solat seluruh Malaysia, pasaran patuh Syariah dan jadual kelas universiti.
 
 ## Struktur
-- `index.html`: semua halaman (Utama, Belajar, Pasaran, Solat, Semak)
+- `index.html`: semua halaman (Utama, Solat, Ibadah, Tanya AI, Pasaran, Alat)
 - `css/style.css`: reka bentuk (tema cerah/gelap automatik)
-- `js/learn.js`: modul pembelajaran Moomoo, kalkulator, kuiz
 - `js/market.js`: kripto masa nyata (Binance WebSocket, sandaran CoinGecko), carta lilin, amaran harga, widget saham TradingView
 - `js/solat.js`: waktu solat zon JAKIM (api.waktusolat.app) untuk Malaysia, dan bandar di seluruh dunia (api.aladhan.com, carian bandar Open-Meteo) dalam zon waktu bandar itu; kiraan detik, notifikasi azan, jadual bulanan
 - `js/checker.js`: anggaran AI %, plagiarisme % (Wikipedia + teks sumber), pembetulan bahasa (peraturan BM/BI + LanguageTool)
@@ -37,12 +36,14 @@ Kemudian buka http://localhost:8080 (service worker memerlukan http/https, bukan
 
 ## Premium (laman web sahaja)
 
-Pelan berbayar Pelajar, Pelabur dan Lengkap dijual melalui ToyyibPay (FPX dan kad). Pelayan pembayaran kecil dalam `worker/` berjalan di Cloudflare Workers (percuma) dan dipasang oleh `.github/workflows/worker.yml` apabila rahsia ditetapkan. Ia mencipta bil, mengesahkan bayaran dengan ToyyibPay, dan memberikan lesen bertandatangan (ECDSA P-256) yang disahkan dalam peranti oleh `js/premium.js`. Dalam app Android dan iOS, Premium disembunyikan kerana peraturan kedai app.
+Satu pelan sahaja, Premium (RM15 untuk 30 hari), yang membuang had harian Tanya AI Fiqh; semua ciri lain percuma. Ia dijual melalui ToyyibPay (FPX dan kad). Pelayan pembayaran kecil dalam `worker/` berjalan di Cloudflare Workers (percuma) dan dipasang oleh `.github/workflows/worker.yml` apabila rahsia ditetapkan. Ia mencipta bil, mengesahkan bayaran dengan ToyyibPay, dan memberikan lesen bertandatangan (ECDSA P-256) yang disahkan dalam peranti oleh `js/premium.js`. Dalam app Android dan iOS, Premium disembunyikan kerana peraturan kedai app.
 
 - Ujian pelayan: `node worker/test.mjs`
 - Kunci lesen baharu: `node scripts/gen-license-key.mjs`
 
-## Jadual kelas UiTM
+## Jadual kelas
+
+UiTM (iCress) dan UIAM (jadual umum Kuliyyah) dimuat automatik melalui `worker-jadual/`; pelajar universiti lain mengisi kelas sendiri. E-mel pelajar 20 universiti awam ada dalam `js/universiti.js`.
 
 Halaman `#jadual` (`js/jadual.js`, `css/jadual.css`) membina jadual mingguan pelajar UiTM daripada senarai awam iCress mengikut kampus, kod kursus dan kumpulan. Cara paling cepat ialah No. Pelajar: pelayan membaca fail jadual pelajar awam UiTM (`cdn.uitm.link/jadual/baru/<No. Pelajar>.json`, sumber yang sama digunakan oleh penjana jadual lain) tanpa kata laluan, dan jawapannya tidak disimpan dalam cache. Pelajar juga boleh membina jadual sendiri ikut kampus, kursus dan kumpulan, atau menampal teks dari MyStudent. Jadual disimpan dalam peranti, boleh dicetak dan disimpan ke kalendar telefon (.ics).
 

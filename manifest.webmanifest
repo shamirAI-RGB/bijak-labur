@@ -1,7 +1,7 @@
 {
   "name": "SiswaCap",
   "short_name": "SiswaCap",
-  "description": "Belajar melabur secara patuh syariah, harga saham dan kripto masa nyata, dan waktu solat Malaysia.",
+  "description": "Tanya AI Fiqh dengan rujukan kitab, waktu solat Malaysia, pasaran patuh Syariah dan jadual kelas universiti.",
   "lang": "ms",
   "start_url": "./#utama",
   "scope": "./",

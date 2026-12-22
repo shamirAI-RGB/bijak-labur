@@ -2,7 +2,7 @@
    1. Arahan: palet arahan (Ctrl/⌘ K, "/" atau butang di bar atas). Carian kabur ke setiap halaman dan alat,
       arahan suara (Web Speech API), kiraan pantas (zakat, peratus, aritmetik) dan laluan terus ke Tanya AI Fiqh.
    2. HUD: jalur maklumat hidup di atas pentas utama (tarikh Hijri, solat seterusnya dengan kiraan detik,
-      kelas seterusnya, harga kripto) dan taklimat suara yang membaca semuanya.
+      kelas seterusnya, harga kripto).
    3. Konteks: pentas utama memilih sendiri ciri yang paling berguna sekarang (solat hampir, kelas hampir,
       waktu pasaran, malam untuk ibadah) dan menanda ikonnya.
    4. Aurora: latar cahaya WebGL (shader) yang mengikut ciri terpilih dan penunjuk; dimatikan apabila
@@ -62,7 +62,6 @@
   /* ---------- Destinasi dan tindakan untuk palet arahan ---------- */
   const TUJU = [
     { t: 'Utama', s: 'Halaman utama', h: '#utama', ic: 'home', k: 'home rumah mula' },
-    { t: 'Belajar Melabur', s: 'Modul saham, kripto, analisis', h: '#belajar', ic: 'cap', k: 'kursus modul moomoo saham kripto pelaburan asas kuiz' },
     { t: 'Pasaran kripto', s: 'Harga langsung dan status Syariah', h: '#pasaran', ic: 'chart', k: 'bitcoin btc eth harga crypto koin carta' , act: () => store.set('marketSeg', 'crypto') },
     { t: 'Pasaran saham', s: 'Saham AS dan Bursa', h: '#pasaran', ic: 'bars', k: 'stock bursa klse nasdaq apple nvidia tesla' , act: () => store.set('marketSeg', 'stock') },
     { t: 'Waktu Solat', s: 'Zon JAKIM, azan, kiraan detik', h: '#solat', ic: 'mosque', k: 'subuh zohor asar maghrib isyak azan prayer waktu' },
@@ -78,22 +77,22 @@
     { t: 'Panduan Haji & Umrah', s: 'Langkah demi langkah', h: '#ibadah/haji', ic: 'plane', k: 'haji umrah mekah' },
     { t: 'Fiqh & Rujukan', s: 'Hukum dengan sumber kitab', h: '#ibadah/fiqh', ic: 'book', k: 'fiqh hukum muamalat riba halal haram rujukan kitab fatwa' },
     { t: 'Tanya AI Fiqh', s: 'Soalan dijawab dengan muka surat kitab', h: '#ibadah/fiqh/tanya', ic: 'quote', k: 'tanya ai soalan fiqh hukum' },
-    { t: 'Pelajar UiTM', s: 'Jadual kelas dan skrin kunci', h: '#uitm', ic: 'cap', k: 'uitm pelajar siswa kampus jadual kelas' },
+    { t: 'Alat', s: 'Jadual, zakat, portfolio dan rujukan', h: '#alat', ic: 'grid', k: 'alat tools kalkulator portfolio dca dividen pngk apa' },
+    { t: 'E-mel pelajar', s: 'Log masuk e-mel setiap universiti', h: '#emel', ic: 'mail', k: 'emel email student siswa universiti gmail outlook' },
+    { t: 'Akaun demo', s: 'Latihan dengan wang maya', h: '#demo', ic: 'wallet', k: 'demo latihan simulasi dagangan' },
     { t: 'Pelajar Halal', s: 'Audit Halal, Nota IC220 dan Tanya AI Fiqh', h: '#pelajar-halal', ic: 'shield', k: 'halal pelajar industri pengurusan ic220' },
-    { t: 'Jadual Kelas', s: 'Jadual UiTM dan skrin kunci', h: '#jadual', ic: 'calendar', k: 'uitm kelas kuliah timetable wallpaper skrin kunci' },
+    { t: 'Jadual Kelas', s: 'UiTM, UIAM dan universiti lain', h: '#jadual', ic: 'calendar', k: 'uitm uiam universiti pelajar siswa kelas kuliah timetable wallpaper skrin kunci' },
     { t: 'Kedai Nota', s: 'Nota IC220', h: '#nota', ic: 'receipt', k: 'nota ic220 beli kedai' },
     { t: 'Komuniti pelajar', s: 'Rakan dan acara', h: '#komuniti', ic: 'chat', k: 'komuniti rakan acara forum' },
     { t: 'Audit Halal', s: 'Senarai semak skim pensijilan', h: '#halal', ic: 'shield', k: 'halal audit jakim pensijilan senarai semak' },
-    { t: 'Premium', s: 'Pelan dan ciri Premium', h: '#premium', ic: 'star', k: 'premium bayar langgan pelan' },
+    { t: 'Premium', s: 'Tanya AI Fiqh tanpa had', h: '#premium', ic: 'star', k: 'premium bayar langgan pelan' },
     { t: 'Ruang soalan', s: 'Hubungi Shamir', h: '#soalan', ic: 'mail', k: 'soalan hubungi whatsapp emel bantuan' },
     { t: 'Profil', s: 'Nama panggilan dan tetapan', h: '#ibadah/profil', ic: 'user', k: 'profil nama tetapan akaun' },
-    { t: 'Peta Jalan 3D', s: 'Peta Malaysia dengan navigasi', h: 'peta.html', ic: 'compass', k: 'peta map jalan navigasi 3d', luar: true },
     { t: 'Tentang kami', s: 'Pengasas dan misi', h: 'tentang.html', ic: 'help', k: 'tentang pengasas siapa kami', luar: true },
     { t: 'Tema cerah', s: 'Rupa kertas Takwim', ic: 'sun', k: 'tema cerah terang light', act: () => tema('light') },
     { t: 'Tema gelap', s: 'Rupa sinema', ic: 'moon', k: 'tema gelap dark sinema', act: () => tema('dark') },
     { t: 'Tema auto', s: 'Ikut peranti', ic: 'sunmoon', k: 'tema auto sistem', act: () => tema('auto') },
     { t: 'Bacakan halaman ini', s: 'Suara membaca kandungan', ic: 'volume', k: 'baca suara dengar bacakan', act: () => { const b = $('#sayBtn'); if (b) b.click(); } },
-    { t: 'Taklimat hari ini', s: 'Suara: tarikh, solat, kelas, pasaran', ic: 'play', k: 'taklimat ringkasan hari ini briefing', act: () => taklimat() },
     { t: 'Tetapan dan bantuan', s: 'Menu tetapan', ic: 'sliders', k: 'tetapan menu saiz tulisan bantuan', act: () => { const b = $('#menuBtn'); if (b) b.click(); } },
     { t: 'Pasang app', s: 'Tambah ke skrin utama', ic: 'download', k: 'pasang install app skrin utama', act: async () => { if (!(window.installApp && await installApp())) toast('Di Chrome: menu ⋮ kemudian Install app. Di Safari: Kongsi kemudian Add to Home Screen.', 5000); } }
   ];
@@ -301,25 +300,6 @@
     dengar = false; micBtn.setAttribute('aria-pressed', 'false'); palet.classList.remove('md-dengar'); inp.placeholder = 'Taip arahan, soalan atau kiraan';
   }
 
-  /* ---------- Taklimat suara ---------- */
-  function ayatTaklimat() {
-    const a = [typeof greetText === 'function' ? greetText() : 'Assalamualaikum'];
-    const hj = hijriHariIni(); if (hj) a.push(`Hari ini ${hj}.`);
-    const nx = solatNext();
-    if (nx) { const min = Math.max(0, Math.round((nx.ts - Date.now() / 1000) / 60)); a.push(`Solat seterusnya ${nx.n} pada pukul ${fmtJam(nx.ts)}, ${min >= 60 ? Math.floor(min / 60) + ' jam ' + (min % 60) + ' minit' : min + ' minit'} lagi.`); }
-    const kl = kelasNext();
-    if (kl) a.push(kl.live ? `Kelas ${kl.s.it.course} sedang berjalan${kl.s.room ? ' di ' + kl.s.room : ''}, ${kl.left} minit lagi.` : `Kelas seterusnya ${kl.s.it.course} pada ${kl.DAY3[kl.s.d]} ${fmtMin(kl.s.s)}${kl.s.room ? ' di ' + kl.s.room : ''}.`);
-    const kr = kripto();
-    if (kr) a.push(`${kr.s} ${Math.round(kr.price).toLocaleString('ms-MY')} dolar, ${kr.chg >= 0 ? 'naik' : 'turun'} ${Math.abs(kr.chg).toFixed(1)} peratus dalam 24 jam.`);
-    a.push('Selamat beramal dan belajar.');
-    return a.join(' ');
-  }
-  function taklimat() {
-    if (!window.Suara) { toast('Suara belum sedia.'); return; }
-    if (Suara.active) { Suara.stop(); return; }
-    Suara.read(ayatTaklimat(), 'ms');
-  }
-
   /* ---------- HUD di atas pentas utama ---------- */
   const stage = window.Sinema && Sinema.stage;
   if (!stage) return;
@@ -328,10 +308,8 @@
   hud.innerHTML = `<span class="md-chip md-hijri" hidden>${icon('calendar')}<span></span></span>
     <a class="md-chip md-solat" href="#solat" hidden>${icon('mosque')}<span></span><b class="num"></b></a>
     <a class="md-chip md-kelas" href="#jadual" hidden>${icon('calendar')}<span></span></a>
-    <a class="md-chip md-kripto" href="#pasaran" hidden>${icon('chart')}<span></span><b class="num"></b></a>
-    <button type="button" class="md-chip md-taklimat" aria-label="Dengar taklimat hari ini" title="Taklimat suara">${icon('volume')}<span>Taklimat</span></button>`;
+    <a class="md-chip md-kripto" href="#pasaran" hidden>${icon('chart')}<span></span><b class="num"></b></a>`;
   stage.insertBefore(hud, $('.sn-icons', stage));
-  hud.addEventListener('click', e => { if (e.target.closest('.md-taklimat')) { getar(); taklimat(); } });
   const tunjuk = (el, ok) => { el.hidden = !ok; };
   function hudTick() {
     if (!stage.isConnected || document.hidden) return;
@@ -351,7 +329,6 @@
     const c = $('.md-kripto', hud), kr = kripto();
     tunjuk(c, !!kr);
     if (kr) { $('span', c).textContent = kr.s; const b = $('b', c); b.textContent = `$${kr.price.toLocaleString('en-US', { maximumFractionDigits: kr.price > 100 ? 0 : 2 })} ${kr.chg >= 0 ? '▲' : '▼'}${Math.abs(kr.chg).toFixed(1)}%`; b.classList.toggle('turun', kr.chg < 0); }
-    $('.md-taklimat', hud).classList.toggle('on', !!(window.Suara && Suara.active));
   }
   hudTick(); setInterval(hudTick, 1000);
   document.addEventListener('viewchange', hudTick);
@@ -379,7 +356,7 @@
   /* ---------- Aurora WebGL ---------- */
   const WARNA = {
     pasaran: [[.1, .85, .7], [.1, .4, .95], [.6, .95, .5]], solat: [[.35, .25, .9], [.95, .72, .35], [.7, .3, .9]],
-    belajar: [[.98, .6, .25], [.95, .3, .45], [.98, .85, .4]], semak: [[.2, .8, .95], [.35, .4, .98], [.6, .35, .95]],
+    semak: [[.2, .8, .95], [.35, .4, .98], [.6, .35, .95]],
     fiqh: [[.9, .7, .35], [.55, .35, .2], [.2, .75, .65]], ibadah: [[.55, .3, .95], [.25, .3, .85], [.95, .45, .75]],
     halal: [[.2, .85, .5], [.75, .95, .35], [.15, .7, .7]], jadual: [[.25, .55, .98], [.35, .85, .98], [.5, .95, .8]]
   };
@@ -471,5 +448,5 @@
     }, { passive: true });
   }
 
-  window.MasaDepan = { buka: bukaPalet, tutup: tutupPalet, taklimat, syor };
+  window.MasaDepan = { buka: bukaPalet, tutup: tutupPalet, syor };
 })();

@@ -512,6 +512,19 @@ const KES = [
     pastikan(await page.$('.tk-date.jumaat'), 'Jumaat tidak ditanda');
   } },
 
+  { kumpulan: K, nama: 'Solat: ayat hari ini dimuat penuh daripada sumber, dan hanya rujukan jika sumber gagal', langkah: async (t, page) => {
+    await masa(page);
+    await t.buka('#solat');
+    await t.ada('#inspire .in-ayat .ref', /^Surah .+, ayat \d+ · Tafsir Pimpinan Ar-Rahman$/);
+    await t.ada('#inspire .in-ayat .ar', /\S/); await t.ada('#inspire .in-ayat .tr', /\S/);
+    pastikan(/^#ibadah\/quran\/\d+\/\d+$/.test(await page.$eval('#inspire a', a => a.getAttribute('href'))), 'Pautan ayat');
+    await page.evaluate(() => Object.keys(localStorage).filter(k => /ayat-/.test(k)).forEach(k => localStorage.removeItem(k)));
+    await blok(page, /api\.alquran\.cloud|api\.quran\.com|cdn\.jsdelivr\.net/);
+    await page.reload();
+    await t.ada('#inspire .in-ayat', /^Surah .+, ayat \d+\s*Teks ayat memerlukan internet/);
+    sama(await page.$$eval('#inspire .ar, #inspire .tr', l => l.length), 0, 'Tiada maksud ditulis sendiri');
+  } },
+
   { kumpulan: K, nama: 'Utama: pelaburan haram, 11 jenis dengan dalil yang dimuat apabila dibuka dan pautan Fiqh', langkah: async (t, page) => {
     await masa(page);
     await t.buka('#utama');

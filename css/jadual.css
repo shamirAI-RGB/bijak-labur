@@ -170,3 +170,14 @@
   body.jd-printing .jd-blk { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body.jd-printing .jd-now { display: none; }
 }
+
+/* Universiti lain: pemilih universiti, carian seksyen UIAM dan kemasukan kelas sendiri */
+.jd-uni p { margin: 8px 0 0; }
+.jd-manual summary { cursor: pointer; font-weight: 700; }
+.jd-manual[open] summary { margin-bottom: 14px; }
+.jd-seksyen { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.jd-seksyen:empty { display: none; }
+.jd-sek { width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; text-align: left; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; cursor: pointer; }
+.jd-sek:hover:not(:disabled) { border-color: var(--brand); }
+.jd-sek:disabled { opacity: .55; cursor: default; }
+.jd-sek small { color: var(--muted); }

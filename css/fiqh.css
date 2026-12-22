@@ -72,7 +72,7 @@
 .fq-sum { font-size: 1rem; line-height: 1.65; margin: 8px 0 14px; }
 .fq-flow { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-wrap: wrap; gap: 8px; counter-reset: none; }
 .fq-flow li { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; background: var(--brand-soft); border-radius: 99px; font-size: .84rem; font-weight: 600; color: var(--text); }
-.fq-flow li span { width: 22px; height: 22px; border-radius: 50%; background: var(--brand); color: var(--brand-ink); display: grid; place-items: center; font-size: .72rem; }
+.fq-flow li span { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--brand); color: var(--brand-ink); display: grid; place-items: center; font-size: .72rem; }
 .fq-sec { margin: 22px 0 10px; }
 .fq-refs { list-style: none; padding: 0; margin: 0 0 14px; }
 .fq-refs > li { position: relative; padding: 0 0 18px 26px; }
@@ -152,3 +152,6 @@
 /* Rujukan rasmi moden (PDF) */
 .fq-kitab-ar.fq-pdf { font-family: inherit; font-size: .68rem; font-weight: 700; letter-spacing: .04em; color: #0f8b8d; background: color-mix(in srgb, #0f8b8d 12%, transparent); border-radius: 6px; padding: 3px 7px; line-height: 1.2; text-align: center; }
 @media (max-width: 560px) { .fq-kitab-ar.fq-pdf { order: 0; flex-basis: auto; font-size: .68rem; } }
+
+/* Peraturan Tanya AI ialah ayat panjang: sudut biasa, nombor di baris pertama */
+.fq-ai-rules li { border-radius: 14px; align-items: flex-start; }

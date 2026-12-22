@@ -268,7 +268,7 @@
         <p class="small">${r.lokasi ? `${icon('pin', 'ic xs')}Dikemas kini ${esc(lalu(r.lokasi.t))}` : 'Lokasi tidak dikongsi dengan anda.'}</p></div>
       <div class="km-stack">
         <button class="btn" type="button" data-x="sembang">${icon('chat')}Sembang</button>
-        ${r.lokasi ? `<button class="btn ghost" type="button" data-x="peta">${icon('pin')}Tunjuk pada peta</button><a class="btn ghost" href="https://www.google.com/maps/dir/?api=1&destination=${r.lokasi.lat},${r.lokasi.lng}" target="_blank" rel="noopener">${icon('compass')}Arah ke sini</a>` : ''}
+        ${r.lokasi ? `<button class="btn ghost" type="button" data-x="peta">${icon('pin')}Tunjuk pada peta rakan</button><button class="btn ghost" type="button" data-x="gmap">${icon('compass')}Lihat dalam Google Maps</button><div class="km-gmap" hidden></div><a class="btn ghost" href="https://www.google.com/maps/dir/?api=1&destination=${r.lokasi.lat},${r.lokasi.lng}" target="_blank" rel="noopener">${icon('share')}Arah ke sini</a>` : ''}
         <button class="btn ghost" type="button" data-x="buang">${icon('x')}Buang rakan</button>
         <button class="btn ghost danger" type="button" data-x="sekat">${icon('lock')}Sekat dan lapor</button>
       </div>`);
@@ -277,6 +277,13 @@
       const a = x.dataset.x;
       if (a === 'sembang') { d.close(); sembang(uid); }
       if (a === 'peta') { d.close(); if (peta) peta.pandang([r.lokasi.lat, r.lokasi.lng], 16, true); $('#kmMap', root)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      // Peta Google (percuma, tanpa kunci) dimuat hanya apabila ditekan: lokasi rakan tidak dihantar ke Google sebelum itu
+      if (a === 'gmap') {
+        const kotak = $('.km-gmap', d), lat = +r.lokasi.lat, lng = +r.lokasi.lng;
+        if (!isFinite(lat) || !isFinite(lng)) return;
+        if (!kotak.firstChild) kotak.innerHTML = `<iframe title="${esc(`Google Maps: lokasi ${r.nama}`)}" src="https://www.google.com/maps?q=${lat},${lng}&z=16&hl=ms&output=embed" loading="lazy"></iframe>`;
+        kotak.hidden = !kotak.hidden; x.setAttribute('aria-expanded', String(!kotak.hidden));
+      }
       if (a === 'buang' && confirm(`Buang ${r.nama} daripada senarai rakan?`)) { try { await api('buang', { uid }); d.close(); toast('Rakan dibuang.'); loadPeta(); } catch (er) { toast(errMsg(er)); } }
       if (a === 'sekat' && confirm(`Sekat ${r.nama}? Dia tidak akan dapat menghubungi anda atau melihat lokasi anda.`)) {
         try { await api('sekat', { uid }); await api('lapor', { uid, sebab: 'Disekat oleh pengguna' }); d.close(); toast('Pengguna disekat.'); loadPeta(); } catch (er) { toast(errMsg(er)); }

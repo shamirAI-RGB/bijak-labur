@@ -1,6 +1,7 @@
 // Ujian pelayan jadual tanpa rangkaian: node worker-jadual/test.mjs
 import assert from 'node:assert/strict';
 import worker, { BASE, STUDENT_URL, clock, dayTime, parseGroups, byGroup, parseCourses, sessionLabel, fromStudent } from './src/index.js';
+import { UIAM_URL, hari, masa } from './src/uiam.js';
 
 // Penghurai masa
 assert.equal(clock('09:00 AM'), 540);
@@ -154,5 +155,33 @@ assert.deepEqual(fromStudent(null), { items: [], dates: 0 });
   const f = async u => { urls.push(String(u)); return new Response('', { status: 302, headers: { location: 'https://jahat.example/curi' } }); };
   const r = await worker.fetch(new Request('https://j.example/campuses'), env, null, { fetch: f, cache: null });
   assert.equal(r.status, 502); assert.ok(urls.every(u => u.startsWith(BASE)));
+}
+// UIAM: hari dan masa dalam bentuk sebenar halaman Course Schedule
+assert.deepEqual(hari('T-TH'), [2, 4]); assert.deepEqual(hari('M-W'), [1, 3]); assert.deepEqual(hari('MTWTHF'), [1, 2, 3, 4, 5]);
+assert.deepEqual(hari('THUR'), [4]); assert.deepEqual(hari('SUN'), [7]); assert.deepEqual(hari('XYZ'), []); assert.deepEqual(hari(''), []);
+assert.deepEqual(masa('2 - 3.20 PM'), [840, 920]); assert.deepEqual(masa('8.30 - 9.50 AM'), [510, 590]);
+assert.deepEqual(masa('11.30 - 12.50 PM'), [690, 770]); assert.deepEqual(masa('11.30 - 12.50 AM'), [690, 770]);
+assert.deepEqual(masa('10 - 1 PM'), [600, 780]); assert.equal(masa(' PM'), null); assert.equal(masa('25 - 3 PM'), null);
+{
+  const slot = (h, m, b) => `<tr valign="top"><td width="10%" align="left">${h}</td><td width="20%" align="left">${m}</td><td width="25%" align="left">${b}</td><td width="45%" align="left">PENSYARAH CONTOH</td></tr>`;
+  const baris = (k, s, isi) => `<tr bgcolor=ddddf5 valign="top"><td width="9%" align="left"  >${k}</td><td width="3%" align="left" >${s}</td><td width="25%" align="left" >Programming &amp; Logic</td><td width="3%">3</td><td width="60%"><table width="100%">${isi}</table></td></tr>`;
+  const HTML = `<table><tr><td width="9%"><b>Code</b></td><td width="3%"><b>Sect</b></td></tr>${baris('BICS 1301', 1, slot('T-TH', '2 - 3.20 PM', 'LAB 5') + slot('T-TH', '2 - 3.20 PM', 'LAB 5'))}${baris('BICS 1301', 2, slot('', ' PM', ''))}${baris('BICS 1304', 1, slot('MON', '10 - 11.20 AM', 'LR 1'))}</table>`;
+  let diminta = '', status = 200;
+  const f = async u => { diminta = String(u); return new Response(HTML, { status }); };
+  const minta = q => worker.fetch(new Request('https://j.example/uiam/' + q), env, null, { fetch: f, cache: null });
+  let r = await minta('kumpulan?kuly=kict&course=bics1301&sem=1&ses=2026/2027'), d = await r.json();
+  assert.equal(r.status, 200);
+  assert.ok(diminta.startsWith(UIAM_URL + '?') && new URL(diminta).searchParams.get('course') === 'BICS 1301' && new URL(diminta).searchParams.get('ctype') === '<');
+  assert.deepEqual(d, [
+    { group: 'Seksyen 1', name: 'Programming & Logic', slots: [{ d: 2, s: 840, e: 920, room: 'LAB 5', mode: '' }, { d: 4, s: 840, e: 920, room: 'LAB 5', mode: '' }] },
+    { group: 'Seksyen 2', name: 'Programming & Logic', slots: [] }]);
+  assert.ok(!JSON.stringify(d).includes('PENSYARAH'));
+  assert.equal((await minta('kumpulan?kuly=KICT&course=BICS9999&sem=1&ses=2026/2027')).status, 404);
+  diminta = '';
+  for (const q of ['kumpulan?kuly=JAHAT&course=BICS1301&sem=1&ses=2026/2027', 'kumpulan?kuly=KICT&course=%3Cx%3E&sem=1&ses=2026/2027', 'kumpulan?kuly=KICT&course=BICS1301&sem=9&ses=2026/2027', 'kumpulan?kuly=KICT&course=BICS1301&sem=1&ses=26']) assert.equal((await minta(q)).status, 400, q);
+  assert.equal(diminta, '');
+  status = 302; r = await minta('kumpulan?kuly=KICT&course=BICS1301&sem=1&ses=2026/2027');
+  assert.equal(r.status, 502); assert.match((await r.json()).error, /UIAM/);
+  assert.ok((await (await minta('kuliyyah')).json()).some(k => k.id === 'KICT'));
 }
 console.log('Semua ujian pelayan jadual lulus');

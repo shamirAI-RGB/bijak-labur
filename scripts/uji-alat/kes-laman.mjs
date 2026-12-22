@@ -1,7 +1,7 @@
 /* Setiap halaman SiswaCap: dibuka tanpa ralat pada telefon dan desktop, tema cerah dan gelap, tiada tatal mendatar,
    tiada gambar atau fail tempatan yang rosak, dan setiap pautan dalaman menuju ke halaman yang wujud. */
-const VIEWS = ['utama', 'belajar', 'pasaran', 'solat', 'ibadah', 'jadual', 'nota', 'komuniti', 'premium', 'soalan', 'halal', 'uitm', 'pelajar-halal', 'demo'];
-const LAMAN = ['siswa.html', 'tentang.html', 'servis.html', 'cara.html', 'terma.html', 'terma-guna.html', 'terma-app.html', 'privacy.html', 'penafian-ai.html', 'bayaran-balik.html', 'padam-data.html', 'peta.html', '404.html'];
+const VIEWS = ['utama', 'pasaran', 'solat', 'ibadah', 'alat', 'jadual', 'emel', 'nota', 'komuniti', 'premium', 'soalan', 'halal', 'pelajar-halal', 'demo'];
+const LAMAN = ['siswa.html', 'tentang.html', 'servis.html', 'cara.html', 'terma.html', 'terma-guna.html', 'terma-app.html', 'privacy.html', 'penafian-ai.html', 'bayaran-balik.html', 'padam-data.html', '404.html'];
 
 // Pantau fail tempatan yang gagal dimuat (404) sepanjang kes
 function pantau404(page) {
@@ -37,6 +37,8 @@ async function semakHalaman(t, page, v, lebar) {
   if (h.gambar.length) throw new Error(`gambar rosak: ${h.gambar.join(', ')}`);
 }
 
+const sama = (d, j, l) => { if (JSON.stringify(d) !== JSON.stringify(j)) throw new Error(`${l}: dijangka ${JSON.stringify(j)}, dapat ${JSON.stringify(d)}`); };
+
 const kes = [];
 for (const v of VIEWS) {
   for (const [lebar, gelap] of [[390, false], [1280, true]]) {
@@ -55,10 +57,11 @@ for (const v of VIEWS) {
 
 kes.push({ kumpulan: 'Halaman', nama: 'Navigasi bawah dan suis tema', langkah: async (t, page) => {
   await t.buka('#utama');
-  for (const v of ['belajar', 'pasaran', 'solat', 'ibadah']) {
-    const a = await page.$(`[data-nav="${v}"]:visible`);
-    if (!a) continue;
-    await a.click(); await t.ada(`#view-${v}.active`, /\S/);
+  sama(await page.$$eval('.tabbar a', as => as.map(a => a.getAttribute('href'))), ['#utama', '#solat', '#ibadah', '#ibadah/fiqh/tanya', '#pasaran', '#alat'], 'Enam item bar bawah');
+  await t.klik('.tabbar [data-nav="tanya"]'); await t.ada('#fqAsk', /^$/);
+  sama(await page.$$eval('.tabbar a.active', as => as.map(a => a.dataset.nav)), ['tanya'], 'Tanya AI aktif');
+  for (const v of ['pasaran', 'solat', 'ibadah', 'alat']) {
+    await t.klik(`.tabbar [data-nav="${v}"]`); await t.ada(`#view-${v}.active`, /\S/);
     if (await page.evaluate(() => location.hash.split('/')[0]) !== '#' + v) throw new Error(`hash tidak berubah ke #${v}`);
   }
   const awal = await page.evaluate(() => document.documentElement.dataset.theme || 'auto');
@@ -110,19 +113,20 @@ kes.push({ kumpulan: 'Halaman', nama: 'Navigasi hash: hanya satu halaman kelihat
   if (k.length !== 1 || k[0] !== 'view-utama') throw new Error(`#agen: halaman kelihatan ${JSON.stringify(k)}`);
 } });
 
-// Menu Alat: dua kumpulan berlabel (Buku Nota AI, Kerjaya AI dan Gaya Hidup & Kreatif dibuang atas arahan pemilik, 31 Okt 2026), dan #alat lama (Alat Pelajar dibuang atas arahan pemilik, 26 Nov 2026) dibawa ke Pelajar UiTM
-kes.push({ kumpulan: 'Halaman', nama: 'Menu Alat dalam dua kumpulan berlabel; #alat lama dibawa ke Pelajar UiTM', lebar: 1280, langkah: async (t, page) => {
+// Halaman Alat menghimpunkan semua alat (arahan pemilik 22 Dis 2026); #uitm lama dibawa ke Jadual, dan bahagian yang dibuang ke Utama
+kes.push({ kumpulan: 'Halaman', nama: 'Menu Alat, laluan lama #uitm dan bahagian yang dibuang (Belajar, Taklimat, Peta Dunia)', lebar: 1280, langkah: async (t, page) => {
   await t.buka('#utama');
-  const kump = await page.$$eval('.nav-pop .nav-kump', gs => gs.map(g => [g.querySelector('.nav-kump-t').textContent, [...g.querySelectorAll('a')].map(a => a.getAttribute('href'))]));
-  const jangka = [['Pelajar', ['#uitm', '#pelajar-halal']], ['Ibadah & Komuniti', ['#ibadah', '#komuniti']]];
-  if (JSON.stringify(kump) !== JSON.stringify(jangka)) throw new Error(`kumpulan menu Alat: ${JSON.stringify(kump)}`);
   await t.klik('details.nav-more > summary');
   await t.klik('.nav-pop a[href="#komuniti"]');
   await t.ada('#view-komuniti.active', /\S/);
   if (await page.$('details.nav-more[open]')) throw new Error('menu Alat tidak ditutup selepas memilih');
-  await page.evaluate(() => { location.hash = '#alat'; });
-  await t.ada('#view-uitm.active h1', /^Pelajar UiTM$/);
-  if (await page.$('#view-alat, a[href="#alat"], [data-nav="alat"]')) throw new Error('masih ada elemen atau pautan Alat Pelajar');
+  await page.evaluate(() => { location.hash = '#uitm'; });
+  await t.ada('#view-jadual.active h1', /^Jadual kelas$/);
+  await page.evaluate(() => { location.hash = '#belajar'; });
+  await t.ada('#view-utama.active', /\S/);
+  sama(await page.$$eval('a[href*="#belajar"], a[href*="peta.html"], a[href="#uitm"], #view-belajar, .md-taklimat, [data-xb-taklimat]', l => l.length), 0, 'Pautan ke bahagian yang dibuang');
+  const teks = await page.evaluate(() => document.body.textContent);
+  if (/dalam satu app percuma|taklimat/i.test(teks)) throw new Error('teks lama masih ada');
 } });
 
 // Semak kertas kerja dibuang (arahan pemilik 31 Okt 2026): tiada pautan tinggal, dan #semak lama dibawa ke halaman utama
@@ -134,16 +138,12 @@ kes.push({ kumpulan: 'Halaman', nama: 'Semak kertas kerja sudah dibuang: tiada p
   await t.ada('#view-utama.active', /\S/);
 } });
 
-// Jadual, Nota IC220 dan Audit Halal dipindahkan dari halaman utama ke bahagian Pelajar UiTM dan Pelajar Halal (arahan pemilik 20 Okt 2026)
-kes.push({ kumpulan: 'Halaman', nama: 'Bahagian Pelajar UiTM dan Pelajar Halal menggantikan kad Jadual, Nota dan Audit Halal di halaman utama', langkah: async (t, page) => {
-  await t.buka('#utama');
-  const utama = await page.$$eval('#view-utama a[href="#jadual"]:not(.md-chip), #view-utama a[href="#nota"], #view-utama a[href="#halal"], .desk-nav > a[href="#jadual"], .desk-nav > a[href="#nota"]', as => as.map(a => a.getAttribute('href')));
-  if (utama.length) throw new Error(`masih ada di halaman utama atau barisan navigasi: ${utama.join(', ')}`);
-  for (const [v, tajuk, jangka] of [['uitm', 'Pelajar UiTM', ['#jadual']], ['pelajar-halal', 'Pelajar Halal', ['#halal', '#nota', '#ibadah/fiqh/tanya']]]) {
-    await page.evaluate(v => { location.hash = '#' + v; }, v);
+// Kad dalam halaman Alat dan Pelajar Halal
+kes.push({ kumpulan: 'Halaman', nama: 'Halaman Alat dan Pelajar Halal: kad menuju ke setiap ciri', langkah: async (t, page) => {
+  for (const [v, tajuk, jangka] of [['alat', 'Alat', ['#jadual', '#emel', '#pelajar-halal', '#komuniti', '#demo']], ['pelajar-halal', 'Pelajar Halal', ['#halal', '#nota', '#ibadah/fiqh/tanya']]]) {
+    await t.buka('#' + v);
     await t.ada(`#view-${v}.active h1`, new RegExp('^' + tajuk + '$'));
-    const kad = await page.$$eval(`#view-${v} .card.shortcut`, as => as.map(a => a.getAttribute('href')));
-    if (JSON.stringify(kad) !== JSON.stringify(jangka)) throw new Error(`kad ${tajuk}: ${JSON.stringify(kad)}`);
+    sama(await page.$$eval(`#view-${v} .card.shortcut`, as => as.map(a => a.getAttribute('href'))), jangka, 'Kad ' + tajuk);
   }
   await t.klik('#view-pelajar-halal a[href="#halal"]');
   await t.ada('#view-halal.active h1', /\S/);
@@ -183,7 +183,6 @@ kes.push({ kumpulan: 'Halaman', nama: 'Bahasa EN: placeholder textarea, rekod so
   if (mlm) throw new Error('waktu masih BM: ' + mlm[0]);
 } });
 
-const sama = (sebenar, jangka, apa) => { if (JSON.stringify(sebenar) !== JSON.stringify(jangka)) throw new Error(`${apa}: dijangka ${JSON.stringify(jangka)}, dapat ${JSON.stringify(sebenar)}`); };
 const pastikan = (syarat, mesej) => { if (!syarat) throw new Error(mesej); };
 // Servis SiswaCap: selepas surat pengasas di Utama, pautan kaki laman, dan diterjemah ke EN
 kes.push({ kumpulan: 'Halaman', nama: 'Utama: bahagian Servis SiswaCap selepas pengasas', langkah: async (t, page) => {
@@ -241,5 +240,20 @@ for (const f of LAMAN) {
     if (rosak.length) throw new Error(`fail tempatan gagal dimuat: ${[...new Set(rosak)].join(', ')}`);
   } });
 }
+
+
+kes.push({ kumpulan: 'Halaman', nama: 'E-mel pelajar: 20 universiti awam, carian dan pautan log masuk', langkah: async (t, page) => {
+  await t.buka('#emel');
+  sama(await page.$$eval('.em-uni', l => l.length), 20, 'Bilangan universiti');
+  await t.ada('.em-uni[data-uni="UiTM"]', /student\.uitm\.edu\.my/);
+  // Domain yang belum disahkan tidak diteka
+  await t.ada('.em-uni[data-uni="UUM"]', /belum dapat kami sahkan/);
+  await t.isi('#emCari', 'islam antarabangsa');
+  await t.ada('#emHasil', /live\.iium\.edu\.my/);
+  sama(await page.$$eval('.em-uni', l => l.map(x => x.dataset.uni)), ['UIAM'], 'Hasil carian');
+  await t.isi('#emCari', 'zzzz'); await t.ada('#emHasil', /\S/);
+  sama(await page.$$eval('.em-uni', l => l.length), 0, 'Tiada padanan');
+  if (await page.$('#view-emel input[type=password]')) throw new Error('kata laluan tidak boleh diminta');
+} });
 
 export default kes;

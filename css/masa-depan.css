@@ -73,9 +73,6 @@ a.md-chip:hover, button.md-chip:hover { background: rgba(255, 255, 255, .16); bo
 .md-solat.md-hampir { background: rgba(127, 227, 185, .16); border-color: rgba(127, 227, 185, .45); }
 .md-solat.md-hampir b { color: #7fe3b9; animation: mdKelip 1.4s ease-in-out infinite; }
 .md-kripto b { color: #7fe3b9; } .md-kripto b.turun { color: #ff8a7a; }
-.md-taklimat { padding-right: 14px; }
-.md-taklimat.on { background: #f3f2ee; color: #07080b; border-color: #f3f2ee; }
-.md-taklimat.on .ic { color: #07080b; }
 @keyframes mdKelip { 50% { opacity: .55; } }
 
 /* Ikon ciri yang disyorkan sekarang: titik bercahaya */

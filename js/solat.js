@@ -84,15 +84,8 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
   const MAIN = PRAYERS.filter(p => p[2]);
   const ICON = { imsak: 'moon-star', fajr: 'sunrise', syuruk: 'sun-dim', dhuha: 'sun-dim', dhuhr: 'sun', asr: 'cloud-sun', maghrib: 'sunset', isha: 'moon' };
   const KAABAH = [21.4225, 39.8262];
-  /* Ayat dan doa ringkas yang bertukar setiap hari */
-  const INSPIRE = [
-    ['رَبِّ زِدْنِي عِلْمًا', 'Ya Tuhanku, tambahkanlah ilmu kepadaku.', 'Surah Taha, 20:114'],
-    ['وَأَحَلَّ اللَّهُ الْبَيْعَ وَحَرَّمَ الرِّبَا', 'Allah telah menghalalkan jual beli dan mengharamkan riba.', 'Surah Al-Baqarah, 2:275'],
-    ['فَإِنَّ مَعَ الْعُسْرِ يُسْرًا', 'Maka sesungguhnya bersama kesulitan itu ada kemudahan.', 'Surah Al-Insyirah, 94:5'],
-    ['رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ', 'Wahai Tuhan kami, berikanlah kami kebaikan di dunia dan kebaikan di akhirat, dan peliharalah kami daripada azab neraka.', 'Surah Al-Baqarah, 2:201'],
-    ['وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا وَيَرْزُقْهُ مِنْ حَيْثُ لَا يَحْتَسِبُ', 'Sesiapa yang bertakwa kepada Allah, nescaya Allah memberinya jalan keluar dan rezeki dari arah yang tidak disangka.', 'Surah At-Talaq, 65:2-3'],
-    ['اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا وَرِزْقًا طَيِّبًا وَعَمَلًا مُتَقَبَّلًا', 'Ya Allah, aku memohon kepada-Mu ilmu yang bermanfaat, rezeki yang baik dan amalan yang diterima.', 'Doa selepas Subuh, riwayat Ibnu Majah']
-  ];
+  /* Ayat yang bertukar setiap hari: rujukan sahaja; teks penuh dimuat oleh QuranSrc.papar */
+  const INSPIRE = ['94:5', '2:201', '14:7', '13:28', '65:3', '2:152', '20:114', '2:276', '3:159', '2:261'];
   const HIJRI = ['Muharram', 'Safar', 'Rabiulawal', 'Rabiulakhir', 'Jamadilawal', 'Jamadilakhir', 'Rejab', 'Syaaban', 'Ramadan', 'Syawal', 'Zulkaedah', 'Zulhijjah'];
   let tFmt, dFmt, wdFmt;
   // Zon waktu ikut lokasi: Malaysia, atau zon waktu bandar luar negara
@@ -458,9 +451,12 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
   });
 
   function renderInspire() {
+    if (!window.QuranSrc) { document.addEventListener('DOMContentLoaded', renderInspire, { once: true }); return; }
     const p = partsKL(new Date()), doy = Math.floor((Date.UTC(p.year, p.month - 1, p.day) - Date.UTC(p.year, 0, 0)) / 86400000);
-    const [ar, tr, ref] = INSPIRE[doy % INSPIRE.length];
-    $('#inspire').innerHTML = `<p class="eyebrow">${icon('book')}Renungan hari ini</p><p class="ar" lang="ar">${ar}</p><p class="tr">${esc(tr)}</p><p class="ref">${esc(ref)}</p>`;
+    const ref = INSPIRE[doy % INSPIRE.length], ada = $('#inspire .in-ayat');
+    if (ada && ada.dataset.ayat === ref) return;
+    $('#inspire').innerHTML = `<p class="eyebrow">${icon('book')}Ayat hari ini</p><div class="in-ayat"></div>`;
+    QuranSrc.papar($('#inspire .in-ayat'), ref);
   }
 
   /* Arah kiblat: bearing bulatan besar ke Kaabah, kompas langsung jika peranti menyokong */

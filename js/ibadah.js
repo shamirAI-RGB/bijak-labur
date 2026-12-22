@@ -349,10 +349,11 @@
   /* ---------- Asmaul Husna ---------- */
   function panelAsma() {
     P().innerHTML = head('asma') + `
-      <p class="lead">"Dan Allah mempunyai nama-nama yang baik, maka berdoalah kepada-Nya dengan menyebut nama-nama itu." (Surah Al-A'raf, 7:180)</p>
+      <div class="card inspire" id="asmaAyat"></div>
       <div class="search-in"><svg class="ic"><use href="#i-search"/></svg><input id="asmaFind" placeholder="Cari, cth. Ar-Razzaq atau rezeki" aria-label="Cari nama" autocomplete="off"></div>
       <div class="asma-grid" id="asmaGrid">${D.ASMA.map(([ar, r, m], i) => `<div class="asma" data-q="${esc((r + ' ' + m).toLowerCase())}"><span class="asma-n num">${i + 1}</span><p class="ar" lang="ar">${esc(ar)}</p><b>${esc(r)}</b><small>${esc(m)}</small></div>`).join('')}</div>
       <p class="source">Senarai 99 nama berdasarkan riwayat at-Tirmizi.</p>`;
+    QuranSrc.papar($('#asmaAyat'), '7:180');
   }
 
   /* ---------- Galeri: kad ayat dan doa untuk dimuat turun atau dikongsi ---------- */
@@ -466,10 +467,8 @@
           <div id="zhOut" class="zh-out"></div>
           <p class="muted small">Haul ialah setahun Hijrah (354 atau 355 hari), jadi ia tiba kira-kira 11 hari lebih awal setiap tahun Masihi.</p></div>
       </div>
-      <a class="card shortcut hidden" href="#premium" data-premium-entry>${tileIcon('zakat', 'sm')}<div class="sc-body"><div class="sc-title">Zakat pelaburan</div><div class="sc-sub">Saham, kripto dan portfolio dalam SiswaCap Premium</div></div>${icon('chev', 'ic chev')}</a>
+      <a class="card shortcut" href="#alat">${tileIcon('zakat', 'sm')}<div class="sc-body"><div class="sc-title">Zakat pelaburan</div><div class="sc-sub">Saham, kripto dan portfolio dalam halaman Alat</div></div>${icon('chev', 'ic chev')}</a>
       <p class="source">Kiraan ringkas untuk panduan. Rujuk pusat zakat negeri anda sebelum membayar.</p>`;
-    const vis = $('.desk-nav [data-premium-entry]');
-    if (vis && !vis.classList.contains('hidden')) $$('[data-premium-entry]', P()).forEach(el => el.classList.remove('hidden'));
     calcZakat();
   }
   const rm = v => 'RM' + (v || 0).toLocaleString('ms-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

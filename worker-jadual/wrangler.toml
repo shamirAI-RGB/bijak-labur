@@ -1,5 +1,5 @@
-# Pelayan jadual kelas UiTM SiswaCap (Cloudflare Workers, pelan percuma)
-# Membaca jadual awam iCress (simsweb4.uitm.edu.my) dan menghantarnya sebagai JSON dengan CORS.
+# Pelayan jadual kelas UiTM dan UIAM SiswaCap (Cloudflare Workers, pelan percuma)
+# Membaca jadual awam iCress (simsweb4.uitm.edu.my) dan UIAM (albiruni.iium.edu.my) dan menghantarnya sebagai JSON dengan CORS.
 name = "bijak-labur-jadual"
 main = "src/index.js"
 compatibility_date = "2026-09-01"

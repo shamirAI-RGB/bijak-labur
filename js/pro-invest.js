@@ -1,4 +1,4 @@
-/* SiswaCap Premium: alat pelabur (saiz posisi, jurnal, kos Bursa, dividen, matlamat, perbandingan simpanan) */
+/* SiswaCap: alat pelabur (saiz posisi, jurnal, kos Bursa, dividen, matlamat, perbandingan simpanan) */
 (function () {
   const { fmtRM, pct, sign, numIn, field, persist } = ProTools.kit;
   const v = id => { const n = numIn($('#' + id)); return isFinite(n) ? n : 0; };
@@ -16,7 +16,6 @@
   /* ---------- 1. Saiz posisi dan risiko ---------- */
   ProTools.add('posisi', {
     name: 'Saiz posisi dan risiko', plan: 'pelabur', icon: 'shield', desc: 'Berapa unit patut dibeli',
-    pitch: 'Tetapkan berapa peratus modal yang sanggup anda rugi, dan alat ini mengira bilangan unit yang selamat dibeli berdasarkan paras stop loss anda.',
     html: `<div class="card"><form id="psForm" class="form-grid">
       ${field('psCap', 'Modal akaun (RM)')}${field('psRisk', 'Risiko setiap dagangan (%)', 'type="number" step="0.1" min="0" max="100" inputmode="decimal" placeholder="1"')}
       ${field('psEntry', 'Harga masuk')}${field('psStop', 'Harga stop loss')}${field('psTarget', 'Harga sasaran (pilihan)')}
@@ -49,7 +48,6 @@
   let trades = store.get('journal', []);
   ProTools.add('jurnal', {
     name: 'Jurnal dagangan', plan: 'pelabur', icon: 'book', desc: 'Kadar menang dan disiplin',
-    pitch: 'Rekod setiap dagangan dan lihat kadar menang, purata untung dan rugi, faktor keuntungan serta lengkung ekuiti anda. Eksport ke CSV bila-bila masa.',
     html: `<div class="stat-row four" id="jnStats"></div><div class="card chart-card" id="jnCurveCard"><h3>Lengkung ekuiti</h3><div id="jnCurve"></div></div>
     <div class="card"><h3>Rekod dagangan</h3><form id="jnForm" class="form-grid">
       ${field('jnDate', 'Tarikh', 'type="date"')}${field('jnSym', 'Simbol', 'maxlength="20" autocapitalize="characters"')}
@@ -119,7 +117,6 @@
   }
   ProTools.add('kos', {
     name: 'Kos dagangan Bursa', plan: 'pelabur', icon: 'receipt', desc: 'Caj sebenar dan harga pulang modal',
-    pitch: 'Kira komisen, SST, fi penjelasan dan duti setem bagi beli dan jual saham Bursa, serta harga jual minimum untuk pulang modal.',
     html: `<div class="card"><form id="ksForm" class="form-grid">
       ${field('ksUnits', 'Unit (100 unit = 1 lot)')}${field('ksBuy', 'Harga beli (RM)')}${field('ksSell', 'Harga jual (RM, pilihan)')}
       ${field('ksRate', 'Kadar komisen broker (%)', 'type="number" step="any" min="0" inputmode="decimal" placeholder="Rujuk broker anda"')}${field('ksMin', 'Komisen minimum (RM)')}
@@ -147,7 +144,6 @@
   /* ---------- 4. Dividen dan DRIP ---------- */
   ProTools.add('dividen', {
     name: 'Dividen dan DRIP', plan: 'pelabur', icon: 'coins', desc: 'Pendapatan pasif dari tahun ke tahun',
-    pitch: 'Unjurkan dividen tahunan dan pendapatan pasif bulanan anda, dengan atau tanpa melabur semula dividen (DRIP).',
     html: `<div class="card"><form id="dvForm" class="form-grid">
       ${field('dvStart', 'Pelaburan awal (RM)')}${field('dvMonthly', 'Tambahan sebulan (RM)')}${field('dvYield', 'Hasil dividen (% setahun)')}
       ${field('dvGrowth', 'Pertumbuhan dividen (% setahun)')}${field('dvPrice', 'Kenaikan harga saham (% setahun)')}${field('dvYears', 'Tempoh (tahun)', 'type="number" min="1" max="50" step="1" inputmode="numeric"')}
@@ -181,7 +177,6 @@
   /* ---------- 5. Perancang matlamat ---------- */
   ProTools.add('matlamat', {
     name: 'Perancang matlamat', plan: 'pelabur', icon: 'target', desc: 'Rumah, kahwin, haji, pencen',
-    pitch: 'Tetapkan matlamat seperti deposit rumah, kahwin, haji atau dana kecemasan, dan ketahui berapa perlu disimpan setiap bulan.',
     html: `<div class="card"><form id="mtForm" class="form-grid">
       <div class="field"><label for="mtName">Matlamat</label><select id="mtName"><option>Deposit rumah</option><option>Majlis perkahwinan</option><option>Haji atau umrah</option><option>Dana kecemasan</option><option>Pendidikan anak</option><option>Pencen awal</option><option>Lain-lain</option></select></div>
       ${field('mtTarget', 'Jumlah diperlukan hari ini (RM)')}${field('mtYears', 'Dalam tempoh (tahun)', 'type="number" min="0.5" step="0.5" inputmode="decimal"')}
@@ -209,7 +204,6 @@
   const INSTR = [['ASB', 'bdASB', 5.75, 'var(--brand)'], ['KWSP', 'bdEPF', 6.3, 'var(--info)'], ['Simpanan tetap', 'bdFD', 2.6, 'var(--faint)'], ['Emas', 'bdGold', 5, 'var(--gold)'], ['Indeks saham', 'bdEq', 7, 'var(--purple)']];
   ProTools.add('banding', {
     name: 'Bandingkan simpanan', plan: 'pelabur', icon: 'bars', desc: 'ASB, KWSP, FD, emas dan saham',
-    pitch: 'Bandingkan pertumbuhan wang anda dalam ASB, KWSP, simpanan tetap, emas dan dana indeks saham dengan kadar yang anda tetapkan sendiri.',
     html: `<div class="card"><form id="bdForm">
       <div class="form-grid">${field('bdStart', 'Jumlah awal (RM)')}${field('bdMonthly', 'Simpanan sebulan (RM)')}${field('bdYears', 'Tempoh (tahun)', 'type="number" min="1" max="50" step="1" inputmode="numeric"')}</div>
       <h3 style="margin-top:6px">Kadar pulangan andaian (% setahun)</h3>

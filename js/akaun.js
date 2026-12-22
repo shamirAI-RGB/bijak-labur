@@ -229,7 +229,7 @@ const Akaun = (function () {
     let h = '';
     if (p === 'tutup') h = `<h2 id="akTitle">Akaun akan dibuka tidak lama lagi</h2><p class="muted">Buat masa ini semua ciri percuma boleh digunakan sebagai tetamu. Log masuk dengan Google, Facebook atau nombor telefon akan dibuka tidak lama lagi.</p>${footer(true)}`;
     else if (p === 'pilih') h = `<p class="eyebrow">Akaun SiswaCap</p><h2 id="akTitle">Log masuk atau daftar</h2>
-      <p class="muted small">Satu akaun untuk satu peranti. Akaun diperlukan untuk Premium.</p>
+      <p class="muted small">Satu akaun untuk satu peranti. Akaun diperlukan untuk Premium dan Komuniti.</p>
       <div class="ak-list">
         ${SOCIAL && METHODS.google ? `<button type="button" class="btn ghost block ak-prov" data-ak="google">${GOOGLE}Teruskan dengan Google</button>` : ''}
         ${SOCIAL && METHODS.facebook ? `<button type="button" class="btn ghost block ak-prov" data-ak="facebook">${FB}Teruskan dengan Facebook</button>` : ''}
@@ -237,7 +237,7 @@ const Akaun = (function () {
         <button type="button" class="btn ghost block ak-prov" data-ak-pane="emel">${icon('mail')}Teruskan dengan e-mel</button>
       </div>
       <p class="err" id="akErr" role="alert"></p>
-      <div class="ak-guest"><button type="button" class="link-btn" data-ak-close>Guna sebagai tetamu</button><span class="muted small">Semua ciri percuma, tanpa Premium.</span></div>
+      <div class="ak-guest"><button type="button" class="link-btn" data-ak-close>Guna sebagai tetamu</button><span class="muted small">Semua ciri percuma boleh digunakan tanpa akaun.</span></div>
       <p class="muted small ak-fine">Dengan meneruskan, anda bersetuju dengan <a href="terma.html">Terma</a> dan <a href="privacy.html">Dasar privasi</a>.</p>`;
     else if (p === 'emel') h = `<button type="button" class="link-btn back" data-ak-pane="pilih">${icon('chev')}Kaedah lain</button>
       <h2 id="akTitle">${emailMode === 'daftar' ? 'Daftar dengan e-mel' : 'Log masuk dengan e-mel'}</h2>

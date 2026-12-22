@@ -89,6 +89,7 @@
       <p class="muted small">Fatwa, irsyad dan soal jawab hukum daripada laman web rasmi Jabatan Mufti setiap negeri dan portal fatwa kebangsaan, dikemas kini setiap hari supaya isu yang baru timbul turut dirujuk. Tanya AI menyebut negeri yang mengeluarkannya dan memaut terus ke halaman asal.</p>
       <div class="list">${(D.MUFTI || []).map(m => `<a class="fq-kitab" href="${esc(m.laman[0])}" target="_blank" rel="noopener"><span class="fq-kitab-ar fq-pdf">Fatwa</span><span class="q-main"><b>${esc(m.by)}</b><small>${esc(m.negeri)}</small></span>${icon('link')}</a>`).join('')}</div>
       <p class="note">${icon('alert')}<span>Bahagian ini untuk belajar dan bukan fatwa. Untuk kes peribadi, rujuk Jabatan Mufti negeri anda atau guru yang bertauliah.</span></p>`;
+    baki();
   }
   function outLinks(q) {
     return D.CARI.map(([n, s, u]) => `<a class="fq-out-link" href="${esc(u(q || ''))}" target="_blank" rel="noopener"><b>${n}</b><small>${s}</small>${icon('link')}</a>`).join('');
@@ -215,10 +216,21 @@
         <textarea id="fqAsk" rows="3" maxlength="500" placeholder="Cth. Apakah hukum menggunakan leverage dalam trading saham?"></textarea>
         <div class="chips fq-ai-eg">${CONTOH.map(q => `<button class="chip" data-fq-eg="${esc(q)}">${esc(q)}</button>`).join('')}</div>
         <button class="btn" data-fq-ask>${icon('search')}Tanya</button>
+        <p class="small muted fq-baki" id="fqBaki"></p>
       </div>
       <div id="fqAns" aria-live="polite"></div>
       <p class="note">${icon('alert')}<span>Tanya AI membantu mencari dan menyusun rujukan. Ia bukan mufti dan jawapannya bukan fatwa. AI boleh tersilap memahami teks, jadi bukalah muka surat sumber untuk menyemak. Untuk kes peribadi, rujuk Jabatan Mufti negeri anda atau guru yang bertauliah.</span></p>`;
   }
+
+  /* Baki soalan percuma hari ini, dengan pautan ke Premium */
+  function baki() {
+    const n = $('#fqBaki'); if (!n || typeof Premium === 'undefined') return;
+    const b = Premium.baki('tanya');
+    if (b === Infinity) { n.textContent = Premium.launch ? '' : 'Premium aktif: soalan tanpa had.'; return; }
+    n.innerHTML = `<span>${b ? `Baki ${b} soalan percuma hari ini.` : 'Soalan percuma hari ini sudah habis.'}</span> <a href="#premium">Tanpa had RM15 sebulan</a>`;
+    if (Premium.native) $('a', n).textContent = 'Lihat Premium';
+  }
+  document.addEventListener('premiumchange', baki);
 
   async function ask() {
     const q = ($('#fqAsk').value || '').replace(/\s+/g, ' ').trim(), box = $('#fqAns');
@@ -235,7 +247,7 @@
       if (my !== seq) return;
       if (!r.ok) throw new Error(d.error || (r.status === 503 ? 'Tanya AI belum diaktifkan.' : 'Tanya AI tidak tersedia buat masa ini.'));
       answer(d, q);
-      if (typeof Premium !== 'undefined') Premium.catat('tanya');
+      if (typeof Premium !== 'undefined') { Premium.catat('tanya'); baki(); }
     } catch (e) {
       if (my === seq) box.innerHTML = `<p class="note">${icon('alert')}<span>${esc(e.message && !/fetch|network|load/i.test(e.message) ? e.message : 'Tidak dapat menghubungi Tanya AI. Semak sambungan internet anda.')}</span></p>`;
     } finally { asking = false; if (btn) btn.disabled = false; }
