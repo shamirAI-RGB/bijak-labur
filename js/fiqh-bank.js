@@ -22,7 +22,7 @@ const FiqhBank = (function () {
     return d;
   }
   const muat = () => janji || (janji = minta('/soalan').then(d => {
-    S = (d.senarai || []).filter(x => Array.isArray(x)).map(([id, q, k, bab, jenis, t, kata, konteks, kitab]) => ({ id, q, k, bab, jenis, t, kata, konteks: konteks || '', kitab: !!kitab }));
+    S = (d.senarai || []).filter(x => Array.isArray(x)).map(([id, q, k, bab, jenis, t, kata, konteks, kitab]) => ({ id, q, k, bab, jenis, t, kata, konteks: konteks || '', kitab: kitab === 1 ? 'memetik kitab' : kitab === 2 ? 'ada bab kitab' : '' }));
     // Indeks songsang: kata -> [[nombor soalan, berat], ...]; kata dalam tajuk lebih berat daripada kata dalam soalan
     indeks = new Map();
     S.forEach((s, i) => {
@@ -40,7 +40,7 @@ const FiqhBank = (function () {
     w.forEach(x => (indeks.get(x) || []).forEach(([i, b]) => skor.set(i, (skor.get(i) || 0) + b * berat(x))));
     return [...skor].map(([i, n]) => [i, n / jumlah]).filter(x => x[1] >= ambang).sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(x => S[x[0]]);
   }
-  const baris = s => `<a class="fq-row fq-soal fq-bank-baris" href="#ibadah/fiqh/soalan/${esc(s.id)}"><span class="q-main"><b>${esc(s.q)}</b>${s.konteks ? `<span class="fq-bank-konteks">${esc(s.konteks)}</span>` : ''}<small>${esc([JENIS[s.jenis] || JENIS.hukum, negeri(s.k), s.kitab && 'ada rujukan kitab'].filter(Boolean).join(', '))}</small></span>${icon('chev', 'ic chev')}</a>`;
+  const baris = s => `<a class="fq-row fq-soal fq-bank-baris" href="#ibadah/fiqh/soalan/${esc(s.id)}"><span class="q-main"><b>${esc(s.q)}</b>${s.konteks ? `<span class="fq-bank-konteks">${esc(s.konteks)}</span>` : ''}<small>${esc([JENIS[s.jenis] || JENIS.hukum, negeri(s.k), s.kitab].filter(Boolean).join(', '))}</small></span>${icon('chev', 'ic chev')}</a>`;
 
   /* ---------- Halaman senarai ---------- */
   const kini = { bab: 'solat', q: '', had: HAD, y: 0 };
@@ -72,8 +72,8 @@ const FiqhBank = (function () {
   /* ---------- Satu soal jawab ---------- */
   const perenggan = t => String(t || '').split('\n').filter(Boolean).map(b => isAr(b) ? `<p class="fq-ar fq-hadis-baris" lang="ar" dir="rtl">${esc(b)}</p>` : `<p>${esc(b)}</p>`).join('');
   const halamanKitab = s => `<div class="fq-src fq-bank-kitab"><b>${esc(s.tajuk)}</b>
-      <p class="small muted">${esc(s.oleh)}. ${s.sebut ? 'Kitab ini disebut dalam jawapan.' : 'Petikan yang sama terdapat dalam kitab ini.'}${s.penerbit || s.edisi ? ` Cetakan: ${esc([s.penerbit, s.edisi].filter(Boolean).join(', '))}.` : ''}</p>
-      <blockquote class="ar fq-ar" lang="ar" dir="rtl">${esc(s.petikan)}</blockquote>${Fiqh.cetakPage(s)}</div>`;
+      <p class="small muted">${esc(s.oleh)}. ${s.bab ? '' : s.sebut ? 'Kitab ini disebut dalam jawapan.' : 'Petikan yang sama terdapat dalam kitab ini.'}${s.penerbit || s.edisi ? ` Cetakan: ${esc([s.penerbit, s.edisi].filter(Boolean).join(', '))}.` : ''}</p>
+      <blockquote class="ar fq-ar" lang="ar" dir="rtl">${esc(s.bab || s.petikan)}</blockquote>${Fiqh.cetakPage(s)}</div>`;
   const senaraiDalil = (tajuk, L) => L && L.length ? `<h4>${tajuk}</h4><ul class="fq-bank-ruj">${L.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
   let buka = null;
   async function satu(target, id, head) {
@@ -86,7 +86,7 @@ const FiqhBank = (function () {
     catch (e) { if (my === seq) el.innerHTML = head + crumb + nota(e.message) + '<a class="btn sm ghost" href="#ibadah/fiqh/soalan">Kembali ke bank soalan</a>'; return; }
     if (my !== seq) return;
     buka = d;
-    const laman = /^https?:\/\//.test(d.url || '') ? d.url : '', t = tarikh(d.tarikh), adaDalil = [d.quran, d.hadis, d.kitab].some(x => x && x.length), kitab = Array.isArray(d.halaman) ? d.halaman : [];
+    const laman = /^https?:\/\//.test(d.url || '') ? d.url : '', t = tarikh(d.tarikh), adaDalil = [d.quran, d.hadis, d.kitab].some(x => x && x.length), kitab = Array.isArray(d.halaman) ? d.halaman : [], topik = !kitab.length && d.topik && Array.isArray(d.topik.halaman) && d.topik.halaman.length ? d.topik : null;
     el.innerHTML = head + crumb + `<article class="fq-detail fq-bank">
       <div class="row-between fq-title"><h2>${esc(d.q)}</h2><span class="fq-ai-st">${esc(JENIS[d.jenis] || JENIS.hukum)}</span></div>
       <p class="muted small">${esc(nama(d.k))}${t ? `, ${esc(t)}` : ''}</p>
@@ -96,6 +96,7 @@ const FiqhBank = (function () {
       ${d.penuh === false ? '<p class="muted small">Jawapan ini panjang. Sambungannya ada di laman asal.</p>' : ''}
       ${laman ? `<p><a class="btn sm" href="${esc(laman)}" target="_blank" rel="noopener">${d.penuh === false ? 'Baca jawapan penuh' : 'Buka laman asal'}${icon('link')}</a></p>` : ''}
       ${kitab.length ? `<h3 class="fq-sec">Muka surat kitab</h3><p class="muted small">Petikan Arab dalam jawapan ini dipadankan perkataan demi perkataan dengan teks kitab. Nombor muka surat mengikut naskhah yang dipaparkan, jadi ia boleh berbeza daripada nombor dalam jawapan. Petikan di hujung halaman boleh bersambung ke muka surat seterusnya.</p>${kitab.map(halamanKitab).join('')}` : ''}
+      ${topik ? `<h3 class="fq-sec">Bab berkaitan dalam kitab: ${esc(topik.nama)}</h3><p class="muted small">Jawapan ini tidak memetik teks kitab secara langsung. Halaman di bawah ialah permulaan bab tentang topik ini dalam kitab fiqh, untuk bacaan lanjut. Ia bukan sumber jawapan mufti.</p>${topik.halaman.map(halamanKitab).join('')}` : ''}
       ${adaDalil ? `<h3 class="fq-sec">Dalil dan rujukan yang disebut</h3>
         ${(d.quran || []).filter(r => /^\d{1,3}:\d{1,3}$/.test(r)).map(r => `<div class="fq-src fq-bank-ayat" data-fb-ayat="${r}"></div>`).join('')}
         ${senaraiDalil('Hadis', d.hadis)}${senaraiDalil('Kitab', d.kitab)}` : ''}

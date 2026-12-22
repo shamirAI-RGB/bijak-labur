@@ -103,7 +103,7 @@ const SOAL_WP = n => [`https://www.muftiwp.gov.my/ms/artikel/irsyad-hukum/umum/$
   `Umum\nJumlah paparan: 4299\nSoalan\nAssalamualaikum. Bolehkah saya menjamak solat di pejabat apabila hendak bermusafir pada waktu petang?\nRingkasan Jawapan\nHukum menjamak solat sebelum memulakan perjalanan adalah tidak dibenarkan dalam mazhab Syafie.\nHuraian Jawapan\nPerjalanan mesti telah bermula dengan keluar daripada kawasan mukim dan tidak memadai dengan niat untuk bermusafir.\nالطُّهُورُ شَطْرُ الإيمانِ\nMaksudnya: "Kebersihan ialah separuh daripada keimanan."\nRiwayat Muslim (223)\nImam al-Nawawi menyebut dalam al-Majmu':\n${NAS_KITAB}\nMaksudnya: anak kambing itu halal dimakan menurut pandangan yang asah.\n(Rujuk: Al-Majmu' Syarh al-Muhazzab, 3/413)\nPerkara ini turut disentuh dalam al-Quran.\n(Surah al-Baqarah: 275)`];
 const SOAL_SEL = ['https://emusykil.muftiselangor.gov.my/index.php/site/jawapan?id=77', 'x', '', `Soalan:\nSaya memandu e-hailing dan pelanggan membawa <b>kucing</b> peliharaan. Adakah saya perlu menyucikan tempat duduk itu?\nJawapan:\n${'Tempat duduk itu tidak perlu dibasuh jika tiada kesan najis yang jelas dan yakin. '.repeat(70)}`];
 export const env = { RUJUKAN: { fetch: async req => { const p = new URL(req.url).pathname.slice(1), f = BANK.files.get(p); return f ? new Response(f) : new Response('', { status: 404 }); } } };
-const BANK = bankSoalan({ wp: Array.from({ length: 25 }, (_, i) => SOAL_WP(i + 1)), selangor: [SOAL_SEL] }, { majmu: ['', `فرع ${NAS_KITAB} والله أعلم`] });
+const BANK = bankSoalan({ wp: Array.from({ length: 25 }, (_, i) => SOAL_WP(i + 1)), selangor: [SOAL_SEL] }, { majmu: ['', `فرع ${NAS_KITAB} والله أعلم`], manhaji: [...Array(39).fill(''), 'كيفية التطير من النجاسات:\nالنجاسة إما مغلظة'] });
 BANK.files.set('rujukan/cetakan.json', JSON.stringify({ majmu: { penerbit: 'Dar al-Fikr', edisi: '', fail: ['https://archive.org/download/x/x.pdf'], peta: { 2: [0, 31] }, paparan: [{ gambar: 'https://archive.org/download/x/page/n{n}_w800.jpg', lihat: 'https://archive.org/details/x/page/n{n}', off: -1 }] } }));
 
 export const fixture = [
@@ -968,6 +968,14 @@ const KES = [
     // Cadangan semasa menaip di Tanya AI
     await t.isi('#fqAsk', 'pelanggan bawa kucing dalam e-hailing');
     await t.ada('#fqSerupa .fq-bank-baris', /^Adakah saya perlu menyucikan tempat duduk itu\?Saya memandu e-hailing dan pelanggan membawa <b>kucing<\/b>/);
+    // Butang Tanya: soalan serupa ditawarkan dahulu tanpa AI; soalan lain, atau "Tetap tanya AI", meneruskan ke log masuk
+    await t.isi('#fqAsk', 'pelanggan membawa kucing dalam e-hailing');
+    await t.klik('[data-fq-ask]');
+    await t.ada('.fq-tawar', /Soalan serupa sudah dijawab oleh jabatan mufti[\s\S]*kucing[\s\S]*Tetap tanya AI/);
+    sama(await page.$$eval('.fq-tawar .fq-bank-baris', x => [x.length, x[0].getAttribute('href').startsWith('#ibadah/fiqh/soalan/')]), [1, true], 'Tawaran memaut ke jawapan');
+    sama(await page.$$eval('.fq-tawar .fq-bank-konteks b', x => x.length), 0, 'HTML dilepaskan dalam tawaran');
+    await tiadaLimpahan(page);
+    await t.klik('.fq-tawar [data-fq-lanjut]'); await page.waitForSelector('dialog[open]'); await page.keyboard.press('Escape');
     await t.klik('.fq-bank-cta');
     await t.ada('#fbJumlah', /^26 soal jawab dan fatwa yang ditulis oleh jabatan mufti\./);
     // Bab solat dahulu, 20 baris dan butang tunjuk lagi
@@ -984,6 +992,9 @@ const KES = [
     sama(await page.$$eval('.fq-bank-tanya b', x => x.length), 0, 'HTML dilepaskan');
     await t.ada('.fq-bank .btn', /^Baca jawapan penuh/);
     sama(await page.$eval('.fq-bank .btn', a => a.href), SOAL_SEL[0], 'Laman asal');
+    // Jawapan tanpa petikan kitab: bab berkaitan, dengan penjelasan bahawa ia bukan sumber jawapan
+    await t.ada('.fq-bank', /Bab berkaitan dalam kitab: Najis dan cara menyucikannya[\s\S]*Ia bukan sumber jawapan mufti\.[\s\S]*Al-Fiqh al-Manhaji/);
+    sama(await page.$$eval('.fq-bank-kitab', x => x.length), 1, 'Hanya halaman yang tajuknya disahkan');
     // Kembali: carian kekal
     await page.goBack(); await t.ada('#fbSenarai', /^1 soalan sepadan/);
     sama(await page.inputValue('#fbCari'), 'kucing e-hailing', 'Carian kekal');

@@ -365,7 +365,7 @@ export default [
     await wsGagal(page);
     await page.route(/data-api\.binance\.vision|api\.coingecko\.com/, r => r.fulfill({ status: 503, body: 'luar talian' }));
     await t.buka('#pasaran');
-    await t.ada('.toast', /Gagal memuat data carta\./);
+    await t.ada('#chartNota', /^Carta tidak dapat dimuatkan sekarang/);
     await t.ada('#cryptoStatus', /^(Luar talian|Menyambung semula)$/);
     sama(await page.$eval('#cryptoStatus', e => e.classList.contains('on')), false, 'Status tidak ditanda langsung');
     sama(await bil(page, '#cryptoTicker .q-price .skeleton'), 8, 'Tiada harga dipaparkan');
@@ -433,6 +433,23 @@ export default [
     await t.ada('#obTitle', /^SOL\/USDT$/);
   } },
 
+  { kumpulan: K, nama: 'Pasaran di telefon: tab Saham dan Kripto tidak melebihi lebar skrin', langkah: async (t, page) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await t.buka('#pasaran');
+    for (const seg of ['stock', 'crypto']) {
+      await t.klik(`[data-seg="${seg}"]`); await page.waitForTimeout(400);
+      sama(await page.evaluate(() => document.documentElement.scrollWidth), 390, `Lebar halaman (${seg})`);
+    }
+  } },
+  { kumpulan: K, nama: 'Pasaran: Binance tidak dapat dicapai, carta menggunakan CoinGecko dan menyatakannya', langkah: async (t, page) => {
+    await page.route(/data-api\.binance\.vision/, r => r.abort());
+    let gagal = false;
+    await page.route(/api\.coingecko\.com\/api\/v3\/coins\/\w+\/ohlc/, r => gagal ? r.fulfill({ status: 429, json: {} }) : r.fulfill({ json: Array.from({ length: 42 }, (_, i) => [1766000000000 + i * 144e5, 60000, 61000, 59000, 60500]) }));
+    await t.buka('#pasaran');
+    await t.ada('#chartNota', /^Harga langsung tidak dapat dicapai.*CoinGecko/);
+    gagal = true; await t.klik('[data-tf="4h"]');
+    await t.ada('#chartNota', /^Carta tidak dapat dimuatkan sekarang/);
+  } },
   { kumpulan: K, nama: 'Pasaran saham: tab, carian, label Syariah saham dan senarai Bursa', lebar: 1280, langkah: async (t, page) => {
     await wsPalsu(page);
     await t.buka('#pasaran');

@@ -4,11 +4,12 @@
  * Tiada jawapan yang dijana: soalan, ringkasan, huraian dan dalil ialah teks asal artikel, dengan pautan ke laman jabatan.
  *
  * Dibina semasa pemasangan oleh scripts/muat-rujukan.mjs daripada artikel yang dimuat oleh scripts/muat-mufti.mjs:
- *   rujukan/soalan.json        { n, senarai: [[id, soalan, k, bab, jenis, tarikh, kata carian, konteks, 1 jika ada halaman kitab], ...] } (yang bertajuk jelas dan berdalil dahulu)
+ *   rujukan/soalan.json        { n, senarai: [[id, soalan, k, bab, jenis, tarikh, kata carian, konteks, 1 jika kitab dipetik atau 2 jika hanya bab berkaitan], ...] } (yang bertajuk jelas dan berdalil dahulu)
  *   rujukan/s/<baldi>.json     { id: { q, k, bab, jenis, tarikh, url, tanya, ringkas, isi, penuh, quran, hadis, kitab } }
  * Id terbit daripada alamat artikel, jadi pautan kekal sama selepas pemasangan semula.
  */
 import { padanKitab } from './padan-kitab.js';
+import { babKitab, topikSoalan } from './bab-kitab.js';
 import { normText, DOC, pageUrl, cetakPdf, muatCetakan, page } from './rujukan.js';
 
 export const BALDI_SOALAN = 512;
@@ -208,9 +209,14 @@ export function bankSoalan(laman, kitab = null) {
   }
   const semua = [...tajuk.values()].sort((a, b) => b.susun - a.susun || b.tarikh.localeCompare(a.tarikh) || a.id.localeCompare(b.id));
   const padan = kitab ? padanKitab(semua.map(s => ({ id: s.id, teks: s.asal })), kitab) : new Map();
+  const bab = kitab ? babKitab(kitab) : { sah: new Map(), tolak: [] };
+  let berbab = 0;
   const files = new Map(), baldi = {};
   const senarai = semua.map(({ kunci, mutu, susun, asal, ...s }) => {
     s.halaman = padan.get(s.id) || [];
+    // Tiada petikan kitab: bab yang membincangkan topik soalan (bacaan lanjut, bukan sumber jawapan). Penjelasan hadis tidak termasuk.
+    const topik = !s.halaman.length && s.jenis !== 'hadis' && bab.sah.size ? topikSoalan(s.q, s.tanya) : null, L = topik ? bab.sah.get(topik[0]) : [];
+    if (L.length) { s.topik = { nama: topik[0], halaman: L }; berbab++; }
     (baldi[laluanSoalan(s.id)] ||= {})[s.id] = s;
     kira2[s.k] = (kira2[s.k] || 0) + 1;
     // Konteks: permulaan soalan, jika tajuk hanya satu ayat daripada soalan yang lebih panjang (cth. "Apa hukumnya?")
@@ -218,11 +224,11 @@ export function bankSoalan(laman, kitab = null) {
     const konteks = awal && !normText(awal).startsWith(normText(s.q.replace(/…$/, '')).slice(0, 40)) ? awal.slice(0, 95).replace(/\s+\S*$/, '').replace(/[\s.,;:…]+$/, '') + '…' : '';
     const ada = new Set(normText(s.q + ' ' + konteks).split(' '));
     const kata = unik(normText(s.tanya).split(' ').filter(w => w.length > 3 && !AR.test(w) && !HENTI.has(w) && !ada.has(w)), 10).join(' ');
-    return [s.id, s.q, s.k, s.bab, s.jenis, s.tarikh, kata, konteks, s.halaman.length ? 1 : 0];
+    return [s.id, s.q, s.k, s.bab, s.jenis, s.tarikh, kata, konteks, s.halaman.length ? 1 : s.topik ? 2 : 0];
   });
   for (const [p, o] of Object.entries(baldi)) files.set(p, JSON.stringify(o));
   files.set('rujukan/soalan.json', JSON.stringify({ n: senarai.length, senarai }));
-  return { files, semua, kira: kira2, padan };
+  return { files, semua, kira: kira2, padan, berbab, tolak: bab.tolak };
 }
 
 /* ---------- Pelayan ---------- */
@@ -230,9 +236,9 @@ const ambil = (env, laluan, headers) => env.RUJUKAN ? env.RUJUKAN.fetch(new Requ
 /** Halaman kitab: gambar muka surat cetakan yang disahkan, atau teks digital Shamela jika gambarnya belum ada (sama seperti Tanya AI) */
 async function lampirKitab(env, L) {
   const cetak = L.length ? await muatCetakan(env) : null;
-  return Promise.all(L.filter(x => DOC[x.k]).map(async ({ k, n, petikan, sebut }) => {
+  return Promise.all(L.filter(x => DOC[x.k]).map(async ({ k, n, petikan, sebut, tajuk }) => {
     const b = DOC[k], c = (cetak && cetakPdf(cetak[k], n)) || {};
-    return { jenis: 'kitab', tajuk: b.name, ar: b.ar, oleh: b.by, url: pageUrl(k, n), shamela: String(n), petikan, sebut, ...c, ...(c.gambar_url ? {} : { teks_halaman: ((await page(env, k, n)) || '').slice(0, 4000) }) };
+    return { jenis: 'kitab', tajuk: b.name, ar: b.ar, oleh: b.by, url: pageUrl(k, n), shamela: String(n), ...(tajuk ? { bab: tajuk } : { petikan, sebut }), ...c, ...(c.gambar_url ? {} : { teks_halaman: ((await page(env, k, n)) || '').slice(0, 4000) }) };
   }));
 }
 /** GET /soalan (senarai penuh, dicari dalam pelayar) dan GET /soalan/<id> (satu soal jawab) */
@@ -253,5 +259,6 @@ export async function laluanBank(req, env, url, h, json) {
   if (!ID_SOALAN.test(id)) return json({ error: 'Soalan tidak dijumpai.' }, 404, h);
   const r = await ambil(env, laluanSoalan(id)), o = r.ok ? await r.json() : {};
   if (!Object.hasOwn(o, id)) return json({ error: 'Soalan tidak dijumpai.' }, 404, h);
-  return json({ ...o[id], halaman: await lampirKitab(env, o[id].halaman || []) }, 200, simpan);
+  const s = o[id], topik = s.topik ? { nama: s.topik.nama, halaman: await lampirKitab(env, s.topik.halaman) } : undefined;
+  return json({ ...s, halaman: await lampirKitab(env, s.halaman || []), topik }, 200, simpan);
 }

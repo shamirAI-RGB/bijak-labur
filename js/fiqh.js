@@ -309,6 +309,27 @@
   document.addEventListener('premiumchange', muatKuota);
 
   const notaAI = (teks, pautan = '') => `<p class="note">${icon('alert')}<span>${esc(teks)}${pautan}</span></p>`;
+  /* Soalan serupa yang sudah dijawab oleh jabatan mufti ditawarkan dahulu, tanpa AI, log masuk atau baki soalan. Pengguna yang
+     memilih, kerana soalan hukum yang nampak serupa boleh berbeza jawapannya. Bank yang lambat atau gagal tidak menahan soalan. */
+  let menyemak = false;
+  async function tawarBank(q, box) {
+    if (menyemak) return true;
+    if (FiqhSoalan.kata(q).length < 2) return false;
+    menyemak = true; const my = ++seq;
+    try { await Promise.race([FiqhBank.muat(), new Promise((_, x) => setTimeout(x, 4000))]); } catch { return false; } finally { menyemak = false; }
+    if (my !== seq || !box.isConnected) return true;
+    const L = FiqhBank.cari(q, 0.7).slice(0, 3); if (!L.length) return false;
+    box._ans = null;
+    box.innerHTML = `<section class="card fq-tawar" aria-labelledby="fqTawarH">
+      <h3 id="fqTawarH" tabindex="-1">Soalan serupa sudah dijawab oleh jabatan mufti</h3>
+      <p class="muted small">Buka jawapannya terus, tanpa menunggu AI dan tanpa mengurangkan baki soalan anda. Pastikan soalan itu sama dengan keadaan anda.</p>
+      <div class="list">${L.map(FiqhBank.baris).join('')}</div>
+      <div class="actions"><button type="button" class="btn sm ghost" data-fq-lanjut="${esc(q)}">${icon('search')}Tetap tanya AI</button></div>
+    </section>`;
+    $('#fqSerupa').innerHTML = '';
+    $('#fqTawarH').focus({ preventScroll: true }); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    return true;
+  }
   async function ask(terusAI) {
     const q = ($('#fqAsk').value || '').replace(/\s+/g, ' ').trim(), box = $('#fqAns');
     if (asking) return;
@@ -316,6 +337,7 @@
     // Soalan yang sama dengan soalan sedia ada dijawab terus, tanpa AI dan tanpa mengurangkan baki
     const sedia = !terusAI && FiqhSoalan.tepat(q);
     if (sedia) return jawabSedia(sedia);
+    if (!terusAI && await tawarBank(q, box)) return;
     if (Akaun.state === 'loading') await Akaun.ready.catch(() => {});
     if (!Akaun.active) { Akaun.open(); return; }
     if (asking) return;

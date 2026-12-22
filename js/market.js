@@ -180,24 +180,55 @@
     loadChart();
   }
   const tz = () => -new Date().getTimezoneOffset() * 60;
+  // Sandaran apabila Binance tidak dapat dicapai (disekat oleh rangkaian atau gangguan): lilin CoinGecko, tanpa volum
+  const GECKO_HARI = { '15m': 1, '1h': 7, '4h': 30, '1d': 180, '1w': 365 };
+  async function lilin(sym, tf) {
+    try {
+      const r = await fetch(`${REST}/klines?symbol=${sym}USDT&interval=${tf}&limit=300`);
+      const k = r.ok ? await r.json() : null;
+      if (Array.isArray(k) && k.length) return { sumber: 'binance', k };
+    } catch {}
+    if (!GECKO_IDS[sym]) throw new Error('tiada data');
+    const r = await fetch(`https://api.coingecko.com/api/v3/coins/${GECKO_IDS[sym]}/ohlc?vs_currency=usd&days=${GECKO_HARI[tf]}`);
+    const k = r.ok ? await r.json() : null;
+    if (!Array.isArray(k) || !k.length) throw new Error('tiada data');
+    return { sumber: 'coingecko', k };
+  }
+  function cartaNota(t) { const el = $('#chartNota'); el.textContent = t; el.classList.toggle('hidden', !t); }
+  let cartaKe = 0, klineTimer = null, klineRetry = 0;
+  function tutupKline() { clearTimeout(klineTimer); if (klineWs) { klineWs.onmessage = klineWs.onclose = null; klineWs.close(); klineWs = null; } }
   async function loadChart() {
     $('#chartTitle').textContent = `${chartSym}/USDT`;
     document.dispatchEvent(new CustomEvent('chartsym', { detail: chartSym }));
     if (!series) return;
-    const c = chartColors();
+    const c = chartColors(), ke = ++cartaKe;
+    tutupKline();
     try {
-      const k = await (await fetch(`${REST}/klines?symbol=${chartSym}USDT&interval=${chartTf}&limit=300`)).json();
+      const { sumber, k } = await lilin(chartSym, chartTf);
+      if (ke !== cartaKe) return;   // pengguna sudah memilih kripto atau tempoh lain
       series.setData(k.map(x => ({ time: x[0] / 1000 + tz(), open: +x[1], high: +x[2], low: +x[3], close: +x[4] })));
-      volSeries.setData(k.map(x => ({ time: x[0] / 1000 + tz(), value: +x[5], color: (+x[4] >= +x[1] ? c.up : c.down) + '40' })));
+      volSeries.setData(sumber === 'binance' ? k.map(x => ({ time: x[0] / 1000 + tz(), value: +x[5], color: (+x[4] >= +x[1] ? c.up : c.down) + '40' })) : []);
       chart.timeScale().fitContent();
-    } catch { toast('Gagal memuat data carta.'); }
-    if (klineWs) { klineWs.onmessage = null; klineWs.close(); }
-    klineWs = new WebSocket(`wss://data-stream.binance.vision/ws/${chartSym.toLowerCase()}usdt@kline_${chartTf}`);
-    klineWs.onmessage = e => {
+      cartaNota(sumber === 'binance' ? '' : 'Harga langsung tidak dapat dicapai melalui rangkaian anda. Carta ini daripada CoinGecko dan tidak bergerak secara langsung.');
+      if (sumber === 'binance') sambungKline(ke);
+    } catch {
+      if (ke !== cartaKe) return;
+      series.setData([]); volSeries.setData([]);
+      cartaNota('Carta tidak dapat dimuatkan sekarang. Semak sambungan internet, kemudian pilih semula tempoh carta.');
+    }
+  }
+  function sambungKline(ke) {
+    const c = chartColors(), w = klineWs = new WebSocket(`wss://data-stream.binance.vision/ws/${chartSym.toLowerCase()}usdt@kline_${chartTf}`);
+    w.onopen = () => { klineRetry = 0; };
+    w.onmessage = e => {
       const k = JSON.parse(e.data).k;
-      series.update({ time: k.t / 1000 + tz(), open: +k.o, high: +k.h, low: +k.l, close: +k.c });
-      volSeries.update({ time: k.t / 1000 + tz(), value: +k.v, color: (+k.c >= +k.o ? c.up : c.down) + '40' });
+      if (!k || ke !== cartaKe) return;
+      try {
+        series.update({ time: k.t / 1000 + tz(), open: +k.o, high: +k.h, low: +k.l, close: +k.c });
+        volSeries.update({ time: k.t / 1000 + tz(), value: +k.v, color: (+k.c >= +k.o ? c.up : c.down) + '40' });
+      } catch {}   // lilin yang lebih lama daripada carta (selepas telefon tidur): diabaikan
     };
+    w.onclose = () => { if (ke === cartaKe && !document.hidden) klineTimer = setTimeout(() => sambungKline(ke), Math.min(30000, 2000 * 2 ** klineRetry++)); };
   }
   $('#tfTabs').innerHTML = Object.entries(TFS).map(([k, v]) => `<button class="seg ${k === chartTf ? 'active' : ''}" data-tf="${k}">${v}</button>`).join('');
   $('#tfTabs').addEventListener('click', e => {
@@ -499,6 +530,8 @@
     if (homeSeg === 'stock') loadStocks();
     if (!ws || ws.readyState > 1) connect();
     snapshot();
+    // Safari menutup sambungan apabila telefon dikunci: muat semula lilin supaya tiada jurang
+    if (chart && (!klineWs || klineWs.readyState > 1)) loadChart();
   });
   // Harga terkini untuk HUD halaman utama (js/masa-depan.js)
   window.Pasaran = { harga: s => data[s] ? { price: data[s].price, chg: data[s].chg } : null, simbol: () => syms.slice() };
