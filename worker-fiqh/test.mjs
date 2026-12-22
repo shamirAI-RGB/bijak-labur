@@ -1351,3 +1351,68 @@ console.log('Semua ujian Tanya AI lulus');
   resetAset();
   console.log('had permintaan kecil OK');
 }
+
+// Bank soalan: soal jawab Jabatan Mufti yang dibaca tanpa AI (src/soalan.js)
+{
+  const { bankSoalan, bersihTajuk, tajukTanya, dalil, peribadi, huraiArtikel, babSoalan, laluanSoalan, ID_SOALAN } = await import('./src/soalan.js');
+  // Tajuk: nombor siri dibuang, huruf besar semua ditukar kepada huruf besar ayat
+  assert.equal(bersihTajuk('IRSYAD HUKUM SIRI KE-900: HUKUM MEMBERSIHKAN JALAN RAYA DI MALAYSIA'), 'Hukum membersihkan jalan raya di Malaysia');
+  assert.equal(bersihTajuk('#135 Taudhih Al-Hukmi: Isu Sils al-Rih'), 'Isu Sils al-Rih');
+  assert.equal(bersihTajuk('AL-KAFI #1644 : HUKUM MEMAKAN SISA'), 'Hukum memakan sisa');
+  assert.equal(tajukTanya('Assalamualaikum ustaz, saya bekerja di kilang. Jadi, adakah sah solat saya jika baju terkena minyak masak? Terima kasih.'), 'Adakah sah solat saya jika baju terkena minyak masak?');
+  // Dalil: nama surah dengan ejaan berbeza, format "4:29", dan ayat yang tidak wujud ditolak
+  assert.deepEqual(dalil("(Surah al-Baqarah: 222) Surah az-Zukhruf (80) (Surah Al-Nisa’, 4:29) (Surah Ali ‘Imran: 97) (Surah al-Ikhlas: 9) (Surah Yasin, 4:29) (Surah Rekaan: 3)").quran, ['2:222', '43:80', '4:29', '3:97']);
+  const dl = dalil("Riwayat Muslim (223). Riwayat al-Bukhari (3842). (Rujuk: Al-Majmu' Syarh al-Muhazzab , 3/413)");
+  assert.deepEqual([dl.hadis, dl.kitab], [['Riwayat Muslim (223)', 'Riwayat al-Bukhari (3842)'], ["Al-Majmu' Syarh al-Muhazzab, 3/413"]]);
+  // Maklumat peribadi penanya
+  for (const t of ['Hubungi 012-3456789', 'emel saya abu@gmail.com', '900101-10-1234', 'Saya Aminah binti Ali dari Klang']) assert.ok(peribadi(t), t);
+  for (const t of ['Saya keliru tentang hadis Umar bin al-Khattab', 'Saya Muslim dan bekerja', 'Tahun 2024 dan RM1500']) assert.ok(!peribadi(t), t);
+  assert.equal(babSoalan('Hukum menjamak solat di pejabat'), 'solat');
+  assert.equal(babSoalan('Perkara lain'), 'semasa');
+  const T = (tanya, jawab) => `Umum\n23 Mei 2025\nJumlah paparan: 4299\nSoalan\n${tanya}\nRingkasan Jawapan\nHukumnya harus menurut mazhab Syafie dan tidak dilarang dalam keadaan ini.\nHuraian Jawapan\nAlhamdulillah, segala puji bagi Allah.\n${jawab}`;
+  const isi = 'Perbuatan ini adalah dibenarkan dengan syarat ia tidak memudaratkan orang lain. Ini berdasarkan firman Allah dalam nas berikut yang menjadi sandaran para ulama untuk perkara yang ditanya.\n(Surah al-Baqarah: 222)\nRiwayat Muslim (223)';
+  const h = huraiArtikel(T('Apakah hukum menyapu\njalan raya?', isi));
+  assert.deepEqual([h.tanya, h.berlabel, h.isi.startsWith('Perbuatan ini')], ['Apakah hukum menyapu jalan raya?', true, true]);
+  const W = 'muftiwp.gov.my', S = 'https://emusykil.muftiselangor.gov.my/index.php/site/jawapan?id=';
+  const b = bankSoalan({
+    wp: [
+      // Artikel yang sama di bawah /en/, /ar/ dan /ms/: satu entri sahaja, dengan alamat /ms/
+      [`http://${W}/en/artikel/irsyad-hukum/umum/6246-irsyad-hukum-siri-ke-900-hukum-menyapu-jalan`, 'Petikan rawak daripada artikel', '2025-05-23', T('Apakah hukum menyapu jalan raya?', isi)],
+      [`https://www.${W}/ms/artikel/irsyad-hukum/umum/6246-irsyad-hukum-siri-ke-900-hukum-menyapu-jalan`, 'Petikan rawak daripada artikel', '2025-05-23', T('Apakah hukum menyapu jalan raya?', isi)],
+      [`https://${W}/en/artikel/irsyad-fatwa/2667-irsyad-al-fatwa-series-254-the-word-hu`, 'THE WORD HU', '', 'Question: What is the ruling of this? Answer: This is the view of the scholars and that is the ruling for the matter. '.repeat(5)]
+    ],
+    selangor: [
+      [S + '1', 'Adakah berdosa', '', `Soalan:\nSaya bekerja di kilang A. Adakah saya berdosa?\nJawapan:\n${isi}`],
+      [S + '2', 'Adakah berdosa', '', `Soalan:\nSaya tidak berpuasa kerana sakit. Adakah saya berdosa?\nJawapan:\n${isi}`],
+      [S + '3', 'x', '', `Soalan:\nSaya Aminah binti Ali dari Klang. Adakah sah solat saya?\nJawapan:\n${isi}`],
+      ['https://juffas.muftiselangor.gov.my/index.php/jurnal/article/view/64', 'Hukum zakat: jurnal', '', isi.repeat(4)],
+      ['https://www.muftiselangor.gov.my/fatwa/x.pdf', 'Fatwa Hukum Rokok', '2020-01-01', `Fatwa mengenai rokok yang telah diputuskan dan diwartakan untuk negeri ini.\nني ىي يي\nMerokok adalah haram dan tidak dibenarkan dalam Islam kepada semua orang Islam di negeri ini.\f`]
+    ]
+  });
+  assert.equal(b.semua.length, 4, JSON.stringify(b.semua.map(s => [s.q, s.url])));
+  assert.deepEqual(b.kira, { wp: 1, selangor: 3 });
+  const wp = b.semua.find(s => s.k === 'wp');
+  assert.deepEqual([wp.q, wp.url.includes('/ms/'), wp.quran, wp.hadis, wp.penuh], ['Hukum menyapu jalan', true, ['2:222'], ['Riwayat Muslim (223)'], true]);
+  assert.ok(!/Alhamdulillah|Jumlah paparan/.test(wp.isi + wp.ringkas));
+  const pdf = b.semua.find(s => s.jenis === 'fatwa');
+  assert.ok(pdf && !/[\u0600-\u06FF]/.test(pdf.isi), 'huruf Arab rosak daripada PDF dibuang');
+  assert.ok(b.semua.every(s => ID_SOALAN.test(s.id) && b.files.has(laluanSoalan(s.id))));
+  // Pelayan: tanpa log masuk, id tidak sah ditolak, had kadar dipatuhi
+  let boleh = true; const baca = [];
+  const env = { ALLOWED_ORIGINS: 'https://siswacap.my', SOALAN_LIMIT: { limit: async () => ({ success: boleh }) }, RUJUKAN: { fetch: async req => { const p = new URL(req.url).pathname.slice(1); baca.push(p); return b.files.has(p) ? new Response(b.files.get(p), { headers: { etag: '"a1"' } }) : new Response('', { status: 404 }); } } };
+  const { default: w } = await import('./src/index.js');
+  const minta = (p, e = env) => w.fetch(new Request('https://fiqh.siswacap.my' + p, { headers: { origin: 'https://siswacap.my' } }), e, { waitUntil() {} });
+  const senarai = await minta('/soalan'), d = await senarai.json();
+  assert.deepEqual([senarai.status, d.n, senarai.headers.get('etag'), senarai.headers.get('access-control-allow-origin')], [200, 4, '"a1"', 'https://siswacap.my']);
+  assert.equal(d.senarai[0][2], 'wp', 'soal jawab bertajuk dan berdalil dahulu');
+  assert.match(d.senarai.find(x => /berdosa/.test(x[1]))[7], /^Saya /, 'konteks bagi tajuk yang umum');
+  const satu = await minta('/soalan/' + wp.id), ds = await satu.json();
+  assert.deepEqual([satu.status, ds.q, 'mutu' in ds, 'kunci' in ds], [200, wp.q, false, false]);
+  baca.length = 0;
+  for (const p of ['/soalan/constructor', '/soalan/../meta.json', '/soalan/wp-__proto__00000', '/soalan/' + 'a'.repeat(500)]) assert.equal((await minta(p)).status, 404, p);
+  assert.deepEqual(baca, [], 'id tidak sah tidak membaca aset');
+  assert.equal((await minta('/soalan/wp-00000000000000')).status, 404);
+  assert.equal((await minta('/soalan', { ...env, RUJUKAN: undefined })).status, 404);
+  boleh = false; assert.equal((await minta('/soalan')).status, 429);
+  console.log('bank soalan OK');
+}

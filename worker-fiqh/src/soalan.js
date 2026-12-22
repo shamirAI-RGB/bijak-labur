@@ -112,11 +112,11 @@ export function huraiArtikel(teks, tajuk = '') {
 
 /* Tajuk daripada soalan yang diajukan (sistem soal jawab tanpa tajuk, cth. e-Musykil Selangor): ayat tanya yang paling jelas */
 const KT = /^(?:boleh|bila|bagaimana)\b|\b(apa|apakah|adakah|ada ?kah|boleh ?(?:ke|tak|kah)|bagaimana|bagaimanakah|macam ?mana|benarkah|betulkah|sahkah|wajibkah|perlukah|haruskah|berdosakah|jatuhkah|mengapa|kenapa|siapakah|bilakah|berapa|berapakah|di ?manakah?|hukum|hukumnya)\b/i;
-const pembuka = t => { let a; do { a = t; t = t.replace(/^[\s"'“”‘’*.,:;)\d-]+(?=\p{L})/u, '').replace(/^(?:as+al+am+u?['‘’]?\s*['‘’]?(?:al+ai?ku?m)?|as salam|salam(?: sejahtera| hormat)?)(?:\s*(?:w\.?b\.?t\.?|wrt|wr\.?\s*wb\.?|warahmatullahi\s*wabarakatuh))?(?:\s*(?:dan salam sejahtera|tuan mufti|datuk mufti|ss mufti|mufti|ustaz(?:ah)?(?:\/ustazah)?|tuan(?:\/puan)?))*[\s,.!:-]+/i, '')
+const pembuka = t => { let a; do { a = t; t = t.replace(/^[\s"'“”‘’*.,:;)/\d-]+(?=\p{L})/u, '').replace(/^(?:saya|sy)\s*,\s*/i, '').replace(/^(?:as+al+am+u?['‘’]?\s*['‘’]?(?:al+ai?ku?m)?|as salam|salam(?: sejahtera| hormat)?)(?:\s*(?:w\.?b\.?t\.?|wrt|wr\.?\s*wb\.?|warahmatullahi\s*wabarakatuh))?(?:\s*(?:dan salam sejahtera|tuan mufti|datuk mufti|ss mufti|mufti|ustaz(?:ah)?(?:\/ustazah)?|tuan(?:\/puan)?))*[\s,.!:-]+/i, '')
   .replace(/^(?:tuan mufti|ustaz|tuan)\s*[,.]\s*/i, '').replace(/^(?:soalan|persoalan|pertanyaan)(?:\s*(?:saya|sy|\d+))?(?:\s+(?:ialah|adalah|di sini))?\s*[,:.)-]?\s+(?=\p{L})/iu, '').replace(/^(?:(?:di ?sini|maaf|jadi|dan|tapi|namun|justeru|so|maka)\s*,?\s+)?(?:saya|sy)\s+(?:cuma\s+)?(?:ingin|nak|mahu|hendak|mohon)\s+(?:ber)?tanya(?:kan)?(?:\s+(?:satu\s+)?soalan)?\s*[,:.]?\s*/i, '').replace(/^(?:jadi|dan|tapi|namun|justeru|so|maka|oleh itu)\s*,?\s+(?=\p{L})/iu, '').replace(/^(?:persoalan(?:nya)?|soalan(?:nya)?|pertanyaan(?:nya)?)\s*(?:saya|sy)?\s*(?:sebagai seorang muslim)?\s*(?:ialah|adalah)?\s*[,:]?\s+(?=\p{L})/iu, ''); } while (t !== a); return t; };
 export function tajukTanya(tanya) {
   const teks = String(tanya || '').replace(/&\w{2,8};/g, ' ').replace(/\s+/g, ' ').trim(); if (!teks) return '';
-  const A = (teks.match(/[^?.!]+(?:[?!]+|\.(?=\s|$)|$)|[.]/g) || [teks]).map(x => pembuka(x.trim())).filter(x => x.split(' ').length >= 3);
+  const A = (teks.match(/[^?.!]+(?:[?!]+|\.(?=\s|$)|$)|[.]/g) || [teks]).map(x => pembuka(x.trim())).filter(x => x.split(' ').length >= 3 && !/^(?:terima kasih|sekian|mohon|minta|harap)\b/i.test(x));
   const nilai = x => (x.endsWith('?') ? 3 : 0) + (KT.test(x) ? 3 : 0) + (x.length >= 35 ? 2 : 0) + (x.length >= 60 && x.length <= 170 ? 1 : 0) - (x.length > 220 ? 2 : 0) - (/\b(tersebut|di atas|begini|perkara ini|perkara begitu|situasi ini|keadaan ini)\b/i.test(x) ? 1 : 0) - (/pencerahan|terima kasih|beberapa soalan|izinkan/i.test(x) ? 3 : 0);
   let t = A.map((x, i) => [x, nilai(x) - i * 0.01]).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
   // Tiada ayat tanya yang jelas: permulaan soalan itu sendiri
@@ -127,7 +127,9 @@ export function tajukTanya(tanya) {
   return t ? t[0].toUpperCase() + t.slice(1) : '';
 }
 // Maklumat peribadi yang mungkin tertinggal dalam soalan awam: nombor telefon, kad pengenalan atau e-mel
-export const peribadi = t => /\b01\d[- ]?\d{3,4}[- ]?\d{4}\b|\b\d{6}-?\d{2}-?\d{4}\b|[\w.+-]+@(?:gmail|yahoo|hotmail|outlook|icloud)\.[a-z.]{2,}/i.test(t);
+export const peribadi = t => /\b01\d[- ]?\d{3,4}[- ]?\d{4}\b|\b\d{6}-?\d{2}-?\d{4}\b|[\w.+-]+@(?:gmail|yahoo|hotmail|outlook|icloud)\.[a-z.]{2,}/i.test(t)
+  // Nama penuh penanya (cth. "Saya Aminah binti Ali dari Klang"), bukan nama perawi atau tokoh yang ditanya
+  || /\b(?:nama (?:penuh )?saya|saya bernama|no\.? (?:ic|k\/p|kad pengenalan|telefon|tel|hp))\b/i.test(t) || /\b(?:[Ss]aya|SAYA|[Ss]y),?\s+(?:(?:[Hh]aji|[Hh]ajah|[Pp]uan|[Ee]ncik|[Cc]ik)\s+)?\p{Lu}[\p{L}]+(?:\s+\p{Lu}[\p{L}]+){0,3}\s*(?:\b(?:bin|binti|bt|bte|BIN|BINTI|Bin|Binti)\b|\(\d)/u.test(t);
 
 /* ---------- Dalil yang disebut dalam artikel ---------- */
 const SURAH = "Fatihah|Baqarah|Ali Imran|Nisa|Maidah|Anam|Araf|Anfal|Taubah|Yunus|Hud|Yusuf|Rad|Ibrahim|Hijr|Nahl|Isra|Kahfi|Maryam|Taha|Anbiya|Hajj|Mukminun|Nur|Furqan|Syuara|Naml|Qasas|Ankabut|Rum|Luqman|Sajdah|Ahzab|Saba|Fatir|Yasin|Saffat|Sad|Zumar|Ghafir|Fussilat|Syura|Zukhruf|Dukhan|Jathiyah|Ahqaf|Muhammad|Fath|Hujurat|Qaf|Zariyat|Tur|Najm|Qamar|Rahman|Waqiah|Hadid|Mujadalah|Hasyr|Mumtahanah|Saff|Jumuah|Munafiqun|Taghabun|Talaq|Tahrim|Mulk|Qalam|Haqqah|Maarij|Nuh|Jin|Muzzammil|Muddaththir|Qiyamah|Insan|Mursalat|Naba|Naziat|Abasa|Takwir|Infitar|Mutaffifin|Insyiqaq|Buruj|Tariq|Ala|Ghasyiyah|Fajr|Balad|Syams|Lail|Duha|Syarh|Tin|Alaq|Qadr|Bayyinah|Zalzalah|Adiyat|Qariah|Takathur|Asr|Humazah|Fil|Quraisy|Maun|Kauthar|Kafirun|Nasr|Masad|Ikhlas|Falaq|Nas".split('|');

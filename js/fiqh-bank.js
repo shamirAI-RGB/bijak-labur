@@ -28,7 +28,7 @@ const FiqhBank = (function () {
     S.forEach((s, i) => {
       const q = new Set(FiqhSoalan.kata(s.q));
       q.forEach(w => { if (!indeks.has(w)) indeks.set(w, []); indeks.get(w).push([i, 1.15]); });
-      FiqhSoalan.kata(`${s.kata} ${s.konteks}`).forEach(w => { if (q.has(w)) return; if (!indeks.has(w)) indeks.set(w, []); indeks.get(w).push([i, 0.7]); });
+      FiqhSoalan.kata(`${s.kata} ${s.konteks}`).forEach(w => { if (q.has(w)) return; if (!indeks.has(w)) indeks.set(w, []); indeks.get(w).push([i, 0.85]); });
     });
     return S;
   }).catch(e => { janji = null; throw e; }));

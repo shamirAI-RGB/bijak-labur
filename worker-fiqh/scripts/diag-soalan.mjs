@@ -13,3 +13,15 @@ const A = S.filter(s => s.k === 'selangor' && s.tanya); for (let i = 1; i < A.le
 const pj = {}; S.forEach(s => { const n = Math.min(220, Math.floor(s.q.length / 20) * 20); pj[n] = (pj[n] || 0) + 1; }); console.log('panjang q', JSON.stringify(pj));
 import { gzipSync } from 'node:zlib'; console.log('gzip indeks', gzipSync(b.files.get('rujukan/soalan.json')).length, 'fail', b.files.size, 'baldi terbesar', Math.max(...[...b.files].filter(x => x[0].startsWith('rujukan/s/')).map(x => x[1].length)));
 const pdf = S.filter(s => /pdf/i.test(s.url)); for (const s of pdf.filter((x, i) => i % Math.ceil(pdf.length / 6) === 0)) console.log('P>>>', s.q, '|', s.isi.slice(0, 500).replace(/\n/g, ' / '));
+
+// Carian pelanggan sebenar terhadap bank sebenar
+{
+  const vm = await import('node:vm'), { readFileSync } = await import('node:fs');
+  const el = { addEventListener() {} };
+  const c = vm.createContext({ console, document: el, window: {}, store: { get: (k, d) => d }, esc: x => x, icon: () => '', toast() {}, $: () => null, $$: () => [], setTimeout, clearTimeout,
+    fetch: async () => ({ ok: true, json: async () => JSON.parse(b.files.get('rujukan/soalan.json')) }) });
+  for (const f of ['fiqh-data', 'fiqh-soalan', 'fiqh-bank']) vm.runInContext(readFileSync(new URL(`../../js/${f}.js`, import.meta.url), 'utf8') + `;globalThis.${{ 'fiqh-data': 'FiqhData', 'fiqh-soalan': 'FiqhSoalan', 'fiqh-bank': 'FiqhBank' }[f]} = ${{ 'fiqh-data': 'FiqhData', 'fiqh-soalan': 'FiqhSoalan', 'fiqh-bank': 'FiqhBank' }[f]}`, c);
+  let t = Date.now(); await c.FiqhBank.muat(); console.log('C| indeks', Date.now() - t, 'ms');
+  for (const q of ['hukum pakai emas lelaki', 'boleh ke puasa kalau muntah', 'jamak solat di pejabat', 'forex halal ke', 'talak dalam whatsapp', 'zakat kwsp', 'kucing masuk kereta', 'hukum tatu', 'solat dalam kapal terbang', 'bitcoin', 'isteri keluar rumah tanpa izin suami', 'darah istihadah solat', 'aqiqah dan korban serentak', 'makan sup di kedai bukan islam'])
+    { t = Date.now(); const r = c.FiqhBank.cari(q, 0.55); console.log('C|', q, '=>', r.length, Date.now() - t, 'ms |', r.slice(0, 4).map(x => x.q.slice(0, 80)).join(' | ')); }
+}

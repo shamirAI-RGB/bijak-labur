@@ -246,9 +246,9 @@
     const r = ta.value.trim().length < 4 ? [] : FiqhSoalan.cari(ta.value);
     const papar = bank => { n.innerHTML = r.length || bank.length ? `<p class="small muted">Jawapan sudah tersedia untuk soalan ini:</p><div class="list">${r.map(barisSoalan).join('')}${bank.map(FiqhBank.baris).join('')}</div>` : ''; };
     const q = ta.value.trim();
-    papar(q.length < 4 ? [] : FiqhBank.cari(q, 0.6).slice(0, 4));
+    papar(q.length < 4 ? [] : FiqhBank.cari(q, 0.55).slice(0, 4));
     // Bank soalan Jabatan Mufti dimuat kali pertama pengguna menaip; cadangan ditambah apabila ia siap
-    if (q.length >= 4) FiqhBank.muat().then(() => { if (n.isConnected && ta.value.trim() === q) papar(FiqhBank.cari(q, 0.6).slice(0, 4)); }).catch(() => {});
+    if (q.length >= 4) FiqhBank.muat().then(() => { if (n.isConnected && ta.value.trim() === q) papar(FiqhBank.cari(q, 0.55).slice(0, 4)); }).catch(() => {});
   }
   function jawabSedia(s, skrol) {
     const m = M[s.m], box = $('#fqAns'); if (!box) return;
