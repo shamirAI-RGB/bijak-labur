@@ -26,8 +26,11 @@ export function petikanArab(teks) {
   return L.map((m, i) => {
     const hujung = m.index + m[0].length, lepas = t.slice(hujung, Math.min(L[i + 1] ? L[i + 1].index : t.length, hujung + 900));
     const surah = lepas.search(/\bSurah\b/i), riwayat = lepas.search(/\b(?:Riwayat|Hadis riwayat|HR)\b/i);
-    if (/[﴿﴾]/.test(m[0]) || (surah >= 0 && (riwayat < 0 || surah < riwayat))) return null;
-    return { teks: m[0].replace(/\s+/g, ' ').trim(), kata: kataArab(m[0]), hadis: riwayat >= 0 };
+    // Pengenalan sebelum petikan: "Firman Allah SWT" bermakna ayat, "Rasulullah SAW bersabda" bermakna hadis
+    const dulu = t.slice(Math.max(L[i - 1] ? L[i - 1].index + L[i - 1][0].length : 0, m.index - 160), m.index);
+    // Tanda waqaf dan rasm mushaf hanya digunakan dalam teks ayat
+    if (/[﴿﴾\u06D6-\u06ED\u0671]|\u0649\u0670/.test(m[0]) || /\bfirman|\bberfirman|\bayat\b/i.test(dulu) || (surah >= 0 && (riwayat < 0 || surah < riwayat))) return null;
+    return { teks: m[0].replace(/\s+/g, ' ').trim(), kata: kataArab(m[0]), hadis: riwayat >= 0 || /\bsabda|\bbersabda|\bhadi[st]h?\b/i.test(dulu) };
   }).filter(p => p && p.kata.length >= MIN);
 }
 
@@ -48,6 +51,9 @@ export function padanKitab(entri, kitab) {
       }
     }
   }
+  // Hadis dalam artikel yang tidak menyebut kitab: kitab fiqh yang kebetulan memetik hadis yang sama bukan rujukan artikel itu
+  const NABI = /صلي الله عليه وسلم/;
+  for (const p of P) if (!p.hadis && NABI.test(p.kata.join(' ')) && !p.sebut.size) p.hadis = true;
   for (const [k, halaman] of Object.entries(kitab)) halaman.forEach((teks, h) => {
     const w = kataArab(teks), kena = new Map();
     for (let a = 0; a + N <= w.length; a++) for (const [i, x] of kunci.get(w.slice(a, a + N).join(' ')) || []) {

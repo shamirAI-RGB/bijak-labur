@@ -98,11 +98,13 @@ const azanApi = (u, req) => {
   return new Response(JSON.stringify({ ok: true }), { status: 200, headers: h });
 };
 /* ---------- Bank soalan Jabatan Mufti: dibina oleh kod pelayan sebenar daripada artikel contoh ---------- */
+const NAS_KITAB = 'السَّخْلَةُ الْمُرَبَّاةُ بِلَبَنِ الْكَلْبَةِ لَهَا حُكْمُ الْجَلَّالَةِ الْمُعْتَبَرَةِ فَفِيهَا وَجْهَانِ أَصَحُّهُمَا يَحِلُّ أَكْلُهَا';
 const SOAL_WP = n => [`https://www.muftiwp.gov.my/ms/artikel/irsyad-hukum/umum/${6000 + n}-irsyad-hukum-siri-ke-${n}-hukum-solat-jamak-di-pejabat-bahagian-${n}`, `IRSYAD HUKUM SIRI KE-${n}: HUKUM SOLAT JAMAK DI PEJABAT BAHAGIAN ${n}`, '2025-05-23',
-  `Umum\nJumlah paparan: 4299\nSoalan\nAssalamualaikum. Bolehkah saya menjamak solat di pejabat apabila hendak bermusafir pada waktu petang?\nRingkasan Jawapan\nHukum menjamak solat sebelum memulakan perjalanan adalah tidak dibenarkan dalam mazhab Syafie.\nHuraian Jawapan\nPerjalanan mesti telah bermula dengan keluar daripada kawasan mukim dan tidak memadai dengan niat untuk bermusafir.\nالطُّهُورُ شَطْرُ الإيمانِ\nMaksudnya: "Kebersihan ialah separuh daripada keimanan."\nRiwayat Muslim (223)\nPerkara ini disebut dengan jelas dalam kitab mazhab.\n(Surah al-Baqarah: 275)\n(Rujuk: Al-Majmu' Syarh al-Muhazzab, 3/413)`];
+  `Umum\nJumlah paparan: 4299\nSoalan\nAssalamualaikum. Bolehkah saya menjamak solat di pejabat apabila hendak bermusafir pada waktu petang?\nRingkasan Jawapan\nHukum menjamak solat sebelum memulakan perjalanan adalah tidak dibenarkan dalam mazhab Syafie.\nHuraian Jawapan\nPerjalanan mesti telah bermula dengan keluar daripada kawasan mukim dan tidak memadai dengan niat untuk bermusafir.\nالطُّهُورُ شَطْرُ الإيمانِ\nMaksudnya: "Kebersihan ialah separuh daripada keimanan."\nRiwayat Muslim (223)\nImam al-Nawawi menyebut dalam al-Majmu':\n${NAS_KITAB}\nMaksudnya: anak kambing itu halal dimakan menurut pandangan yang asah.\n(Surah al-Baqarah: 275)\n(Rujuk: Al-Majmu' Syarh al-Muhazzab, 3/413)`];
 const SOAL_SEL = ['https://emusykil.muftiselangor.gov.my/index.php/site/jawapan?id=77', 'x', '', `Soalan:\nSaya memandu e-hailing dan pelanggan membawa <b>kucing</b> peliharaan. Adakah saya perlu menyucikan tempat duduk itu?\nJawapan:\n${'Tempat duduk itu tidak perlu dibasuh jika tiada kesan najis yang jelas dan yakin. '.repeat(70)}`];
 export const env = { RUJUKAN: { fetch: async req => { const p = new URL(req.url).pathname.slice(1), f = BANK.files.get(p); return f ? new Response(f) : new Response('', { status: 404 }); } } };
-const BANK = bankSoalan({ wp: Array.from({ length: 25 }, (_, i) => SOAL_WP(i + 1)), selangor: [SOAL_SEL] });
+const BANK = bankSoalan({ wp: Array.from({ length: 25 }, (_, i) => SOAL_WP(i + 1)), selangor: [SOAL_SEL] }, { majmu: ['', `فرع ${NAS_KITAB} والله أعلم`] });
+BANK.files.set('rujukan/cetakan.json', JSON.stringify({ majmu: { penerbit: 'Dar al-Fikr', edisi: '', fail: ['https://archive.org/download/x/x.pdf'], peta: { 2: [0, 31] }, paparan: [{ gambar: 'https://archive.org/download/x/page/n{n}_w800.jpg', lihat: 'https://archive.org/details/x/page/n{n}', off: -1 }] } }));
 
 export const fixture = [
   [/^https:\/\/azan\.siswacap\.my\//, azanApi],
@@ -960,6 +962,7 @@ const KES = [
 
   { kumpulan: K, nama: 'Bank soalan: carian, bab, cadangan, jawapan dengan dalil dan salin, tanpa log masuk atau AI', premium: false, langkah: async (t, page) => {
     await masa(page);
+    await page.route('https://archive.org/download/x/page/**', r => r.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') }));
     const ai = []; page.on('request', r => { if (r.url().includes('siswacap.my/tanya')) ai.push(r.url()); });
     await t.buka('#ibadah/fiqh/tanya');
     // Cadangan semasa menaip di Tanya AI
@@ -991,6 +994,9 @@ const KES = [
     await t.ada('.fq-bank .fq-ar', /الطُّهُورُ/);
     await t.ada('.fq-bank-ayat', /Al-Baqarah, ayat 275/);
     await t.ada('.fq-bank', /Riwayat Muslim \(223\)[\s\S]*Al-Majmu' Syarh al-Muhazzab, 3\/413/);
+    // Muka surat kitab yang dipetik: gambar cetakan dari archive.org
+    await t.ada('.fq-bank-kitab', /^Al-Majmu' Syarh al-Muhazzab[\s\S]*Kitab ini disebut dalam jawapan\. Cetakan: Dar al-Fikr\./);
+    sama(await page.$eval('.fq-bank-kitab .fq-page-img', i => i.getAttribute('src')), 'https://archive.org/download/x/page/n30_w800.jpg', 'Gambar muka surat kitab');
     await t.klik('[data-fb-salin]'); await t.ada('.toast', /Jawapan disalin/);
     pastikan((await page.evaluate(() => navigator.clipboard.readText())).includes('Sumber: Pejabat Mufti Wilayah Persekutuan (2025-05-23), https://www.muftiwp.gov.my/ms/'), 'Sumber disalin');
     await tiadaLimpahan(page);

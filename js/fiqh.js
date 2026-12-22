@@ -467,5 +467,5 @@
     if (c) { const m = D.MASALAH.find(x => x.k === c.dataset.fqCopy); try { await navigator.clipboard.writeText(citeText(m)); toast('Rujukan disalin'); } catch { toast('Tidak dapat menyalin'); } }
   });
 
-  window.Fiqh = { render, serupa };
+  window.Fiqh = { render, serupa, cetakPage };
 })();

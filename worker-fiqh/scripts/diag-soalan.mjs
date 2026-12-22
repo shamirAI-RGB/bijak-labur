@@ -23,3 +23,7 @@ console.log('M| beza', JSON.stringify(beza));
 for (let i = 0; i < semua.length; i += Math.max(1, Math.floor(semua.length / 28))) { const x = semua[i], s = byId.get(x.id); console.log('X|', x.k, x.n, x.sebut, '|', s.q.slice(0, 90), '|', x.petikan.slice(0, 160)); }
 const tiada = sebut.filter(s => !P.has(s.id)); for (let i = 0; i < tiada.length; i += Math.max(1, Math.floor(tiada.length / 12))) console.log('T|', kitabDisebut(tiada[i].asal), petikanArab(tiada[i].asal).map(p => [p.hadis, p.kata.length, p.teks.slice(0, 90)]).slice(0, 3), tiada[i].kitab.slice(0, 3));
 const ada = semua.filter(x => { const c = peta[x.k]; return c && c.peta && c.peta[x.n]; }); console.log('M| bergambar', ada.length, '/', semua.length);
+
+const { cetakPdf } = await import('../src/rujukan.js');
+const gg = semua.filter(x => x.sebut && peta[x.k]?.peta?.[x.n]); for (let i = 0; i < gg.length; i += Math.floor(gg.length / 7)) { const x = gg[i], c = peta[x.k], rs = [c, ...(c.tambahan || [])], f = rs.flatMap(r => r.fail || []), m = c.peta[x.n], v = f[m[0]]?.paparan; console.log('G|', x.k, x.n, byId.get(x.id).q, '|', x.petikan.slice(0, 200), '|', v?.gambar?.replace('{n}', m[1] + (v.off || 0))); }
+console.log('M| saiz halaman', JSON.stringify([...P.values()]).length);

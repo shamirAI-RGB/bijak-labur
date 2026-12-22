@@ -1416,3 +1416,36 @@ console.log('Semua ujian Tanya AI lulus');
   boleh = false; assert.equal((await minta('/soalan')).status, 429);
   console.log('bank soalan OK');
 }
+
+// Bank soalan: muka surat kitab dipadankan daripada petikan Arab dalam artikel (src/padan-kitab.js)
+{
+  const { petikanArab, kitabDisebut, padanKitab } = await import('./src/padan-kitab.js');
+  const { bankSoalan } = await import('./src/soalan.js');
+  const { chunkPath, resetAset } = await import('./src/rujukan.js');
+  const NAS = 'السخلة المرباة بلبن الكلبة لها حكم الجلالة المعتبرة ففيها وجهان أصحهما يحل أكلها والثاني لا يحل';
+  const HARAKAT = 'السَّخْلَةُ الْمُرَبَّاةُ بِلَبَنِ الْكَلْبَةِ لَهَا حُكْمُ الْجَلَّالَةِ الْمُعْتَبَرَةِ فَفِيهَا وَجْهَانِ (أَصَحُّهُمَا) يَحِلُّ أَكْلُهَا';
+  const HADIS = 'إذا مات الإنسان انقطع عنه عمله إلا من ثلاثة إلا من صدقة جارية أو علم ينتفع به أو ولد صالح';
+  const kitab = { majmu: ['مقدمة الكتاب', `فرع ${NAS} والله أعلم`], bulugh: [HADIS], manhaji: [`${HADIS} ${NAS}`] };
+  assert.deepEqual(kitabDisebut("Imam al-Nawawi dalam al-Majmu’ Syarh al-Muhazzab dan I‘anah al-Talibin"), ['majmu', 'ianah']);
+  const cari = teks => (padanKitab([{ id: 'a', teks }], kitab).get('a') || []).map(x => [x.k, x.n, x.sebut]);
+  assert.deepEqual(cari(`Imam al-Nawawi menyebut dalam al-Majmu':\n${HARAKAT}\nMaksudnya: kambing itu halal.`), [['majmu', 2, true]], 'kitab yang disebut didahulukan, harakat diabaikan');
+  assert.deepEqual(cari(`Sabda Nabi:\n${HADIS}\nRiwayat Muslim (1631)`), [['bulugh', 1, false]], 'hadis hanya dalam Bulugh al-Maram');
+  assert.deepEqual(cari(`Firman Allah SWT:\n${NAS}\n(Surah al-Baqarah: 275)`), [], 'ayat al-Quran tidak dipadankan');
+  assert.deepEqual(cari('Ulama menyebut: السخلة المرباة بلبن الكلبة ثم كلام آخر لا علاقة له بالكتاب المذكور أبدا'), [], 'padanan lemah ditolak');
+  assert.equal(petikanArab('pendek: قال النووي').length, 0);
+  // Pelayan: gambar cetakan jika disahkan, teks Shamela jika tidak
+  const isi = `Hukumnya adalah harus dan tidak dilarang menurut pandangan yang asah dalam mazhab Syafie seperti yang dijelaskan oleh para ulama.\nImam al-Nawawi menyebut dalam al-Majmu':\n${HARAKAT}\nMaksudnya: kambing itu halal dimakan menurut pandangan yang asah.`;
+  const b = bankSoalan({ wp: [['https://www.muftiwp.gov.my/ms/artikel/irsyad-hukum/umum/6300-irsyad-hukum-siri-ke-950-hukum-daging-kambing', 'IRSYAD HUKUM SIRI KE-950: HUKUM DAGING KAMBING', '2025-05-23', `Soalan\nApakah hukum daging kambing itu?\nJawapan\n${isi}`]] }, kitab);
+  const [s] = b.semua, { default: w } = await import('./src/index.js');
+  assert.ok(!('asal' in JSON.parse(b.files.values().next().value)[s.id]), 'teks penuh artikel tidak disalin ke aset');
+  assert.equal(JSON.parse(b.files.get('rujukan/soalan.json')).senarai[0][8], 1);
+  b.files.set(chunkPath('majmu', 2), JSON.stringify(kitab.majmu));
+  const minta = async () => { resetAset(); const r = await w.fetch(new Request('https://fiqh.siswacap.my/soalan/' + s.id, { headers: { origin: 'https://siswacap.my' } }), { ALLOWED_ORIGINS: 'https://siswacap.my', RUJUKAN: { fetch: async q => { const p = new URL(q.url).pathname.slice(1); return b.files.has(p) ? new Response(b.files.get(p)) : new Response('', { status: 404 }); } } }, { waitUntil() {} }); return (await r.json()).halaman; };
+  const [t] = await minta();
+  assert.deepEqual([t.jenis, t.shamela, t.url, t.gambar_url, t.teks_halaman.includes('السخلة')], ['kitab', '2', 'https://shamela.ws/book/2186/2', undefined, true]);
+  b.files.set('rujukan/cetakan.json', JSON.stringify({ majmu: { penerbit: 'Dar al-Fikr', edisi: '', fail: ['https://archive.org/download/x/x.pdf'], peta: { 2: [0, 31] }, paparan: [{ gambar: 'https://archive.org/download/x/page/n{n}_w800.jpg', lihat: 'https://archive.org/details/x/page/n{n}', off: -1 }] } }));
+  const [g] = await minta();
+  assert.deepEqual([g.gambar_url, g.pdf, g.penerbit, 'teks_halaman' in g], ['https://archive.org/download/x/page/n30_w800.jpg', 31, 'Dar al-Fikr', false]);
+  resetAset();
+  console.log('padanan kitab OK');
+}

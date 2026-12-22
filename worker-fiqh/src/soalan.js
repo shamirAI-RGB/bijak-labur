@@ -9,7 +9,7 @@
  * Id terbit daripada alamat artikel, jadi pautan kekal sama selepas pemasangan semula.
  */
 import { padanKitab } from './padan-kitab.js';
-import { normText } from './rujukan.js';
+import { normText, DOC, pageUrl, cetakPdf, muatCetakan, page } from './rujukan.js';
 
 export const BALDI_SOALAN = 512;
 const MAKS_ISI = 4500, MAKS_TANYA = 900, MAKS_RINGKAS = 2500;
@@ -226,6 +226,14 @@ export function bankSoalan(laman, kitab = null) {
 
 /* ---------- Pelayan ---------- */
 const ambil = (env, laluan, headers) => env.RUJUKAN ? env.RUJUKAN.fetch(new Request(`https://aset/${laluan}`, { headers })) : Promise.resolve(new Response('', { status: 404 }));
+/** Halaman kitab: gambar muka surat cetakan yang disahkan, atau teks digital Shamela jika gambarnya belum ada (sama seperti Tanya AI) */
+async function lampirKitab(env, L) {
+  const cetak = L.length ? await muatCetakan(env) : null;
+  return Promise.all(L.filter(x => DOC[x.k]).map(async ({ k, n, petikan, sebut }) => {
+    const b = DOC[k], c = (cetak && cetakPdf(cetak[k], n)) || {};
+    return { jenis: 'kitab', tajuk: b.name, ar: b.ar, oleh: b.by, url: pageUrl(k, n), shamela: String(n), petikan, sebut, ...c, ...(c.gambar_url ? {} : { teks_halaman: ((await page(env, k, n)) || '').slice(0, 4000) }) };
+  }));
+}
 /** GET /soalan (senarai penuh, dicari dalam pelayar) dan GET /soalan/<id> (satu soal jawab) */
 export async function laluanBank(req, env, url, h, json) {
   if (env.SOALAN_LIMIT) {
@@ -243,5 +251,6 @@ export async function laluanBank(req, env, url, h, json) {
   const id = url.pathname.slice('/soalan/'.length);
   if (!ID_SOALAN.test(id)) return json({ error: 'Soalan tidak dijumpai.' }, 404, h);
   const r = await ambil(env, laluanSoalan(id)), o = r.ok ? await r.json() : {};
-  return Object.hasOwn(o, id) ? json(o[id], 200, simpan) : json({ error: 'Soalan tidak dijumpai.' }, 404, h);
+  if (!Object.hasOwn(o, id)) return json({ error: 'Soalan tidak dijumpai.' }, 404, h);
+  return json({ ...o[id], halaman: await lampirKitab(env, o[id].halaman || []) }, 200, simpan);
 }

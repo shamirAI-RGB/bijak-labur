@@ -177,10 +177,10 @@ await rm(OUT, { recursive: true, force: true });
 const files = buildIndex(docs);
 for (const [path, content] of mufti.files) files.set(path, content);
 // Bank soalan: soal jawab dan fatwa Jabatan Mufti yang boleh dibaca terus tanpa AI (src/soalan.js)
-const bank = bankSoalan(laman);
+const bank = bankSoalan(laman, Object.fromEntries(KITAB.filter(b => docs[b.k]).map(b => [b.k, docs[b.k]])));
 if (bank.semua.length) for (const [path, content] of bank.files) files.set(path, content);
-console.log(`Bank soalan: ${bank.semua.length} soal jawab unik ${JSON.stringify(bank.kira)}`);
-await summary(`\n### Bank soalan Jabatan Mufti\n\n${bank.semua.length} soal jawab unik (${bank.semua.filter(s => s.quran.length || s.hadis.length || s.kitab.length).length} dengan rujukan dalil yang dikenal pasti): ${Object.entries(bank.kira).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+console.log(`Bank soalan: ${bank.semua.length} soal jawab unik, ${bank.padan.size} dengan halaman kitab ${JSON.stringify(bank.kira)}`);
+await summary(`\n### Bank soalan Jabatan Mufti\n\n${bank.semua.length} soal jawab unik (${bank.semua.filter(s => s.quran.length || s.hadis.length || s.kitab.length).length} dengan rujukan dalil yang dikenal pasti, ${bank.padan.size} dengan halaman kitab): ${Object.entries(bank.kira).map(([k, n]) => `${k} ${n}`).join(', ')}`);
 let bytes = 0;
 for (const [path, content] of files) {
   const f = join(OUT, path);
