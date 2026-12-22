@@ -70,7 +70,7 @@
 
   function fill(c) {
     $$('[data-sn="jenis"]', stage).forEach(e => { e.textContent = c.jenis; });
-    $$('[data-sn="harga"]', stage).forEach(e => { e.textContent = c.id === 'fiqh' ? '5 soalan percuma sehari' : 'Percuma'; });
+    $$('[data-sn="harga"]', stage).forEach(e => { e.textContent = c.id === 'fiqh' ? '5 soalan percuma setiap akaun' : 'Percuma'; });
     $$('[data-sn="tajuk"]', stage).forEach(e => { e.textContent = c.tajuk; });
     $$('[data-sn="desc"]', stage).forEach(e => { e.textContent = c.desc; });
     $('[data-sn="href"]', stage).setAttribute('href', c.href);

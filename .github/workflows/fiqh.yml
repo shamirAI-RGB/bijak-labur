@@ -194,7 +194,7 @@ jobs:
           curl -sS -X POST "$F/kerja" -H "$O" -H "$C" -d '{"tugas":"cadang","resume":"Graduan Ijazah Sarjana Muda Perakaunan UiTM 2025. Latihan industri 6 bulan di firma audit kecil: menyediakan penyata bank, lejar am dan cukai SST. Mahir Excel, SQL Account dan AutoCount. Bendahari persatuan pelajar."}' \
             | jq -r 'if .jawatan then "kerja OK: \([.jawatan[].tajuk] | join(", "))" else "kerja GAGAL: \(.error)" end'
           curl -sS -X POST "$F/tanya" -H "$O" -H "$C" -d '{"q":"Apakah hukum melabur dalam mata wang kripto seperti Bitcoin?"}' \
-            | jq -r 'if .status then "tanya \(.status): \([.sumber[] | "\(.jenis)\(if .pdf then " hlm \(.pdf)" else "" end)\(if .disahkan then " (disahkan)" else "" end)"] | join(", "))" else "tanya GAGAL: \(.error)" end'
+            | jq -r 'if .kod == "auth" then "tanya OK: ditolak tanpa log masuk" else "tanya GAGAL: \(.)" end'   # jawapan model diuji oleh aliran kerja "Banding model Tanya AI"
           sleep 5
           echo "--- Log pelayan ---"
           jq -r 'select(.logs) | .logs[] | .message | map(tostring) | join(" ")' tail.log 2>/dev/null | grep -v '^$' | head -40 || true

@@ -29,6 +29,7 @@ import { manusia, check as checkManusia } from './manusia.js';
 import { coach, check as checkCoach } from './coach.js';
 import { mulaGuna, catatGuna, hantarGuna } from './guna.js';
 import { audit, check as checkAudit } from './audit.js';
+import { siapa, ambil, lihat } from './kuota.js';
 export { GEMINI_MODEL, GEMINI_FALLBACKS, geminiModels };
 
 export const MODEL = 'claude-opus-5-5';
@@ -95,7 +96,7 @@ function cors(req, env) {
   const origin = req.headers.get('origin') || '';
   const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
   if (!allowed.includes(origin)) return {};
-  return { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'origin' };
+  return { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': 'content-type, authorization, x-lesen', 'access-control-max-age': '86400', vary: 'origin' };
 }
 
 /* ---------- Penyemakan ---------- */
@@ -404,6 +405,9 @@ async function tanya(req, env, url, h) {
   if (got.res) return got.res;
   const q = String(got.body && got.body.q || '').replace(/\s+/g, ' ').trim();
   if (q.length < 5 || q.length > MAX_Q) return json({ error: `Soalan mesti antara 5 hingga ${MAX_Q} aksara.` }, 400, h);
+  // Mesti log masuk; token dan lesen disahkan sebelum apa-apa kerja lain
+  const s = await siapa(req, env);
+  if (s.ralat) return json({ error: s.ralat.error, kod: s.ralat.kod }, s.ralat.status, h);
 
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   // Kunci cache mengandungi cap peta PDF kitab dan indeks rujukan (berubah apabila fatwa baharu dari laman Mufti masuk),
@@ -414,19 +418,22 @@ async function tanya(req, env, url, h) {
   // Cache hanya pemecut: jika ia gagal, soalan tetap dijawab
   let hit = null;
   try { hit = cache && await cache.match(key); } catch (e) { console.log('cache tanya', String(e && e.message || e).slice(0, 200)); }
-  if (hit) return json(await hit.json(), 200, h);
-
-  if (env.FIQH_LIMIT) {
+  if (!hit && env.FIQH_LIMIT) {
     const ip = req.headers.get('cf-connecting-ip') || 'x';
     const { success } = await env.FIQH_LIMIT.limit({ key: ip });
     if (!success) return json({ error: 'Terlalu banyak soalan. Cuba lagi sebentar.' }, 429, h);
   }
+  // 5 soalan percuma bagi setiap akaun (Premium tanpa had). Jawapan daripada cache juga dikira sebagai satu soalan.
+  const kuota = await ambil(env, s);
+  if (!kuota.ok) return json({ error: kuota.error, kod: kuota.kod }, kuota.status, h);
+  if (hit) return json({ ...await hit.json(), baki: kuota.baki }, 200, h);
   let out;
   // Cari muka surat dokumen rasmi moden yang berkaitan (tanpa model, jadi sama untuk semua penyedia)
   let docs = [];
   try { docs = await search(env, expand(q) + ' ' + await kataKunci(env, q), 8, q); } catch (e) { console.log('rujukan', e && e.message); }
   try { out = await jawabTanya(env, q, docs); }
   catch (e) {
+    await kuota.pulang();
     console.log('tanya gagal', provider(env), e && e.status, e && (e.status ? e.message : e.stack || e));
     const busy = e && (e.status === 429 || e.status === 529);
     return json({ error: busy ? 'Tanya AI sibuk. Cuba lagi sebentar.' : 'Tanya AI tidak tersedia buat masa ini.' }, busy ? 429 : 502, h);
@@ -436,7 +443,15 @@ async function tanya(req, env, url, h) {
     try { await cache.put(key, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${CACHE_DAYS * 86400}` } })); }
     catch (e) { console.log('cache tanya', String(e && e.message || e).slice(0, 200)); }
   }
-  return json(out, 200, h);
+  return json({ ...out, baki: kuota.baki }, 200, h);
+}
+
+/* Baki soalan percuma akaun ini, untuk dipaparkan sebelum bertanya */
+async function bakiTanya(req, env, h) {
+  if (!h['access-control-allow-origin']) return json({ error: 'Tidak dibenarkan.' }, 403, h);
+  const s = await siapa(req, env);
+  if (s.ralat) return json({ error: s.ralat.error, kod: s.ralat.kod }, s.ralat.status, h);
+  return json(await lihat(env, s), 200, h);
 }
 
 /* Semak Kertas: ulasan pakar dan pembetulan bahasa (Gemini) */
@@ -551,6 +566,7 @@ export default {
     env = mulaGuna(env, url.pathname);
     try {
       if (req.method === 'POST' && url.pathname === '/tanya') return await tanya(req, env, url, h);
+      if (req.method === 'GET' && url.pathname === '/tanya/baki') return await bakiTanya(req, env, h);
       if (req.method === 'POST' && url.pathname === '/semak') return await semakRoute(req, env, h);
       if (req.method === 'POST' && url.pathname === '/kalori') return await kaloriRoute(req, env, h);
       if (req.method === 'POST' && url.pathname === '/gambar') return await gambarRoute(req, env, h);

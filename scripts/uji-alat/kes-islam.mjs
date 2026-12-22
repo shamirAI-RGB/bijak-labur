@@ -5,7 +5,7 @@
    Jalankan: NODE_PATH=$(npm root -g) node scripts/uji-alat/jalan.mjs islam   (UJI_UKUR=1 untuk masa setiap langkah) */
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT, panggilanAI } from './harness.mjs';
+import { ROOT, panggilanAI, logMasuk, TANYA } from './harness.mjs';
 import { verify } from '../../worker-fiqh/src/app.js';
 
 const K = 'Ibadah & Hidup';
@@ -180,7 +180,6 @@ const terbinaOkt = page => page.route(/\/data\/solat\/WLY01-2026-10\.json$/, r =
 const blok = (page, re, status = 503) => page.route(re, r => r.fulfill({ status, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: 'luar talian (ujian)' }));
 const baris = page => page.$$eval('#todayGrid li', ls => ls.map(l => ({ n: l.querySelector('.pr-name').firstChild.textContent, t: l.querySelector('.pr-time').textContent, c: l.className.replace(/\s+/g, ' ').trim() })));
 const muatTurun = async (page, sel) => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.click(sel)]); return d; };
-const hariIniKL = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date(SEKARANG));
 
 /* ---------- Jawapan Tanya AI yang bersumber, disahkan oleh verify() pelayan sebenar ----------
    Model AI palsu harness tidak dapat memilih sumber, jadi jawapan ini dibina daripada id korpus, muka surat dokumen
@@ -218,6 +217,12 @@ function jawapanBersumber() {
 // Jawapan /tanya digantikan pada halaman ini sahaja; OPTIONS (preflight) diteruskan ke pelayan dalam proses
 const tanyaPalsu = (page, fn) => page.route('https://fiqh.siswacap.my/tanya', r => r.request().method() === 'POST' ? fn(r) : r.fallback());
 const json = (r, status, data) => r.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(data) });
+
+// Log masuk dengan token yang diterima oleh pelayan Tanya AI dalam proses; kiraan soalan akaun bermula semula
+const masukTanya = async page => {
+  TANYA.kosongkan(); await logMasuk(page, TANYA.token);
+  await page.route('**/akaun/sesi', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, content-type' }, body: '{"ok":true,"trialUsed":true,"plan":null,"exp":null,"switchesLeft":3,"licence":null}' }));
+};
 
 const KES = [
   /* ====================== Waktu Solat ====================== */
@@ -832,7 +837,7 @@ const KES = [
   } },
 
   { kumpulan: K, nama: 'Tanya AI: pelayan sebenar tanpa binding RUJUKAN menjawab "Tidak pasti" tanpa huraian', langkah: async (t, page) => {
-    await masa(page);
+    await masa(page); await masukTanya(page);
     await t.buka('#ibadah/fiqh/tanya');
     await t.isi('#fqAsk', 'abc'); await t.klik('[data-fq-ask]');
     await t.ada('#fqAns', /^Tulis soalan sekurang-kurangnya 5 huruf\.$/);
@@ -848,13 +853,11 @@ const KES = [
     const s = await salin(page, '[data-fq-copyai]');
     await t.ada('.toast', /^Jawapan disalin$/);
     pastikan(s.startsWith('Soalan: Apakah hukum trading forex secara individu?') && s.trim().endsWith('Dijana oleh Tanya AI SiswaCap. Bukan fatwa; semak sumber asal.'), `Jawapan disalin: ${s}`);
-    // Contoh soalan pada cip terus bertanya
-    await t.klik('[data-fq-eg]');
-    await t.ada('.fq-ai-q', /^Apakah hukum trading forex secara individu\?$/);
+    await t.ada('#fqBaki', /^Baki 4 daripada 5 soalan percuma\./);
   } },
 
   { kumpulan: K, nama: 'Tanya AI: jawapan bersumber dengan kad rujukan, gambar muka surat, APA 7 dan butang salin', lebar: 1280, langkah: async (t, page) => {
-    await masa(page);
+    await masa(page); await masukTanya(page);
     const jaw = jawapanBersumber();
     sama(jaw.sumber.length, 8, 'verify() pelayan: bilangan sumber sah');
     await tanyaPalsu(page, r => json(r, 200, jaw));
@@ -902,7 +905,7 @@ const KES = [
   } },
 
   { kumpulan: K, nama: 'Tanya AI: ralat pelayan, tiada sambungan dan butang aktif semula', langkah: async (t, page) => {
-    await masa(page);
+    await masa(page); await masukTanya(page);
     let mod = 'ralat';
     await tanyaPalsu(page, r => mod === 'ralat' ? json(r, 502, { error: 'Tanya AI tidak tersedia buat masa ini.' }) : r.abort('internetdisconnected'));
     await t.buka('#ibadah/fiqh/tanya');
@@ -915,19 +918,69 @@ const KES = [
     await t.ada('#fqAns .note', /^Tidak dapat menghubungi Tanya AI\. Semak sambungan internet anda\.$/);
   } },
 
-  { kumpulan: K, nama: 'Tanya AI: had percuma 5 soalan sehari (tanpa Premium) tidak menghantar soalan', premium: false,
-    storan: { bl_kuota: { d: hariIniKL(), tanya: 5 } },
-    langkah: async (t, page) => {
-      await masa(page);
-      const minta = []; page.on('request', r => { if (r.url().includes('/tanya')) minta.push(r.method()); });
-      await t.buka('#ibadah/fiqh/tanya');
-      await t.isi('#fqAsk', 'Adakah saham perlu dizakatkan?');
-      await t.klik('[data-fq-ask]');
-      await t.ada('.toast', /^Had percuma 5 soalan Tanya AI sehari sudah dicapai/);
-      await t.rehat(300);
-      sama(minta, [], 'Permintaan ke /tanya');
-      sama(await t.teks('#fqAns'), '', 'Kotak jawapan');
-    } },
+  { kumpulan: K, nama: 'Tanya AI: tetamu mesti log masuk, dan soalan sedia ada dijawab dengan dalil tanpa AI', premium: false, langkah: async (t, page) => {
+    await masa(page);
+    const minta = []; page.on('request', r => { if (r.url().includes('/tanya')) minta.push(r.url()); });
+    await t.buka('#ibadah/fiqh/tanya');
+    await t.ada('#fqBaki', /^Log masuk untuk bertanya\. Setiap akaun mendapat 5 soalan percuma\. Log masuk$/);
+    await t.ada('[data-fq-ask]', /^Log masuk untuk bertanya$/);
+    await t.isi('#fqAsk', 'Adakah boleh pakai jam emas untuk lelaki?'); await t.klik('[data-fq-ask]');
+    await t.tunggu('#akaunDlg[open]'); await t.klik('#akaunDlg .ak-x');
+    sama(await page.inputValue('#fqAsk'), 'Adakah boleh pakai jam emas untuk lelaki?', 'Soalan kekal selepas tetingkap log masuk');
+    // Cadangan semasa menaip, dengan ejaan lain; jawapan dan dalil dipaparkan
+    await t.isi('#fqAsk', 'forex islamic account swap free halal ke');
+    await t.ada('#fqSerupa .fq-soal:first-child', /^Adakah forex halal jika menggunakan akaun Islamik tanpa swap\?$/);
+    await t.klik('#fqSerupa .fq-soal:first-child');
+    await t.ada('.fq-ai-st', /^Jawapan sedia ada$/);
+    await t.ada('.fq-ai-ans .fq-sum', /^Akaun tanpa swap hanya menghilangkan satu sebab/);
+    await t.ada('.fq-ai-ans .fq-refs', /Muzakarah Jawatankuasa Fatwa Majlis Kebangsaan kali ke-98/);
+    // Soalan yang sama tepat dijawab terus melalui butang Tanya
+    await t.isi('#fqAsk', 'bolehkah membeli emas secara ansuran'); await t.klik('[data-fq-ask]');
+    await t.ada('.fq-ai-ans .fq-sum', /^Tidak boleh\. Parameter Pelaburan Emas/);
+    sama(await page.$$eval('#fqSerupa .fq-soal', x => x.length) >= 1, true, 'Cadangan');
+    // Bab dan senarai soalan
+    sama(await page.$$eval('#fqSenarai .fq-soal', x => x.length), 9, 'Lapan soalan dan butang tunjuk lagi');
+    await t.klik('[data-fq-lagi]');
+    pastikan(await page.$$eval('#fqSenarai [data-fq-soal]', x => x.length) > 20 && !(await page.$('[data-fq-lagi]')), 'Semua soalan dipaparkan');
+    await t.klik('[data-fq-bab="solat"]');
+    await t.ada('#fqSenarai .fq-soal:first-child', /^Siapakah yang wajib menunaikan solat lima waktu\?$/);
+    await t.klik('#fqSenarai .fq-soal:nth-child(3)');
+    await t.ada('.fq-ai-ans .fq-sum', /^Berdosa jika dilakukan tanpa uzur/);
+    sama(minta, [], 'Permintaan ke pelayan Tanya AI');
+    await tiadaLimpahan(page);
+  } },
+
+  { kumpulan: K, nama: 'Soalan sedia ada: setiap soalan berpaut pada masalah dan fatwa yang wujud, tiada pendua, dan carian menemuinya', langkah: async (t, page) => {
+    await t.buka('#ibadah/fiqh/tanya');
+    const r = await page.evaluate(() => {
+      const D = FiqhData, S = FiqhSoalan.S, k = new Set(D.MASALAH.map(m => m.k)), n = q => q.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      return { jum: S.length, rosak: S.filter(s => !k.has(s.m) || s.f.some(f => !D.F[f]) || !s.q.endsWith('?') || !/\.$/.test(s.j)).map(s => s.q),
+        pendua: S.length - new Set(S.map(s => n(s.q))).size, tiada: [...k].filter(x => !S.some(s => s.m === x)),
+        carian: S.filter(s => !FiqhSoalan.cari(s.q).includes(s)).map(s => s.q),
+        luar: ['Apakah hukum vape?', 'Bolehkah pakai jam emas untuk lelaki?', 'hukum main muzik', 'constructor', 'boleh ke'].filter(q => FiqhSoalan.cari(q).length) };
+    });
+    pastikan(r.jum >= 80, `Bilangan soalan: ${r.jum}`);
+    sama([r.rosak, r.pendua, r.tiada, r.carian], [[], 0, [], []], 'Semakan soalan sedia ada');
+    sama(r.luar.filter(q => q !== 'Bolehkah pakai jam emas untuk lelaki?'), [], 'Soalan luar tidak dipadankan');
+  } },
+
+  { kumpulan: K, nama: 'Tanya AI: 5 soalan bagi setiap akaun dikira oleh pelayan, kemudian Premium ditawarkan', premium: false, langkah: async (t, page) => {
+    await masa(page); await masukTanya(page);
+    await t.buka('#ibadah/fiqh/tanya');
+    await t.ada('#fqBaki', /^Baki 5 daripada 5 soalan percuma\. Tanpa had RM15 sebulan$/);
+    for (let i = 1; i <= 5; i++) {
+      await t.isi('#fqAsk', `Soalan ujian akaun nombor ${i}?`); await t.klik('[data-fq-ask]');
+      await t.ada('.fq-ai-q', new RegExp(`nombor ${i}\\?$`), 20000);
+      await t.ada('#fqBaki', i < 5 ? new RegExp(`^Baki ${5 - i} daripada 5`) : /^Kesemua 5 soalan percuma telah digunakan\./);
+    }
+    const n = panggilanAI.length;
+    await t.isi('#fqAsk', 'Soalan ujian akaun nombor enam?'); await t.klik('[data-fq-ask]');
+    await t.ada('#fqAns .note', /^Anda telah menggunakan kesemua 5 soalan percuma.*Langgan Premium/);
+    // Memadam data pelayar tidak memulangkan soalan
+    await page.evaluate(() => localStorage.clear()); await page.reload();
+    await t.ada('#fqBaki', /^Kesemua 5 soalan percuma telah digunakan\./);
+    sama(panggilanAI.length, n, 'Panggilan AI selepas had');
+  } },
 
   /* ====================== Audit Halal ====================== */
   { kumpulan: K, nama: 'Audit Halal: senarai ringkas, skor patuh, NCR daripada item tidak patuh, cetak dan set semula', langkah: async (t, page) => {

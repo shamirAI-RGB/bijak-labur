@@ -252,7 +252,7 @@
     let cuba = 0;
     const t = setInterval(() => {
       const ta = $('#fqAsk');
-      if (ta) { clearInterval(t); ta.value = q.slice(0, 500); ta.focus(); ta.scrollIntoView({ block: 'center', behavior: 'smooth' }); toast('Soalan diisi. Tekan Tanya untuk hantar.'); }
+      if (ta) { clearInterval(t); ta.value = q.slice(0, 500); if (window.Fiqh) window.Fiqh.serupa(); ta.focus(); ta.scrollIntoView({ block: 'center', behavior: 'smooth' }); toast('Soalan diisi. Tekan Tanya untuk hantar.'); }
       else if (++cuba > 40) clearInterval(t);
     }, 100);
   }

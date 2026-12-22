@@ -155,3 +155,11 @@
 
 /* Peraturan Tanya AI ialah ayat panjang: sudut biasa, nombor di baris pertama */
 .fq-ai-rules li { border-radius: 14px; align-items: flex-start; }
+
+/* Soalan sedia ada (js/fiqh-soalan.js): baris yang sama seperti senarai masalah, tetapi butang */
+button.fq-soal { width: 100%; background: none; border-width: 1px 0 0; font: inherit; text-align: start; cursor: pointer; }
+button.fq-soal:first-child { border-top: 0; }
+.fq-soal .q-main b { white-space: normal; }
+#fqSerupa .list { margin: 6px 0 12px; }
+.fq-lagi { color: var(--brand); font-weight: 600; justify-content: center; }
+.chips.fq-ai-eg { flex-wrap: wrap; }

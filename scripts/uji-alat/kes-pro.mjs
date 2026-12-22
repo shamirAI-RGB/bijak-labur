@@ -86,11 +86,11 @@ export default [
   } },
   { kumpulan: K, nama: 'Premium: satu pelan RM15 sebulan untuk Tanya AI Fiqh dan jadual perbandingan', premium: false, langkah: async (t, page) => {
     await t.buka('#premium');
-    await t.ada('#planGrid', /RM15.*30 hari.*Tanya AI Fiqh tanpa had harian/s);
+    await t.ada('#planGrid', /RM15.*30 hari.*Tanya AI Fiqh tanpa had soalan/s);
     pasti((await page.$$('#planGrid .plan')).length === 1, 'Satu pelan sahaja');
     pasti(!/setahun|tahunan|RM49|RM6\.90/i.test(await t.teks('#plansBlock')), 'Harga atau tempoh lama masih ada');
     const jadual = await page.$$eval('#proBanding table tr', rs => rs.map(r => [...r.children].map(c => c.textContent.replace(/\s+/g, ' ').trim())));
-    pasti(JSON.stringify(jadual.slice(0, 3)) === JSON.stringify([['Ciri', 'Percuma', 'Premium'], ['Harga', 'RM0', 'RM15/30 hari'], ['Tanya AI Fiqh', '5 soalan sehari', 'Tanpa had']]), 'Jadual: ' + JSON.stringify(jadual.slice(0, 3)));
+    pasti(JSON.stringify(jadual.slice(0, 3)) === JSON.stringify([['Ciri', 'Percuma', 'Premium'], ['Harga', 'RM0', 'RM15/30 hari'], ['Tanya AI Fiqh', '5 soalan bagi setiap akaun', 'Tanpa had']]), 'Jadual: ' + JSON.stringify(jadual.slice(0, 3)));
     pasti(jadual.slice(3).every(r => r[1] === 'Ya' && r[2] === 'Ya'), 'Ciri lain patut percuma: ' + JSON.stringify(jadual));
   } },
 

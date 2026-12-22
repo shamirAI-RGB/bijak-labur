@@ -1,6 +1,8 @@
 // Ujian pelayan Tanya AI Fiqh tanpa rangkaian: node worker-fiqh/test.mjs
 import assert from 'node:assert/strict';
 import worker, { readJson, NOTA_PDF, kataKunci, verify, collectRetrieved, norm, normUrl, parseAnswer, MODEL, GEMINI_MODEL, GEMINI_FALLBACKS, DOMAINS, TANYA, TANYA_EFFORT } from './src/app.js';
+import { akaunUji, PROJEK } from './uji-akaun.mjs';
+import { HAD_AKAUN, sahLesen } from './src/kuota.js';
 import { BY_ID, CORPUS_TEXT } from './src/corpus.js';
 import { resetAset, ASET_MAKS, MAKS_BALDI } from './src/rujukan.js';
 import { MODEN, KITAB, MUFTI, DOC, buildIndex, muftiDocs, potong, bahagianPdf, search, expand, pageUrl, pagesText, tokens, cetakan, cetakPdf, assetTag } from './src/rujukan.js';
@@ -20,8 +22,12 @@ import { check as checkA, clean as cleanA, normalZon, auditBody, systemFor as sy
 
 const env = { ANTHROPIC_API_KEY: 'sk-test', ALLOWED_ORIGINS: 'https://bijaklabur.my' };
 const W = 'https://fiqh.example.workers.dev';
-const call = (body, origin = 'https://bijaklabur.my', e = env) =>
-  worker.fetch(new Request(W + '/tanya', { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(body) }), e);
+// Tanya AI memerlukan log masuk: setiap panggilan ujian lalai menggunakan akaun baharu supaya had 5 soalan tidak mengganggu
+const akaun = await akaunUji();
+let noAkaun = 0;
+const call = async (body, origin = 'https://bijaklabur.my', e = env, kepala = null) =>
+  worker.fetch(new Request(W + '/tanya', { method: 'POST', headers: { origin, 'content-type': 'application/json', ...(kepala || { authorization: 'Bearer ' + await akaun.token('u' + ++noAkaun) }) }, body: JSON.stringify(body) }),
+    { KUOTA: akaun.KUOTA, FIREBASE_PROJECT_ID: PROJEK, ...e });
 
 // Korpus dibina daripada js/fiqh-data.js
 assert.ok(BY_ID.has('fatwa:mkiForex'));
@@ -117,6 +123,56 @@ assert.equal(r.status, 429);
 // Had kadar
 r = await call({ q: 'Hukum kripto?' }, 'https://bijaklabur.my', { ...env, FIQH_LIMIT: { limit: async () => ({ success: false }) } });
 assert.equal(r.status, 429);
+
+// Log masuk dan 5 soalan percuma bagi setiap akaun, dikira di pelayan
+{
+  const asal = globalThis.fetch;
+  let gagal = false, panggilan = 0;
+  globalThis.fetch = async () => { panggilan++; return gagal ? new Response('{}', { status: 500 }) : new Response(JSON.stringify(msg([{ type: 'text', text: '{"status":"jawab","ringkasan":"x","sumber":[{"id":"quran:2:275"}]}' }])), { headers: { 'content-type': 'application/json' } }); };
+  const O = 'https://bijaklabur.my', penuh = { ...env, KUOTA: akaun.KUOTA, FIREBASE_PROJECT_ID: PROJEK };
+  const dgn = async (uid, c, x = {}) => ({ authorization: 'Bearer ' + await akaun.token(uid, c), ...x });
+  const baki = async (h, e = penuh, origin = O) => { const x = await worker.fetch(new Request(W + '/tanya/baki', { headers: { origin, ...h } }), e); return [x.status, await x.json()]; };
+  const tanya1 = async (h, e = env) => { const x = await call({ q: 'Apakah hukum riba hutang?' }, O, e, h); return [x.status, await x.json()]; };
+  // Tanpa token, token palsu, tamat tempoh, projek lain atau tandatangan rosak: 401 dan model tidak dipanggil
+  const baik = (await dgn('kira')).authorization;
+  for (const h of [{}, { authorization: 'Bearer x.y.z' }, await dgn('kira', { exp: 1 }), await dgn('kira', { aud: 'lain' }), { authorization: baik.slice(0, -8) + 'AAAAAAAA' }]) {
+    const [st, x] = await tanya1(h); assert.deepEqual([st, x.kod], [401, 'auth']);
+    assert.equal((await baki(h))[0], 401);
+  }
+  assert.equal(panggilan, 0);
+  // Tanpa ikatan storan: ditolak, bukan dibenarkan tanpa had
+  assert.equal((await tanya1({ authorization: baik }, { ...env, KUOTA: undefined }))[0], 503);
+  assert.equal((await tanya1({ authorization: baik }, { ...env, KUOTA: { idFromName: n => n, get: () => ({ fetch: async () => { throw new Error('rosak'); } }) } }))[0], 503);
+  // E-mel belum disahkan tidak mendapat soalan percuma; Google dan Facebook dikira sah
+  assert.equal((await tanya1(await dgn('palsu', { email_verified: false })))[1].kod, 'sahkan');
+  assert.equal((await baki(await dgn('palsu', { email_verified: false })))[1].sah, false);
+  assert.equal((await baki(await dgn('fb', { email_verified: false, firebase: { sign_in_provider: 'facebook.com' } })))[1].sah, true);
+  assert.equal(panggilan, 0);
+  // Tepat 5 soalan; ralat pelayan memulangkan soalan; akaun lain tidak terjejas
+  const h = { authorization: baik };
+  assert.deepEqual(await baki(h), [200, { premium: false, had: HAD_AKAUN, baki: 5, sah: true }]);
+  gagal = true; assert.equal((await tanya1(h))[0], 502); gagal = false;
+  assert.equal((await baki(h))[1].baki, 5);
+  const jum = []; for (let i = 0; i < 6; i++) { const [st, x] = await tanya1(h); jum.push([st, st === 200 ? x.baki : x.kod]); }
+  assert.deepEqual(jum, [[200, 4], [200, 3], [200, 2], [200, 1], [200, 0], [403, 'habis']]);
+  assert.equal((await baki(h))[1].baki, 0); assert.equal((await baki(await dgn('lain')))[1].baki, 5);
+  // Jawapan daripada cache juga dikira, dan had tetap berkuat kuasa
+  globalThis.caches = { default: { match: async () => new Response('{"status":"jawab","ringkasan":"cache"}'), put: async () => {} } };
+  const n0 = panggilan;
+  assert.deepEqual((await tanya1(await dgn('cache')))[1], { status: 'jawab', ringkasan: 'cache', baki: 4 });
+  assert.equal((await tanya1(h))[1].kod, 'habis'); assert.equal(panggilan, n0);
+  delete globalThis.caches;
+  // Lesen: palsu diabaikan; lesen sah hanya untuk akaun pemiliknya dan sehingga tamat tempoh
+  assert.equal((await tanya1({ ...h, 'x-lesen': 'abc.def' }))[1].kod, 'habis');
+  const ec = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']), jwk = await crypto.subtle.exportKey('jwk', ec.publicKey);
+  const lesen = async p => { const b = Buffer.from(JSON.stringify(p)).toString('base64url'); return b + '.' + Buffer.from(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, ec.privateKey, new TextEncoder().encode(b))).toString('base64url'); };
+  const L = { p: 'lengkap', u: 'kira', x: Date.now() / 1000 + 999 };
+  assert.equal(await sahLesen(await lesen(L), 'kira', jwk), true);
+  for (const [p, u, k] of [[L, 'lain', jwk], [{ ...L, x: 1 }, 'kira', jwk], [{ ...L, p: 'constructor' }, 'kira', jwk], [L, 'kira', undefined], [{ ...L, u: undefined }, undefined, jwk]]) assert.equal(await sahLesen(await lesen(p), u, k), false);
+  // Asal asing ditolak
+  assert.equal((await baki(h, penuh, 'https://jahat.example'))[0], 403);
+  globalThis.fetch = asal;
+}
 
 // Pengesahan permintaan
 assert.equal((await call({ q: 'abc' })).status, 400);

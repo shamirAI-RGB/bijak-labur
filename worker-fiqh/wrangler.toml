@@ -13,6 +13,17 @@ routes = [{ pattern = "fiqh.siswacap.my", custom_domain = true }]
 ALLOWED_ORIGINS = "https://siswacap.my,https://www.siswacap.my,capacitor://localhost,https://localhost"
 # Pusat Kawalan pemilik: token setiap panggilan model dilaporkan ke sini (rahsia PUSAT_SECRET mesti sama dengan worker-pusat)
 PUSAT_URL = "https://pusat.siswacap.my"
+# Tanya AI memerlukan log masuk: token akaun disahkan untuk projek Firebase ini (src/kuota.js)
+FIREBASE_PROJECT_ID = "bijak-labur"
+
+# Kiraan soalan percuma Tanya AI: satu objek SQLite bagi setiap akaun (pelan percuma)
+[[durable_objects.bindings]]
+name = "KUOTA"
+class_name = "Kuota"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Kuota"]
 
 # Had kadar percuma Cloudflare: 5 soalan seminit bagi setiap alamat IP, supaya kredit API tidak dihabiskan.
 [[unsafe.bindings]]

@@ -4,6 +4,7 @@
    palet arahan dan halaman utama (pentas Sinema, pameran).
    Semua WebSocket dipalsukan (tiada rangkaian sebenar) dan GPS dipalsukan supaya keputusan sentiasa sama.
    Jalankan: NODE_PATH=$(npm root -g) node scripts/uji-alat/jalan.mjs umum */
+import { logMasuk } from './harness.mjs';
 import { readFile } from 'node:fs/promises';
 import { crc32 } from 'node:zlib';
 
@@ -183,16 +184,6 @@ const kmApi = (u, req) => {
   }
 };
 // Firebase palsu (pengguna sudah log masuk dengan e-mel), dihidang sebagai js/vendor/firebase-*-compat.js
-const FIREBASE_PALSU = `window.firebase = (() => {
-  const user = { uid: 'uji-u1', displayName: 'Ali Bin Abu', email: 'ali@contoh.my', phoneNumber: '', providerData: [{ providerId: 'password' }], getIdToken: async () => 'token-uji' };
-  const auth = { languageCode: '', currentUser: user, getRedirectResult: async () => null, onAuthStateChanged(cb) { setTimeout(() => cb(user), 0); return () => {}; }, signOut: async () => {} };
-  return { initializeApp() {}, auth: Object.assign(() => auth, { GoogleAuthProvider: class {}, FacebookAuthProvider: class {}, EmailAuthProvider: { credential() {} } }) };
-})();`;
-async function logMasuk(page) {
-  await page.route('**/js/vendor/firebase-app-compat.js', r => r.fulfill({ contentType: 'text/javascript', body: FIREBASE_PALSU }));
-  await page.route('**/js/vendor/firebase-auth-compat.js', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
-}
-
 /* ---------- Data contoh: Peta Jalan (Nominatim, OSRM, Open-Meteo, Aladhan) ---------- */
 const A = [3.0716, 101.4902], B = [3.0788, 101.4902], C = [3.0788, 101.5047];
 const TEMPAT = [

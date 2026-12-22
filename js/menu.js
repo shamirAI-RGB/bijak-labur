@@ -107,7 +107,7 @@
   /* ---------- Ruang Soalan ---------- */
   const TOPICS = ['Umum', 'Pasaran & alat', 'Waktu solat & ibadah', 'Premium & bayaran', 'Maklum balas', 'Laporkan masalah'];
   const FAQ = [
-    ['Umum', 'Adakah SiswaCap percuma?', 'Ya. Waktu solat, ibadah, pasaran, jadual kelas dan semua alat percuma untuk semua orang. Hanya Tanya AI Fiqh mempunyai had soalan percuma setiap hari; Premium membuang had itu.'],
+    ['Umum', 'Adakah SiswaCap percuma?', 'Ya. Waktu solat, ibadah, pasaran, jadual kelas dan semua alat percuma untuk semua orang. Tanya AI Fiqh memerlukan log masuk, dengan 5 soalan percuma bagi setiap akaun; Premium membuang had itu.'],
     ['Umum', 'Perlukah saya daftar akaun?', 'Tidak. Anda boleh guna sebagai tetamu; akaun hanya untuk Premium dan Komuniti. Tetapan, profil dan rekod disimpan dalam peranti anda sahaja.'],
     ['Umum', 'Bagaimana pasang SiswaCap seperti app?', 'Di iPhone, buka siswacap.my dalam Safari, tekan butang Kongsi, kemudian Add to Home Screen. Di Android, buka dalam Chrome dan tekan Install app, atau guna Pasang app dalam menu ini.'],
     ['Umum', 'Bolehkah saya guna tanpa internet?', 'Halaman utama dan waktu solat yang sudah dimuat turun boleh dibuka tanpa internet. Harga pasaran, audio Al-Quran dan ciri AI memerlukan internet.'],

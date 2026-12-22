@@ -89,7 +89,6 @@
       <p class="muted small">Fatwa, irsyad dan soal jawab hukum daripada laman web rasmi Jabatan Mufti setiap negeri dan portal fatwa kebangsaan, dikemas kini setiap hari supaya isu yang baru timbul turut dirujuk. Tanya AI menyebut negeri yang mengeluarkannya dan memaut terus ke halaman asal.</p>
       <div class="list">${(D.MUFTI || []).map(m => `<a class="fq-kitab" href="${esc(m.laman[0])}" target="_blank" rel="noopener"><span class="fq-kitab-ar fq-pdf">Fatwa</span><span class="q-main"><b>${esc(m.by)}</b><small>${esc(m.negeri)}</small></span>${icon('link')}</a>`).join('')}</div>
       <p class="note">${icon('alert')}<span>Bahagian ini untuk belajar dan bukan fatwa. Untuk kes peribadi, rujuk Jabatan Mufti negeri anda atau guru yang bertauliah.</span></p>`;
-    baki();
   }
   function outLinks(q) {
     return D.CARI.map(([n, s, u]) => `<a class="fq-out-link" href="${esc(u(q || ''))}" target="_blank" rel="noopener"><b>${n}</b><small>${s}</small>${icon('link')}</a>`).join('');
@@ -151,16 +150,21 @@
         ${m.nota ? `<p class="note">${icon('alert')}<span>${esc(m.nota)}</span></p>` : ''}
         ${m.app ? `<a class="card shortcut" href="${m.app[0]}"><span class="sc-ico">${icon('book')}</span><div class="sc-body"><div class="sc-title">${esc(m.app[1])}</div></div>${icon('chev', 'ic chev')}</a>` : ''}
         <h3 class="fq-sec">Rantaian rujukan</h3>
-        <ol class="fq-refs">
-          ${(m.q || []).length ? `<li style="--c:#1f9d63"><h4>Al-Quran</h4>${m.q.map(r => `<div class="fq-src" data-ayah="${r}"><p class="muted small">Memuatkan ayat ${r}</p></div>`).join('')}</li>` : ''}
-          ${(m.h || []).length ? `<li style="--c:#7b5cf0"><h4>Hadis</h4>${m.h.map(k => hadithShell(k)).join('')}</li>` : ''}
-          <li style="--c:#f2704d"><h4>Kitab muktabar mazhab Syafie</h4>${kitabList(b)}</li>
-          ${(m.f || []).length ? `<li style="--c:#1192d6"><h4>Fatwa dan keputusan rasmi Malaysia</h4>${m.f.map(fatwaCard).join('')}</li>` : ''}
-        </ol>
+        ${rantaian(m)}
         <div class="actions"><button class="btn sm ghost" data-fq-copy="${m.k}">${icon('copy')}Salin senarai rujukan</button>${ext('https://github.com/shamirAI-RGB/bijak-labur/issues', 'Laporkan kesilapan')}</div>
         <p class="source">Teks ayat dan terjemahan Tafsir Pimpinan Ar-Rahman melalui api.alquran.cloud (sandaran: Quran.com). Teks hadis dan gred melalui hadith-api (data sunnah.com) di jsDelivr. Kitab melalui Al-Maktabah al-Shamela.</p>
       </article>`;
     fillSources(my);
+  }
+  // Dalil satu masalah; tambahan = kunci fatwa lain yang disebut dalam jawapan sedia ada
+  function rantaian(m, tambahan = []) {
+    const f = [...new Set([...(m.f || []), ...tambahan])];
+    return `<ol class="fq-refs">
+          ${(m.q || []).length ? `<li style="--c:#1f9d63"><h4>Al-Quran</h4>${m.q.map(r => `<div class="fq-src" data-ayah="${r}"><p class="muted small">Memuatkan ayat ${r}</p></div>`).join('')}</li>` : ''}
+          ${(m.h || []).length ? `<li style="--c:#7b5cf0"><h4>Hadis</h4>${m.h.map(k => hadithShell(k)).join('')}</li>` : ''}
+          <li style="--c:#f2704d"><h4>Kitab muktabar mazhab Syafie</h4>${kitabList(BAB[m.bab])}</li>
+          ${f.length ? `<li style="--c:#1192d6"><h4>Fatwa dan keputusan rasmi</h4>${f.map(fatwaCard).join('')}</li>` : ''}
+        </ol>`;
   }
   function hadithShell(k) {
     const h = D.H[k];
@@ -197,7 +201,6 @@
   }
 
   /* ---------- Tanya AI ---------- */
-  const CONTOH = ['Apakah hukum trading forex secara individu?', 'Bolehkah solat jamak dan qasar jika pulang hari?', 'Adakah saham perlu dizakatkan?', 'Apakah rukun wuduk dalam mazhab Syafie?'];
   const JENIS = { kitab: ['Kitab muktabar', '#f2704d'], quran: ['Al-Quran', '#1f9d63'], hadis: ['Hadis', '#7b5cf0'], fatwa: ['Fatwa', '#1192d6'], dokumen: ['Rujukan rasmi moden', '#0f8b8d'], bijaklabur: ['Rujukan SiswaCap', '#c9853a'], lain: ['Sumber rasmi', '#66718f'] };
   const isAr = t => /[\u0600-\u06FF]/.test(t);
   let asking = false;
@@ -214,44 +217,122 @@
       <div class="card">
         <label for="fqAsk" class="small muted">Soalan anda</label>
         <textarea id="fqAsk" rows="3" maxlength="500" placeholder="Cth. Apakah hukum menggunakan leverage dalam trading saham?"></textarea>
-        <div class="chips fq-ai-eg">${CONTOH.map(q => `<button class="chip" data-fq-eg="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+        <div id="fqSerupa"></div>
         <button class="btn" data-fq-ask>${icon('search')}Tanya</button>
         <p class="small muted fq-baki" id="fqBaki"></p>
       </div>
       <div id="fqAns" aria-live="polite"></div>
+      <section aria-labelledby="fqSedia">
+        <h2 class="grid-title" id="fqSedia">Soalan yang kerap ditanya</h2>
+        <p class="muted small">${FiqhSoalan.S.length} soalan dengan jawapan dan dalil yang sudah disediakan. Terbuka kepada semua, tanpa log masuk, dan tidak mengurangkan baki soalan anda.</p>
+        <div class="chips fq-ai-eg" role="group" aria-label="Pilih bab">${D.BAB.map(b => `<button class="chip" data-fq-bab="${b.k}">${esc(b.name)}</button>`).join('')}</div>
+        <div class="list" id="fqSenarai"></div>
+      </section>
       <p class="note">${icon('alert')}<span>Tanya AI membantu mencari dan menyusun rujukan. Ia bukan mufti dan jawapannya bukan fatwa. AI boleh tersilap memahami teks, jadi bukalah muka surat sumber untuk menyemak. Untuk kes peribadi, rujuk Jabatan Mufti negeri anda atau guru yang bertauliah.</span></p>`;
   }
 
-  /* Baki soalan percuma hari ini, dengan pautan ke Premium */
-  function baki() {
-    const n = $('#fqBaki'); if (!n || typeof Premium === 'undefined') return;
-    const b = Premium.baki('tanya');
-    if (b === Infinity) { n.textContent = Premium.launch ? '' : 'Premium aktif: soalan tanpa had.'; return; }
-    n.innerHTML = `<span>${b ? `Baki ${b} soalan percuma hari ini.` : 'Soalan percuma hari ini sudah habis.'}</span> <a href="#premium">Tanpa had RM15 sebulan</a>`;
-    if (Premium.native) $('a', n).textContent = 'Lihat Premium';
+  /* ---------- Soalan sedia ada (js/fiqh-soalan.js) ---------- */
+  const M = Object.fromEntries(D.MASALAH.map(m => [m.k, m]));
+  const barisSoalan = s => `<button class="fq-row fq-soal" data-fq-soal="${FiqhSoalan.S.indexOf(s)}"><span class="q-main"><b>${esc(s.q)}</b></span>${icon('chev', 'ic chev')}</button>`;
+  function senaraiSoalan(k, semua) {
+    const n = $('#fqSenarai'); if (!n) return;
+    $$('[data-fq-bab]').forEach(b => { const on = b.dataset.fqBab === k; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
+    const L = FiqhSoalan.S.filter(s => M[s.m].bab === k), had = semua ? L.length : 8;
+    n.innerHTML = L.slice(0, had).map(barisSoalan).join('') + (L.length > had ? `<button class="fq-row fq-soal fq-lagi" data-fq-lagi="${k}">Tunjuk ${L.length - had} soalan lagi</button>` : '');
   }
-  document.addEventListener('premiumchange', baki);
+  function serupa() {
+    const n = $('#fqSerupa'), ta = $('#fqAsk'); if (!n || !ta) return;
+    const r = ta.value.trim().length < 4 ? [] : FiqhSoalan.cari(ta.value);
+    n.innerHTML = r.length ? `<p class="small muted">Jawapan sudah tersedia untuk soalan ini:</p><div class="list">${r.map(barisSoalan).join('')}</div>` : '';
+  }
+  function jawabSedia(s, skrol) {
+    const m = M[s.m], box = $('#fqAns'); if (!box) return;
+    if (asking) { toast('Tunggu jawapan Tanya AI siap dahulu.'); return; }
+    seq++; box._ans = null;
+    box.innerHTML = `<article class="fq-detail fq-ai-ans">
+      <div class="row-between"><p class="small muted fq-ai-q">${esc(s.q)}</p><span class="fq-ai-st ok">${icon('check')}Jawapan sedia ada</span></div>
+      <p class="fq-sum">${esc(s.j)}</p>
+      ${m.nota ? `<p class="note">${icon('alert')}<span>${esc(m.nota)}</span></p>` : ''}
+      <h3 class="fq-sec">Dalil dan rujukan</h3>
+      ${rantaian(m, s.f)}
+      <div class="actions"><a class="btn sm ghost" href="#ibadah/fiqh/${m.bab}/${m.k}">${icon('book')}${esc(m.t)}</a><button class="btn sm ghost" data-fq-lanjut="${esc(s.q)}">${icon('quote')}Tanya AI untuk huraian</button></div>
+    </article>`;
+    fillSources(seq);
+    if (skrol) box.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
 
-  async function ask() {
+  /* ---------- Log masuk dan baki soalan (dikira oleh pelayan, worker-fiqh/src/kuota.js) ---------- */
+  // Premium dan Akaun dimuat selepas fail ini, jadi hanya dibaca semasa digunakan
+  const sediaAkaun = () => typeof Akaun !== 'undefined' && typeof Premium !== 'undefined';
+  const had5 = () => Premium.HAD_TANYA;
+  let kuota = null, kuotaUid = '', kuotaSeq = 0, akhir = null;   // akhir = jawapan AI terakhir, supaya soalan yang telah dikira tidak hilang
+  async function mintaAI(laluan, init = {}) {
+    const hantar = async paksa => fetch(AI_API + laluan, { ...init, headers: { ...(init.headers || {}), ...await Akaun.kepala(paksa) } });
+    let r = await hantar(false), d = await r.json().catch(() => ({}));
+    // Token lama, atau e-mel yang baru disahkan: minta token baharu sekali sahaja
+    if (d.kod === 'auth' || d.kod === 'sahkan') { r = await hantar(true); d = await r.json().catch(() => ({})); }
+    return { r, d };
+  }
+  async function muatKuota() {
+    if (!sediaAkaun()) return;
+    const u = Akaun.active && Akaun.user, my = ++kuotaSeq;
+    if (!u) { kuota = null; kuotaUid = ''; baki(); return; }
+    if (kuotaUid !== u.uid) { kuota = null; kuotaUid = u.uid; }
+    baki();
+    if (!$('#fqBaki')) return;
+    try {
+      const { r, d } = await mintaAI('/tanya/baki');
+      if (my !== kuotaSeq) return;
+      if (r.ok) kuota = d;
+    } catch {}
+    baki();
+  }
+  function baki() {
+    const n = $('#fqBaki'), btn = $('[data-fq-ask]'); if (!n || !sediaAkaun()) return;
+    const lgn = Premium.native ? 'Lihat Premium' : 'Tanpa had RM15 sebulan';
+    if (!Akaun.active) {
+      n.innerHTML = Akaun.state === 'loading' ? 'Menyemak akaun'
+        : `<span>Log masuk untuk bertanya. Setiap akaun mendapat ${had5()} soalan percuma.</span> <button type="button" class="link-btn" data-akaun-open>Log masuk</button>`;
+    } else if (!kuota) n.textContent = '';
+    else if (kuota.premium) n.textContent = 'Premium aktif: soalan tanpa had.';
+    else if (!kuota.sah) n.textContent = 'Sahkan e-mel anda dahulu untuk menggunakan soalan percuma. Buka pautan yang dihantar ke e-mel anda (semak folder spam).';
+    else n.innerHTML = `<span>${kuota.baki ? `Baki ${kuota.baki} daripada ${kuota.had} soalan percuma.` : `Kesemua ${kuota.had} soalan percuma telah digunakan.`}</span> <a href="#premium">${lgn}</a>`;
+    if (btn && !asking) btn.innerHTML = Akaun.active || Akaun.state === 'loading' ? `${icon('search')}Tanya` : `${icon('user')}Log masuk untuk bertanya`;
+  }
+  // premiumchange sentiasa menyusul akaunchange (lesen disahkan dahulu), jadi pelayan ditanya sekali sahaja
+  document.addEventListener('akaunchange', baki);
+  document.addEventListener('premiumchange', muatKuota);
+
+  const notaAI = (teks, pautan = '') => `<p class="note">${icon('alert')}<span>${esc(teks)}${pautan}</span></p>`;
+  async function ask(terusAI) {
     const q = ($('#fqAsk').value || '').replace(/\s+/g, ' ').trim(), box = $('#fqAns');
     if (asking) return;
     if (q.length < 5) { box.innerHTML = '<p class="muted small">Tulis soalan sekurang-kurangnya 5 huruf.</p>'; return; }
-    if (!(typeof Premium === 'undefined' || Premium.boleh('tanya'))) return;
+    // Soalan yang sama dengan soalan sedia ada dijawab terus, tanpa AI dan tanpa mengurangkan baki
+    const sedia = !terusAI && FiqhSoalan.tepat(q);
+    if (sedia) return jawabSedia(sedia);
+    if (Akaun.state === 'loading') await Akaun.ready.catch(() => {});
+    if (!Akaun.active) { Akaun.open(); return; }
+    if (asking) return;
+    if (kuota && !kuota.premium && kuota.sah && !kuota.baki) { box.innerHTML = habis(); return; }
     asking = true;
     const btn = $('[data-fq-ask]'); if (btn) btn.disabled = true;
+    const my = ++seq;
     box.innerHTML = `<div class="card fq-ai-wait"><span class="fq-ai-spin" aria-hidden="true"></span><div><b>Mencari dalam kitab, fatwa dan dokumen rasmi</b><p class="muted small">AI sedang membuka muka surat sumber dan menyemak petikan. Ini mungkin mengambil masa sehingga satu minit.</p></div></div>`;
-    const my = seq;
     try {
-      const r = await fetch(AI_API + '/tanya', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q }) });
-      const d = await r.json().catch(() => ({}));
-      if (my !== seq) return;
+      const { r, d } = await mintaAI('/tanya', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q }) });
+      if (r.ok && kuota && !kuota.premium && typeof d.baki === 'number') kuota = { ...kuota, baki: d.baki, sah: true };
+      if (d.kod === 'habis') kuota = { premium: false, had: had5(), baki: 0, sah: true };
+      if (r.ok) akhir = { d, q };
+      if (my !== seq) { if (r.ok) toast('Jawapan Tanya AI sudah siap. Buka Tanya AI Fiqh untuk membacanya.', 5000); return; }
+      if (d.kod === 'habis') { box.innerHTML = habis(); return; }
       if (!r.ok) throw new Error(d.error || (r.status === 503 ? 'Tanya AI belum diaktifkan.' : 'Tanya AI tidak tersedia buat masa ini.'));
       answer(d, q);
-      if (typeof Premium !== 'undefined') { Premium.catat('tanya'); baki(); }
     } catch (e) {
-      if (my === seq) box.innerHTML = `<p class="note">${icon('alert')}<span>${esc(e.message && !/fetch|network|load/i.test(e.message) ? e.message : 'Tidak dapat menghubungi Tanya AI. Semak sambungan internet anda.')}</span></p>`;
-    } finally { asking = false; if (btn) btn.disabled = false; }
+      if (my === seq) box.innerHTML = notaAI(e.message && !/fetch|network|load/i.test(e.message) ? e.message : 'Tidak dapat menghubungi Tanya AI. Semak sambungan internet anda.');
+    } finally { asking = false; if (btn) btn.disabled = false; baki(); }
   }
+  const habis = () => notaAI(`Anda telah menggunakan kesemua ${had5()} soalan percuma untuk akaun ini. Soalan yang kerap ditanya di bawah masih boleh dibuka. `, `<a href="#premium">${Premium.native ? 'Lihat Premium' : 'Langgan Premium, RM15 sebulan tanpa had'}</a>`);
 
   function answer(d, q) {
     const box = $('#fqAns'), src = d.sumber || [], verified = src.filter(s => s.disahkan).length;
@@ -331,7 +412,7 @@
   /* ---------- Penghala ---------- */
   function render(target, args, head) {
     el = target; seq++;
-    if (args[0] === 'tanya') { tanya(head); window.scrollTo({ top: 0 }); return; }
+    if (args[0] === 'tanya') { tanya(head); senaraiSoalan('muamalat'); if (akhir) answer(akhir.d, akhir.q); muatKuota(); window.scrollTo({ top: 0 }); return; }
     const b = args[0] && BAB[args[0]];
     if (!b) return home(head);
     const m = args[1] && D.MASALAH.find(x => x.bab === b.k && x.k === args[1]);
@@ -341,6 +422,7 @@
   }
 
   document.addEventListener('input', e => {
+    if (e.target.id === 'fqAsk') { serupa(); return; }
     if (e.target.id === 'fqFind') {
       const q = e.target.value.toLowerCase().trim(), box = $('#fqHits');
       if (!q) { box.innerHTML = ''; return; }
@@ -360,8 +442,12 @@
   document.addEventListener('click', async e => {
     if (e.target.closest('[data-fq-ayat]')) return searchAyat();
     if (e.target.closest('[data-fq-ask]')) return ask();
-    const eg = e.target.closest('[data-fq-eg]');
-    if (eg) { $('#fqAsk').value = eg.dataset.fqEg; return ask(); }
+    const bk = e.target.closest('[data-fq-bab]'), sl = e.target.closest('[data-fq-soal]'), lj = e.target.closest('[data-fq-lanjut]');
+    if (bk) return senaraiSoalan(bk.dataset.fqBab);
+    const lg = e.target.closest('[data-fq-lagi]');
+    if (lg) { senaraiSoalan(lg.dataset.fqLagi, true); const b = $$('#fqSenarai .fq-soal')[8]; if (b) b.focus(); return; }
+    if (sl) return jawabSedia(FiqhSoalan.S[+sl.dataset.fqSoal], true);
+    if (lj) { $('#fqAsk').value = lj.dataset.fqLanjut; return ask(true); }
     const apa = e.target.closest('[data-fq-apa], [data-fq-apa-teks], [data-fq-apa-semua]'), A = apa && (($('#fqAns') || {})._ans || {}).apa;
     if (apa) {
       if (!A) return;
@@ -375,5 +461,5 @@
     if (c) { const m = D.MASALAH.find(x => x.k === c.dataset.fqCopy); try { await navigator.clipboard.writeText(citeText(m)); toast('Rujukan disalin'); } catch { toast('Tidak dapat menyalin'); } }
   });
 
-  window.Fiqh = { render };
+  window.Fiqh = { render, serupa };
 })();

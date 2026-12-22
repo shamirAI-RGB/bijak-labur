@@ -38,7 +38,8 @@ Jenama SiswaCap (Siswa Capital) sejak 10 Oktober 2026. Alamat utama laman ialah 
   - Carian objek dengan kunci daripada pengguna mesti guna `Object.hasOwn` (cth. `ownKey()` dalam `worker/src/index.js`), bukan `OBJ[kunci]` (`constructor` dan `__proto__` lulus semakan `!OBJ[kunci]`).
 - **Premium:**
   - `PAY_OPEN = true` dalam `js/premium.js` sejak 8 Oktober 2026 (arahan pemilik): bayaran ToyyibPay dibuka di web, jadi "percuma semasa pelancaran" tamat di web. `LAUNCH_FREE = true` masih membuka semua ciri dalam app sehingga produk kedai wujud. Jangan ubah tanpa arahan pemilik.
-  - Hanya Tanya AI Fiqh berbayar: RM15 untuk 30 hari (22 Disember 2026, arahan pemilik). Semua alat, amaran harga dan ciri lain percuma untuk semua. Tempoh tahunan tidak dijual lagi, tetapi lesen dan bil lama masih sah.
+  - Hanya Tanya AI Fiqh berbayar: RM15 untuk 30 hari (22 Disember 2026, arahan pemilik). Ia memerlukan log masuk dan memberi 5 soalan percuma bagi setiap akaun secara keseluruhan (bukan sehari), dikira di pelayan (`worker-fiqh/src/kuota.js`, satu Durable Object setiap akaun; Premium melalui lesen `x-lesen`). Had ini juga terpakai dalam app walaupun `LAUNCH_FREE`. Langganan kedai app belum menghasilkan lesen pelayan: sediakan sebelum produk kedai dijual.
+  - Soalan lazim dengan jawapan sedia ada (`js/fiqh-soalan.js`) tidak menggunakan AI, log masuk atau baki soalan. Jawapannya mesti diterbitkan daripada masalah dalam `js/fiqh-data.js` sahaja. Semua alat, amaran harga dan ciri lain percuma untuk semua. Tempoh tahunan tidak dijual lagi, tetapi lesen dan bil lama masih sah.
   - Log masuk telefon sengaja dimatikan.
 - Jangan buang ciri sedia ada atau ubah reka bentuk secara besar-besaran tanpa arahan pemilik.
 - Jangan sebut nama atau ID model AI dalam commit, PR atau kod.
