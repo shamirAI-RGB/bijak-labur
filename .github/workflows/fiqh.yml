@@ -59,10 +59,21 @@ jobs:
       # Rujukan: muat turun 4 PDF rasmi moden dan teks kitab muktabar (Shamela), ambil teks setiap muka surat dan bina
       # indeks carian ke worker-fiqh/aset (tidak disimpan dalam repo). Dokumen yang gagal dimuat turun dilangkau.
       - name: Muat turun dan indeks rujukan
+        id: rujukan
         timeout-minutes: 30
         continue-on-error: true
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192   # indeks membesar setiap hari; had lalai Node (kira-kira 4 GB) hampir penuh
         run: node scripts/muat-rujukan.mjs
-      - run: mkdir -p aset/rujukan
+      # Tanpa penghalang ini, pembinaan yang terhenti separuh jalan akan memasang Tanya AI tanpa rujukan
+      - name: Pastikan indeks rujukan siap dibina
+        run: |
+          if [ "${{ steps.rujukan.outcome }}" != "success" ] || [ ! -s aset/rujukan/meta.json ]; then echo "::error::Indeks rujukan tidak siap dibina; pemasangan dihentikan supaya pelayan sedia ada kekal"; exit 1; fi
+          echo "Indeks rujukan: $(find aset -type f | wc -l) fail"
+      # Bank soalan: soal jawab dan fatwa Jabatan Mufti yang dibaca terus tanpa AI, dengan muka surat kitab yang dipetik
+      - name: Bina bank soalan
+        timeout-minutes: 10
+        run: node scripts/muat-bank.mjs
       # Edisi cetakan kitab: padankan halaman Shamela dengan muka surat PDF bergambar (archive.org) melalui OCR,
       # supaya Tanya AI boleh memberi muka surat PDF, penerbit dan edisi. Kitab tanpa padanan dilangkau.
       - name: Pasang OCR (poppler, tesseract Arab)
