@@ -115,6 +115,8 @@
 .fq-ai-eg .chip { font-weight: 500; }
 .fq-ai-wait { display: flex; gap: 14px; align-items: center; }
 .fq-ai-wait p { margin: 2px 0 0; }
+.fq-tawar h3 { margin: 0 0 4px; }
+.fq-tawar h3:focus { outline: none; }
 .fq-ai-spin { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--brand) 20%, transparent); border-top-color: var(--brand); animation: fq-spin .9s linear infinite; }
 @keyframes fq-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .fq-ai-spin { animation-duration: 3s; } }

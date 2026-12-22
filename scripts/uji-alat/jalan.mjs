@@ -1,7 +1,8 @@
 /* Jalankan ujian hujung ke hujung bagi setiap alat Ar-Rushd.
    node scripts/uji-alat/jalan.mjs                 # semua kumpulan
    node scripts/uji-alat/jalan.mjs pro islam        # kumpulan tertentu (nama fail kes-<nama>.mjs)
-   UJI_JSON=hasil.json simpan keputusan dalam fail JSON; UJI_GAMBAR=folder simpan tangkapan skrin kes yang gagal. */
+   UJI_JSON=hasil.json simpan keputusan dalam fail JSON; UJI_GAMBAR=folder simpan tangkapan skrin kes yang gagal;
+   UJI_NAMA=teks jalankan kes yang namanya mengandungi teks itu sahaja. */
 import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -19,7 +20,7 @@ const t0 = Date.now();
 const hasil = [];
 for (const f of fail) {
   const m = await import(pathToFileURL(join(DIR, f)));
-  hasil.push(...await jalan(m.default, { fixture: m.fixture || [], env: m.env || {} }));
+  hasil.push(...await jalan(m.default.filter(k => !process.env.UJI_NAMA || k.nama.includes(process.env.UJI_NAMA)), { fixture: m.fixture || [], env: m.env || {} }));
 }
 const gagal = hasil.filter(r => !r.lulus);
 console.log(`\n${hasil.length - gagal.length}/${hasil.length} lulus dalam ${((Date.now() - t0) / 1000).toFixed(1)} s`);

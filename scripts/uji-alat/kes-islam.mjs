@@ -968,6 +968,14 @@ const KES = [
     // Cadangan semasa menaip di Tanya AI
     await t.isi('#fqAsk', 'pelanggan bawa kucing dalam e-hailing');
     await t.ada('#fqSerupa .fq-bank-baris', /^Adakah saya perlu menyucikan tempat duduk itu\?Saya memandu e-hailing dan pelanggan membawa <b>kucing<\/b>/);
+    // Butang Tanya: soalan serupa ditawarkan dahulu tanpa AI; soalan lain, atau "Tetap tanya AI", meneruskan ke log masuk
+    await t.isi('#fqAsk', 'pelanggan membawa kucing dalam e-hailing');
+    await t.klik('[data-fq-ask]');
+    await t.ada('.fq-tawar', /Soalan serupa sudah dijawab oleh jabatan mufti[\s\S]*kucing[\s\S]*Tetap tanya AI/);
+    sama(await page.$$eval('.fq-tawar .fq-bank-baris', x => [x.length, x[0].getAttribute('href').startsWith('#ibadah/fiqh/soalan/')]), [1, true], 'Tawaran memaut ke jawapan');
+    sama(await page.$$eval('.fq-tawar .fq-bank-konteks b', x => x.length), 0, 'HTML dilepaskan dalam tawaran');
+    await tiadaLimpahan(page);
+    await t.klik('.fq-tawar [data-fq-lanjut]'); await page.waitForSelector('dialog[open]'); await page.keyboard.press('Escape');
     await t.klik('.fq-bank-cta');
     await t.ada('#fbJumlah', /^26 soal jawab dan fatwa yang ditulis oleh jabatan mufti\./);
     // Bab solat dahulu, 20 baris dan butang tunjuk lagi
