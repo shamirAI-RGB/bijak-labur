@@ -40,7 +40,7 @@ const FiqhBank = (function () {
     w.forEach(x => (indeks.get(x) || []).forEach(([i, b]) => skor.set(i, (skor.get(i) || 0) + b * berat(x))));
     return [...skor].map(([i, n]) => [i, n / jumlah]).filter(x => x[1] >= ambang).sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(x => S[x[0]]);
   }
-  const baris = s => `<a class="fq-row fq-soal fq-bank-baris" href="#ibadah/fiqh/soalan/${esc(s.id)}"><span class="q-main"><b>${esc(s.q)}</b>${s.konteks ? `<span class="fq-bank-konteks">${esc(s.konteks)}</span>` : ''}<small>${esc([JENIS[s.jenis] || JENIS.hukum, negeri(s.k), s.kitab && 'ada muka surat kitab'].filter(Boolean).join(', '))}</small></span>${icon('chev', 'ic chev')}</a>`;
+  const baris = s => `<a class="fq-row fq-soal fq-bank-baris" href="#ibadah/fiqh/soalan/${esc(s.id)}"><span class="q-main"><b>${esc(s.q)}</b>${s.konteks ? `<span class="fq-bank-konteks">${esc(s.konteks)}</span>` : ''}<small>${esc([JENIS[s.jenis] || JENIS.hukum, negeri(s.k), s.kitab && 'ada rujukan kitab'].filter(Boolean).join(', '))}</small></span>${icon('chev', 'ic chev')}</a>`;
 
   /* ---------- Halaman senarai ---------- */
   const kini = { bab: 'solat', q: '', had: HAD, y: 0 };
@@ -95,7 +95,7 @@ const FiqhBank = (function () {
       ${d.isi ? `<h3 class="fq-sec">${d.ringkas ? 'Huraian' : d.jenis === 'fatwa' ? 'Teks fatwa' : 'Jawapan'}</h3><div class="fq-bank-isi">${perenggan(d.isi)}</div>` : ''}
       ${d.penuh === false ? '<p class="muted small">Jawapan ini panjang. Sambungannya ada di laman asal.</p>' : ''}
       ${laman ? `<p><a class="btn sm" href="${esc(laman)}" target="_blank" rel="noopener">${d.penuh === false ? 'Baca jawapan penuh' : 'Buka laman asal'}${icon('link')}</a></p>` : ''}
-      ${kitab.length ? `<h3 class="fq-sec">Muka surat kitab</h3><p class="muted small">Petikan Arab dalam jawapan ini dipadankan perkataan demi perkataan dengan teks kitab. Nombor muka surat mengikut naskhah yang dipaparkan, jadi ia boleh berbeza daripada nombor dalam jawapan.</p>${kitab.map(halamanKitab).join('')}` : ''}
+      ${kitab.length ? `<h3 class="fq-sec">Muka surat kitab</h3><p class="muted small">Petikan Arab dalam jawapan ini dipadankan perkataan demi perkataan dengan teks kitab. Nombor muka surat mengikut naskhah yang dipaparkan, jadi ia boleh berbeza daripada nombor dalam jawapan. Petikan di hujung halaman boleh bersambung ke muka surat seterusnya.</p>${kitab.map(halamanKitab).join('')}` : ''}
       ${adaDalil ? `<h3 class="fq-sec">Dalil dan rujukan yang disebut</h3>
         ${(d.quran || []).filter(r => /^\d{1,3}:\d{1,3}$/.test(r)).map(r => `<div class="fq-src fq-bank-ayat" data-fb-ayat="${r}"></div>`).join('')}
         ${senaraiDalil('Hadis', d.hadis)}${senaraiDalil('Kitab', d.kitab)}` : ''}
