@@ -472,9 +472,10 @@
         <div class="block-head"><h2>Kripto</h2><span class="live" id="cryptoStatus">Menyambung</span><button type="button" class="link-btn" id="editList">Edit</button></div>
         <div class="list" id="cryptoTicker"></div>
         <form class="inline-form" id="addSymForm" autocomplete="off">
-          <input id="addSym" placeholder="Tambah simbol, cth. AVAX" aria-label="Simbol kripto" maxlength="12" autocapitalize="characters">
+          <input id="addSym" placeholder="Cari koin, cth. AVAX atau Bitcoin" aria-label="Simbol atau nama koin" maxlength="40" autocapitalize="characters">
           <button class="btn ghost" type="submit"><svg class="ic"><use href="#i-plus"/></svg>Tambah</button>
         </form>
+        <div class="list kr-cadangan hidden" id="addSymCad" role="group" aria-label="Cadangan koin"></div>
 
         <div class="card chart-card">
           <div class="chart-head">
@@ -933,6 +934,7 @@
 
   <script src="js/app.js" defer></script>
   <script src="js/suara.js" defer></script>
+  <script src="js/kripto-senarai.js" defer></script>
   <script src="js/market.js" defer></script>
   <script src="js/bukupesanan.js" defer></script>
   <script src="js/demo.js" defer></script>
