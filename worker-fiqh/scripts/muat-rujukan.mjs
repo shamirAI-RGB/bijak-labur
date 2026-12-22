@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { MODEN, KITAB, MUFTI, buildIndex, muftiDocs, search, expand, normText } from '../src/rujukan.js';
+import { bankSoalan } from '../src/soalan.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), OUT = join(ROOT, 'aset'), CACHE = join(ROOT, '.cache', 'shamela');
 const UA = 'Mozilla/5.0 (Ar-Rushd rujukan; +https://siswacap.my)';
@@ -175,6 +176,11 @@ for (const m of MUFTI) {
 await rm(OUT, { recursive: true, force: true });
 const files = buildIndex(docs);
 for (const [path, content] of mufti.files) files.set(path, content);
+// Bank soalan: soal jawab dan fatwa Jabatan Mufti yang boleh dibaca terus tanpa AI (src/soalan.js)
+const bank = bankSoalan(laman);
+if (bank.semua.length) for (const [path, content] of bank.files) files.set(path, content);
+console.log(`Bank soalan: ${bank.semua.length} soal jawab unik ${JSON.stringify(bank.kira)}`);
+await summary(`\n### Bank soalan Jabatan Mufti\n\n${bank.semua.length} soal jawab unik (${bank.semua.filter(s => s.quran.length || s.hadis.length || s.kitab.length).length} dengan rujukan dalil yang dikenal pasti): ${Object.entries(bank.kira).map(([k, n]) => `${k} ${n}`).join(', ')}`);
 let bytes = 0;
 for (const [path, content] of files) {
   const f = join(OUT, path);

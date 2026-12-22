@@ -4,7 +4,7 @@
  * Tiada jawapan yang dijana: soalan, ringkasan, huraian dan dalil ialah teks asal artikel, dengan pautan ke laman jabatan.
  *
  * Dibina semasa pemasangan oleh scripts/muat-rujukan.mjs daripada artikel yang dimuat oleh scripts/muat-mufti.mjs:
- *   rujukan/soalan.json        { n, senarai: [[id, soalan, k, bab, jenis, tarikh, kata carian], ...] } (yang terbaharu dahulu)
+ *   rujukan/soalan.json        { n, senarai: [[id, soalan, k, bab, jenis, tarikh, kata carian, konteks], ...] } (yang bertajuk jelas dan berdalil dahulu)
  *   rujukan/s/<baldi>.json     { id: { q, k, bab, jenis, tarikh, url, tanya, ringkas, isi, penuh, quran, hadis, kitab } }
  * Id terbit daripada alamat artikel, jadi pautan kekal sama selepas pemasangan semula.
  */
@@ -111,9 +111,9 @@ export function huraiArtikel(teks, tajuk = '') {
 }
 
 /* Tajuk daripada soalan yang diajukan (sistem soal jawab tanpa tajuk, cth. e-Musykil Selangor): ayat tanya yang paling jelas */
-const KT = /\b(apa|apakah|adakah|ada ?kah|boleh|bolehkah|bagaimana|bagaimanakah|macam ?mana|benarkah|betulkah|sahkah|wajibkah|perlukah|haruskah|berdosakah|jatuhkah|mengapa|kenapa|siapa|siapakah|bila|bilakah|berapa|berapakah|di ?manakah?|hukum|hukumnya)\b/i;
+const KT = /^(?:boleh|bila|bagaimana)\b|\b(apa|apakah|adakah|ada ?kah|boleh ?(?:ke|tak|kah)|bagaimana|bagaimanakah|macam ?mana|benarkah|betulkah|sahkah|wajibkah|perlukah|haruskah|berdosakah|jatuhkah|mengapa|kenapa|siapakah|bilakah|berapa|berapakah|di ?manakah?|hukum|hukumnya)\b/i;
 const pembuka = t => { let a; do { a = t; t = t.replace(/^[\s"'“”‘’*.,:;)\d-]+(?=\p{L})/u, '').replace(/^(?:as+al+am+u?['‘’]?\s*['‘’]?(?:al+ai?ku?m)?|as salam|salam(?: sejahtera| hormat)?)(?:\s*(?:w\.?b\.?t\.?|wrt|wr\.?\s*wb\.?|warahmatullahi\s*wabarakatuh))?(?:\s*(?:dan salam sejahtera|tuan mufti|datuk mufti|ss mufti|mufti|ustaz(?:ah)?(?:\/ustazah)?|tuan(?:\/puan)?))*[\s,.!:-]+/i, '')
-  .replace(/^(?:tuan mufti|ustaz|tuan)\s*[,.]\s*/i, '').replace(/^(?:soalan|persoalan|pertanyaan)(?:\s*(?:saya|sy|\d+))?(?:\s+(?:ialah|adalah|di sini))?\s*[,:.)-]?\s+(?=\p{L})/iu, '').replace(/^(?:saya|sy) (?:ingin|nak|mahu|hendak) (?:ber)?tanya(?:kan)?(?: soalan)?\s*[,:.]\s*/i, ''); } while (t !== a); return t; };
+  .replace(/^(?:tuan mufti|ustaz|tuan)\s*[,.]\s*/i, '').replace(/^(?:soalan|persoalan|pertanyaan)(?:\s*(?:saya|sy|\d+))?(?:\s+(?:ialah|adalah|di sini))?\s*[,:.)-]?\s+(?=\p{L})/iu, '').replace(/^(?:(?:di ?sini|maaf|jadi|dan|tapi|namun|justeru|so|maka)\s*,?\s+)?(?:saya|sy)\s+(?:cuma\s+)?(?:ingin|nak|mahu|hendak|mohon)\s+(?:ber)?tanya(?:kan)?(?:\s+(?:satu\s+)?soalan)?\s*[,:.]?\s*/i, '').replace(/^(?:jadi|dan|tapi|namun|justeru|so|maka|oleh itu)\s*,?\s+(?=\p{L})/iu, '').replace(/^(?:persoalan(?:nya)?|soalan(?:nya)?|pertanyaan(?:nya)?)\s*(?:saya|sy)?\s*(?:sebagai seorang muslim)?\s*(?:ialah|adalah)?\s*[,:]?\s+(?=\p{L})/iu, ''); } while (t !== a); return t; };
 export function tajukTanya(tanya) {
   const teks = String(tanya || '').replace(/&\w{2,8};/g, ' ').replace(/\s+/g, ' ').trim(); if (!teks) return '';
   const A = (teks.match(/[^?.!]+(?:[?!]+|\.(?=\s|$)|$)|[.]/g) || [teks]).map(x => pembuka(x.trim())).filter(x => x.split(' ').length >= 3);
@@ -121,7 +121,9 @@ export function tajukTanya(tanya) {
   let t = A.map((x, i) => [x, nilai(x) - i * 0.01]).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
   // Tiada ayat tanya yang jelas: permulaan soalan itu sendiri
   if (!KT.test(t) && !t.endsWith('?')) t = pembuka(teks);
-  if (t.length > 180) t = t.slice(0, 170).replace(/\s+\S*$/, '') + '…';
+  t = t.replace(/\s*[.\s]*([?!])[?!\s]*$/, '$1');
+  if (kira(t, /\p{Lu}/gu) > 0.6 * kira(t, /\p{L}/gu)) t = ayat(t);
+  if (t.length > 170) t = t.slice(0, 140).replace(/\s+\S*$/, '') + '…';
   return t ? t[0].toUpperCase() + t.slice(1) : '';
 }
 // Maklumat peribadi yang mungkin tertinggal dalam soalan awam: nombor telefon, kad pengenalan atau e-mel
@@ -161,10 +163,10 @@ export function soalanArtikel(k, [url, tajuk, tarikh, teks]) {
   // Tajuk sebenar: baris bersiri dalam artikel, kemudian nama halaman dalam alamat (laman WP), kemudian tajuk yang disimpan
   const siri = h.kepala.find(x => x.length < 260 && (SIRI.test(x) || SIRI_TANPA_TITIK.test(x)) && bersihTajuk(x).length > 7);
   const slug = dariSlug(url), adaSiri = SIRI_SLUG.test(slug);
-  let q = SIRI.test(tajuk) || SIRI_TANPA_TITIK.test(tajuk) ? tajuk : siri || (adaSiri ? slug.replace(SIRI_SLUG, '') : tajuk);
+  let dariTanya = false, q = SIRI.test(tajuk) || SIRI_TANPA_TITIK.test(tajuk) ? tajuk : siri || (adaSiri ? slug.replace(SIRI_SLUG, '') : tajuk);
   q = bersihTajuk(q);
   // Tajuk tersimpan hanyalah ayat daripada artikel: guna soalan yang diajukan
-  if (h.tanya && !adaSiri && !siri && (/emusykil|kemusy|soalan|jawapan\?id/i.test(url) || normText(h.tanya).includes(normText(q).slice(0, 60)) || normText(h.isi).includes(normText(q).slice(0, 60)))) q = tajukTanya(h.tanya) || q;
+  if (h.tanya && !adaSiri && !siri && (/emusykil|kemusy|soalan|jawapan\?id/i.test(url) || normText(h.tanya).includes(normText(q).slice(0, 60)) || normText(h.isi).includes(normText(q).slice(0, 60)))) { q = tajukTanya(h.tanya) || q; dariTanya = true; }
   if (/^(apakah|adakah|bolehkah|bagaimanakah|bagaimana|benarkah|siapakah|mengapa|mengapakah|kenapa|bilakah|perlukah|wajibkah|sahkah|berapakah)\b/i.test(q) && !/[?…]$/.test(q)) q += '?';
   if (AR.test(q) || q.length > 220 || q.split(' ').length < 2) q = bersihTajuk(slug.replace(SIRI_SLUG, ''));
   if (q.length < 8 || q.length > 220 || q.split(' ').length < 2 || !/[a-z]{3}/i.test(q) || BUKAN.test(q) || /^(irsyad|bayan|al[- ]?kafi|fatwa|soal ?jawab)\b[^a-z]*$/i.test(q)) return null;
@@ -177,6 +179,7 @@ export function soalanArtikel(k, [url, tajuk, tarikh, teks]) {
   const kunci = no ? `${k}:${no}` : `${k}:${laluan.replace(/\/$/, '')}${u.search}`;
   const isi = potongAyat(h.isi, MAKS_ISI), d = dalil(`${h.ringkas} ${h.isi}`);
   return { id: idSoalan(k, kunci), kunci, q, k, bab: babSoalan(q, h.tanya, jenis), jenis, tarikh: tarikh || '', url, tanya: h.tanya, ringkas: h.ringkas, isi, penuh: isi.length >= h.isi.length, ...d,
+    susun: (dariTanya ? 0 : 2) + (d.quran.length || d.hadis.length || d.kitab.length ? 1 : 0),
     mutu: (/\/ms\//.test(laluan) ? 4 : 0) + (u.protocol === 'https:' ? 2 : 0) + (u.hostname.startsWith('www.') ? 1 : 0) + (h.berlabel ? 8 : 0) };
 }
 
@@ -192,22 +195,47 @@ export function bankSoalan(laman) {
       if (!lama || s.mutu > lama.mutu || (s.mutu === lama.mutu && s.isi.length > lama.isi.length)) pilih.set(s.kunci, s);
     }
   }
-  // Tajuk yang sama daripada jabatan yang sama (diterbitkan semula di alamat lain): simpan yang terbaharu
+  // Soal jawab yang sama daripada jabatan yang sama (diterbitkan semula di alamat lain): simpan yang terbaharu
   const tajuk = new Map();
   for (const s of pilih.values()) {
-    const n = `${s.k}:${normText(s.q)}`, lama = tajuk.get(n);
+    const n = `${s.k}:${normText(s.q)}:${s.susun < 2 ? normText(s.tanya).slice(0, 200) : ''}`, lama = tajuk.get(n);
     if (!lama || s.mutu > lama.mutu || (s.mutu === lama.mutu && s.tarikh > lama.tarikh)) tajuk.set(n, s);
   }
-  const semua = [...tajuk.values()].sort((a, b) => b.tarikh.localeCompare(a.tarikh) || a.id.localeCompare(b.id));
+  const semua = [...tajuk.values()].sort((a, b) => b.susun - a.susun || b.tarikh.localeCompare(a.tarikh) || a.id.localeCompare(b.id));
   const files = new Map(), baldi = {};
-  const senarai = semua.map(({ kunci, mutu, ...s }) => {
+  const senarai = semua.map(({ kunci, mutu, susun, ...s }) => {
     (baldi[laluanSoalan(s.id)] ||= {})[s.id] = s;
     kira2[s.k] = (kira2[s.k] || 0) + 1;
-    const ada = new Set(normText(s.q).split(' '));
+    // Konteks: permulaan soalan, jika tajuk hanya satu ayat daripada soalan yang lebih panjang (cth. "Apa hukumnya?")
+    const awal = susun < 2 ? pembuka(s.tanya.replace(/\s+/g, ' ')) : '';
+    const konteks = awal && !normText(awal).startsWith(normText(s.q.replace(/…$/, '')).slice(0, 40)) ? awal.slice(0, 95).replace(/\s+\S*$/, '') + '…' : '';
+    const ada = new Set(normText(s.q + ' ' + konteks).split(' '));
     const kata = unik(normText(s.tanya).split(' ').filter(w => w.length > 3 && !AR.test(w) && !HENTI.has(w) && !ada.has(w)), 10).join(' ');
-    return [s.id, s.q, s.k, s.bab, s.jenis, s.tarikh, kata];
+    return [s.id, s.q, s.k, s.bab, s.jenis, s.tarikh, kata, konteks];
   });
   for (const [p, o] of Object.entries(baldi)) files.set(p, JSON.stringify(o));
   files.set('rujukan/soalan.json', JSON.stringify({ n: senarai.length, senarai }));
   return { files, semua, kira: kira2 };
+}
+
+/* ---------- Pelayan ---------- */
+const ambil = (env, laluan, headers) => env.RUJUKAN ? env.RUJUKAN.fetch(new Request(`https://aset/${laluan}`, { headers })) : Promise.resolve(new Response('', { status: 404 }));
+/** GET /soalan (senarai penuh, dicari dalam pelayar) dan GET /soalan/<id> (satu soal jawab) */
+export async function laluanBank(req, env, url, h, json) {
+  if (env.SOALAN_LIMIT) {
+    const { success } = await env.SOALAN_LIMIT.limit({ key: req.headers.get('cf-connecting-ip') || 'x' });
+    if (!success) return json({ error: 'Terlalu banyak permintaan. Cuba lagi sebentar.' }, 429, h);
+  }
+  const simpan = { ...h, 'cache-control': 'public, max-age=3600' };
+  if (url.pathname === '/soalan') {
+    const cap = req.headers.get('if-none-match'), r = await ambil(env, 'rujukan/soalan.json', cap ? { 'if-none-match': cap } : {});
+    const etag = r.headers.get('etag');
+    if (r.status === 304) return new Response(null, { status: 304, headers: { ...simpan, ...(etag ? { etag } : {}) } });
+    if (!r.ok) return json({ error: 'Bank soalan belum tersedia.' }, 404, h);
+    return new Response(r.body, { headers: { ...simpan, 'content-type': 'application/json', 'x-content-type-options': 'nosniff', ...(etag ? { etag } : {}) } });
+  }
+  const id = url.pathname.slice('/soalan/'.length);
+  if (!ID_SOALAN.test(id)) return json({ error: 'Soalan tidak dijumpai.' }, 404, h);
+  const r = await ambil(env, laluanSoalan(id)), o = r.ok ? await r.json() : {};
+  return Object.hasOwn(o, id) ? json(o[id], 200, simpan) : json({ error: 'Soalan tidak dijumpai.' }, 404, h);
 }

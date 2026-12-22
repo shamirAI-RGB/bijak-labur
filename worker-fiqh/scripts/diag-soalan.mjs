@@ -9,7 +9,7 @@ console.log('bab', kum(s => s.bab), 'jenis', kum(s => s.jenis), 'ringkas', S.fil
 const langkah = Math.max(1, Math.floor(S.length / 170));
 for (let i = 0; i < S.length; i += langkah) console.log('Q|', S[i].k, S[i].bab, S[i].jenis, '|', S[i].q, '|', S[i].quran.join(' '), '|', S[i].hadis.slice(0, 2).join('; '), '|', S[i].kitab.slice(0, 2).join('; '));
 
-const A = S.filter(s => s.k === 'selangor' && s.tanya); for (let i = 1; i < A.length; i += Math.floor(A.length / 70)) console.log('S|', A[i].q, '<=', A[i].tanya.replace(/\n/g, ' ').slice(0, 170));
+const A = S.filter(s => s.k === 'selangor' && s.tanya); for (let i = 1; i < A.length; i += Math.floor(A.length / 70)) console.log('S|', A[i].q, '<<', JSON.parse(b.files.get('rujukan/soalan.json')).senarai.find(x => x[0] === A[i].id)[7], '<=', A[i].tanya.replace(/\n/g, ' ').slice(0, 170));
 const pj = {}; S.forEach(s => { const n = Math.min(220, Math.floor(s.q.length / 20) * 20); pj[n] = (pj[n] || 0) + 1; }); console.log('panjang q', JSON.stringify(pj));
 import { gzipSync } from 'node:zlib'; console.log('gzip indeks', gzipSync(b.files.get('rujukan/soalan.json')).length, 'fail', b.files.size, 'baldi terbesar', Math.max(...[...b.files].filter(x => x[0].startsWith('rujukan/s/')).map(x => x[1].length)));
 const pdf = S.filter(s => /pdf/i.test(s.url)); for (const s of pdf.filter((x, i) => i % Math.ceil(pdf.length / 6) === 0)) console.log('P>>>', s.q, '|', s.isi.slice(0, 500).replace(/\n/g, ' / '));
