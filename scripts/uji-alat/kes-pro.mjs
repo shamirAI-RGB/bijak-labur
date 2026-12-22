@@ -1,4 +1,4 @@
-/* Ujian hujung ke hujung: 15 alat Premium dalam #premium (js/pro.js, js/pro-invest.js, js/pro-study.js, js/pro-syariah.js).
+/* Ujian hujung ke hujung: 14 alat percuma dalam #alat (js/pro.js, js/pro-invest.js, js/pro-study.js, js/pro-syariah.js).
    Setiap kiraan disemak dengan nilai yang dikira sendiri (bukan disalin daripada kod alat).
    Data luar: harga BTC 65000 USD dan USD/MYR 4.2 (data contoh kerangka); kes tertentu menukar jawapan API dengan page.route. */
 import { readFile } from 'node:fs/promises';
@@ -23,7 +23,7 @@ const bolehKlik = (page, sel) => page.waitForFunction(s => { const e = document.
   const x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!x && (x === e || e.contains(x)); }, sel, { timeout: 3000 })
   .catch(() => { throw new Error(`${sel} terlindung oleh elemen lain atau di luar skrin`); });
 async function alat(t, page, k) {
-  await t.buka('#premium');
+  await t.buka('#alat');
   await tekan(page, `#toolGrid [data-tool="${k}"]`);
   await t.tunggu(`#tool-${k}:not(.hidden) .tool-body:not(.hidden)`, 5000);
 }
@@ -63,41 +63,35 @@ function haulDijangka(iso) {
 const BULAN_H = ['Muharram', 'Safar', 'Rabiulawal', 'Rabiulakhir', 'Jamadilawal', 'Jamadilakhir', 'Rejab', 'Syaaban', 'Ramadan', 'Syawal', 'Zulkaedah', 'Zulhijjah'];
 
 export default [
-  /* ---------- Keadaan terkunci (tanpa Premium) ---------- */
-  { kumpulan: K, nama: 'Terkunci: kad kunci, butang Cuba percuma, badan alat tersembunyi', premium: false, langkah: async (t, page) => {
-    await t.buka('#premium');
+  /* ---------- Percuma untuk semua; Premium hanya Tanya AI Fiqh ---------- */
+  { kumpulan: K, nama: 'Semua 14 alat terbuka tanpa Premium, dan Alat ditekan semula menutup alat', premium: false, langkah: async (t, page) => {
+    await t.buka('#alat');
     await t.tunggu('#toolGrid [data-tool="zakat"]');
-    const kunci = await page.$$eval('#toolGrid [data-tool] .tc-name svg.lock', l => l.length);
     const semua = await page.$$eval('#toolGrid [data-tool]', l => l.map(b => b.dataset.tool));
     pasti(semua.length === 14, `Sepatutnya 14 alat dalam grid, dapat ${semua.length}: ${semua.join(', ')}`);
-    pasti(kunci === 14, `Semua 14 alat patut berikon kunci, dapat ${kunci}`);
-    for (const k of ['zakat', 'pngk', 'syariah']) {
+    pasti(!(await page.$('#view-alat svg.lock, #view-alat .locked, [data-goplans]')), 'Masih ada tanda kunci Premium');
+    for (const k of semua) {
       await tekan(page, `#toolGrid [data-tool="${k}"]`);
-      await t.tunggu(`#tool-${k} .locked:not(.hidden)`, 5000);
-      await bolehKlik(page, '#toolBack'); await bolehKlik(page, '#toolTitle');
-      pasti(await kelas(page, `#tool-${k} .tool-body`, 'hidden'), `Badan alat ${k} patut tersembunyi apabila dikunci`);
-      await t.ada(`#tool-${k} .locked [data-goplans]`, /Cuba percuma 1 hari atau langgan Premium/);
-      await t.ada('#toolTitle', /\S/);
+      await t.tunggu(`#tool-${k}:not(.hidden) .tool-body:not(.hidden)`, 5000);
+      await bolehKlik(page, '#toolBack');
       await tekan(page, '#toolBack');
       await t.tunggu('#toolGrid:not(.hidden)', 3000);
     }
-    // init alat tidak dijalankan semasa dikunci
-    pasti(!(await t.teks('#zkOut')).trim(), 'Zakat tidak patut dikira semasa dikunci');
     await tekan(page, '#toolGrid [data-tool="zakat"]');
-    await t.ada('#tool-zakat .locked', /Kira zakat atas saham, kripto dan simpanan/);
-    await tekan(page, '#tool-zakat .locked [data-goplans]');
-    await t.tunggu('#plansBlock:not(.hidden)', 3000);
-    await page.waitForFunction(() => { const r = document.querySelector('#plansBlock').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }, null, { timeout: 5000 });
-    // Jadual perbandingan: harga sebenar pelan (RM6.90 / RM49), jimat dikira daripada harga, had percuma daripada KUOTA
+    await t.tunggu('#tool-zakat:not(.hidden)', 3000);
+    pasti(!(await page.isVisible('#view-alat .al-hab')), 'Hab patut disembunyikan semasa alat dibuka');
+    await page.click('.tabbar [data-nav="alat"]');
+    await t.tunggu('#toolGrid:not(.hidden)', 3000);
+    pasti(await page.isVisible('#view-alat .al-hab'), 'Hab patut kembali');
+  } },
+  { kumpulan: K, nama: 'Premium: satu pelan RM15 sebulan untuk Tanya AI Fiqh dan jadual perbandingan', premium: false, langkah: async (t, page) => {
+    await t.buka('#premium');
+    await t.ada('#planGrid', /RM15.*30 hari.*Tanya AI Fiqh tanpa had soalan/s);
+    pasti((await page.$$('#planGrid .plan')).length === 1, 'Satu pelan sahaja');
+    pasti(!/setahun|tahunan|RM49|RM6\.90/i.test(await t.teks('#plansBlock')), 'Harga atau tempoh lama masih ada');
     const jadual = await page.$$eval('#proBanding table tr', rs => rs.map(r => [...r.children].map(c => c.textContent.replace(/\s+/g, ' ').trim())));
-    pasti(JSON.stringify(jadual[0]) === JSON.stringify(['Ciri', 'Percuma', 'Bulanan', 'Tahunan Jimat 41%']), 'Kepala jadual: ' + JSON.stringify(jadual[0]));
-    pasti(JSON.stringify(jadual[1]) === JSON.stringify(['Harga', 'RM0', 'RM6.90/30 hari', 'RM49/setahunRM4.08 sebulan']), 'Baris harga: ' + JSON.stringify(jadual[1]));
-    const baris = n => jadual.find(r => r[0].startsWith(n)) || [];
-    pasti(!baris('Semak Kertas').length && !baris('Laporan PDF').length, 'Semak Kertas sudah dibuang daripada jadual pelan');
-    pasti(/Percuma untuk semua/.test(baris('AI Coach')[1]), 'Baris AI Coach: ' + JSON.stringify(baris('AI Coach')));
-    pasti(!baris('Buku Nota AI').length && !baris('Kerjaya AI').length, 'Baris Buku Nota AI/Kerjaya AI masih ada');
-    pasti(/^Sehingga 3 amaran$/.test(baris('Amaran harga')[1]), 'Baris amaran: ' + JSON.stringify(baris('Amaran harga')));
-    pasti(baris('Portfolio patuh Syariah')[2] === 'Ya', 'Baris portfolio: ' + JSON.stringify(baris('Portfolio patuh Syariah')));
+    pasti(JSON.stringify(jadual.slice(0, 3)) === JSON.stringify([['Ciri', 'Percuma', 'Premium'], ['Harga', 'RM0', 'RM15/30 hari'], ['Tanya AI Fiqh', '5 soalan bagi setiap akaun', 'Tanpa had']]), 'Jadual: ' + JSON.stringify(jadual.slice(0, 3)));
+    pasti(jadual.slice(3).every(r => r[1] === 'Ya' && r[2] === 'Ya'), 'Ciri lain patut percuma: ' + JSON.stringify(jadual));
   } },
 
   /* ---------- 1. Portfolio ---------- */

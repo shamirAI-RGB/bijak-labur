@@ -1,4 +1,4 @@
-/* SiswaCap Premium: portfolio, simulator DCA, zakat pelaburan, penjana rujukan */
+/* SiswaCap: alat dalam halaman Alat (percuma untuk semua): portfolio, simulator DCA, zakat pelaburan, penjana rujukan */
 (function () {
   const REST = 'https://data-api.binance.vision/api/v3';
   const rm = new Intl.NumberFormat('ms-MY', { style: 'currency', currency: 'MYR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -22,14 +22,14 @@
   /* ---------- Senarai alat ---------- */
   const TOOLS = {};
   const ProTools = window.ProTools = {
-    // meta: { name, plan, icon, desc, pitch, init, html (pilihan, untuk alat yang dibina dalam JS) }
+    // meta: { name, plan (kumpulan dalam grid), icon, desc, init, html (pilihan, untuk alat yang dibina dalam JS) }
     add(key, meta) {
       TOOLS[key] = meta;
       if (meta.html && !$('#tool-' + key)) $('#toolsBlock').insertAdjacentHTML('beforeend', `<div class="tool hidden" id="tool-${key}"><div class="tool-body">${meta.html}</div></div>`);
       if (meta.init) meta.init = once(meta.init);
     },
     show(key) { open(key); $('#toolsBlock').scrollIntoView({ block: 'start' }); },
-    back() { if (!tool || !$('#view-premium').classList.contains('active')) return false; open(null); return true; },
+    back() { if (!tool || !$('#view-alat').classList.contains('active')) return false; open(null); return true; },
     kit: null
   };
   let tool = null;
@@ -37,29 +37,21 @@
   function renderGrid() {
     $('#toolGrid').innerHTML = GROUPS.map(([g, title]) => `<h2 class="grid-title">${title}</h2><div class="tools">${
       Object.entries(TOOLS).filter(([, m]) => m.plan === g).map(([k, m]) => `<button class="tool-card" data-tool="${k}">
-        <span class="sc-ico">${icon(m.icon)}</span><span class="tc-body"><span class="tc-name">${m.name}${Premium.has(m.plan) ? '' : icon('lock', 'ic lock')}</span><span class="tc-desc">${m.desc}</span></span></button>`).join('')}</div>`).join('');
+        <span class="sc-ico">${icon(m.icon)}</span><span class="tc-body"><span class="tc-name">${m.name}</span><span class="tc-desc">${m.desc}</span></span></button>`).join('')}</div>`).join('');
   }
   function open(key) {
     tool = key && TOOLS[key] ? key : null;
+    $('#view-alat').classList.toggle('alat-dibuka', !!tool);
     $('#toolGrid').classList.toggle('hidden', !!tool);
     $('#toolHead').classList.toggle('hidden', !tool);
     Object.keys(TOOLS).forEach(k => $('#tool-' + k).classList.toggle('hidden', k !== tool));
     if (!tool) { renderGrid(); return; }
-    const m = TOOLS[tool], ok = Premium.has(m.plan), el = $('#tool-' + tool);
+    const m = TOOLS[tool];
     $('#toolTitle').textContent = m.name;
-    el.querySelector('.tool-body').classList.toggle('hidden', !ok);
-    let lock = el.querySelector('.locked');
-    if (!ok && !lock) { lock = document.createElement('div'); lock.className = 'card locked'; el.prepend(lock); }
-    if (lock) {
-      lock.classList.toggle('hidden', ok);
-      lock.innerHTML = `<span class="sc-ico">${icon('lock')}</span><div class="sc-body"><p class="sc-sub">${m.pitch}</p>
-        <button class="btn sm" data-goplans>${Premium.native ? 'Lihat pelan' : 'Cuba percuma 1 hari atau langgan Premium'}</button></div>`;
-    }
-    if (ok) { m.init(); if (m.show) m.show(); }
+    m.init(); if (m.show) m.show();
   }
   $('#toolGrid').addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) { open(b.dataset.tool); $('#toolsBlock').scrollIntoView({ block: 'start' }); } });
   $('#toolBack').addEventListener('click', () => open(null));
-  $('#view-premium').addEventListener('click', e => { if (e.target.closest('[data-goplans]')) $('#plansBlock').scrollIntoView({ behavior: 'smooth' }); });
   function once(fn) { let done = false; return () => { if (!done) { done = true; fn(); } }; }
 
   /* ---------- Portfolio ---------- */
@@ -140,7 +132,7 @@
     });
     $('#pfType').dispatchEvent(new Event('change'));
     refreshPrices();
-    setInterval(() => { if (tool === 'portfolio' && document.visibilityState === 'visible' && $('#view-premium').classList.contains('active')) refreshPrices(); }, 30000);
+    setInterval(() => { if (tool === 'portfolio' && document.visibilityState === 'visible' && $('#view-alat').classList.contains('active')) refreshPrices(); }, 30000);
   });
 
   /* ---------- Simulator DCA ---------- */
@@ -329,14 +321,10 @@
     sync();
   });
 
-  ProTools.add('portfolio', { name: 'Portfolio', plan: 'pelabur', icon: 'wallet', init: initPortfolio, desc: 'Nilai dan untung rugi dalam Ringgit',
-    pitch: 'Catat pegangan saham dan kripto anda. Nilai kripto dikemas kini secara langsung dan semuanya ditukar ke Ringgit, supaya anda nampak untung rugi sebenar.' });
-  ProTools.add('dca', { name: 'Simulator DCA', plan: 'pelabur', icon: 'chart', init: initDca, desc: 'Labur tetap setiap bulan sejak 2017',
-    pitch: 'Lihat apa yang berlaku jika anda melabur jumlah tetap setiap bulan, menggunakan harga bulanan sebenar sejak 2017.' });
-  ProTools.add('zakat', { name: 'Zakat pelaburan', plan: 'pelabur', icon: 'moon', init: initZakat, desc: 'Saham, kripto dan simpanan',
-    pitch: 'Kira zakat atas saham, kripto dan simpanan tunai berbanding nisab emas semasa.' });
-  ProTools.add('rujukan', { name: 'Penjana rujukan', plan: 'pelajar', icon: 'quote', init: initRujukan, desc: 'APA 7, MLA 9 dan Harvard',
-    pitch: 'Hasilkan rujukan APA 7, MLA 9 atau Harvard daripada butiran buku, jurnal atau laman web, kemudian salin senarai rujukan yang lengkap.' });
+  ProTools.add('portfolio', { name: 'Portfolio', plan: 'pelabur', icon: 'wallet', init: initPortfolio, desc: 'Nilai dan untung rugi dalam Ringgit' });
+  ProTools.add('dca', { name: 'Simulator DCA', plan: 'pelabur', icon: 'chart', init: initDca, desc: 'Labur tetap setiap bulan sejak 2017' });
+  ProTools.add('zakat', { name: 'Zakat pelaburan', plan: 'pelabur', icon: 'moon', init: initZakat, desc: 'Saham, kripto dan simpanan' });
+  ProTools.add('rujukan', { name: 'Penjana rujukan', plan: 'pelajar', icon: 'quote', init: initRujukan, desc: 'APA 7, MLA 9 dan Harvard' });
   // Pembina medan borang dan simpanan nilai borang untuk alat lain
   const field = (id, label, attrs = '', wide = false) => `<div class="field${wide ? ' wide' : ''}"><label for="${id}">${label}</label><input id="${id}" ${attrs || 'type="number" step="any" min="0" inputmode="decimal"'}></div>`;
   function persist(form, key, onChange) {
@@ -355,9 +343,9 @@
   window.addEventListener('afterprint', () => document.body.classList.remove('printing'));
 
   function paint() {
-    $('#proWrap').classList.toggle('subscribed', !!Premium.plan);
     open(tool);
   }
-  document.addEventListener('premiumchange', paint);
-  document.addEventListener('viewchange', e => { if (e.detail === 'premium') paint(); });
+  // Menekan Alat semasa satu alat terbuka (atau kembali ke halaman ini) memaparkan semula senarai penuh
+  document.addEventListener('viewchange', e => { if (e.detail === 'alat') paint(); });
+  document.addEventListener('click', e => { if (e.target.closest('[data-nav="alat"]') && $('#view-alat').classList.contains('active')) { open(null); scrollTo({ top: 0, behavior: 'smooth' }); } });
 })();

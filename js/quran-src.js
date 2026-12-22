@@ -147,5 +147,18 @@
     } catch (e) { if (e instanceof NotFound) return []; throw e; }
   });
 
-  window.QuranSrc = { list, nama, cari: n => CARI[n] || '', surah, ayah, search, BASMALAH, dropBasmalah, tidy, web: (s, a) => `https://quran.com/${s}${a ? '/' + a : ''}` };
+  /* Papar satu ayat penuh (Arab dan terjemahan Basmeih) dalam el. Teks sentiasa daripada sumber, tidak pernah ditulis semula;
+     jika tidak dapat dimuat, hanya rujukan dan pautan dipaparkan. */
+  async function papar(el, ref) {
+    const [s, a] = ref.split(':').map(Number), rujuk = `Surah ${nama(s)}, ayat ${a}`, pautan = `<a class="link-btn" href="#ibadah/quran/${s}/${a}">Baca dalam Al-Quran</a>`;
+    el.dataset.ayat = ref;
+    el.innerHTML = `<p class="ref">${esc(rujuk)}</p>`;
+    try {
+      const [d] = await kept('ayat-' + ref, async () => [await ayah(ref)])();
+      if (el.dataset.ayat !== ref) return;
+      el.innerHTML = `<p class="ar" lang="ar" dir="rtl">${esc(d.ar)}</p><p class="tr">${esc(d.ms)}</p><p class="ref">${esc(rujuk)} · Tafsir Pimpinan Ar-Rahman</p>${pautan}`;
+    } catch { if (el.dataset.ayat === ref) el.innerHTML = `<p class="ref">${esc(rujuk)}</p><p class="muted small">Teks ayat memerlukan internet kali pertama.</p>${pautan}`; }
+  }
+
+  window.QuranSrc = { papar, list, nama, cari: n => CARI[n] || '', surah, ayah, search, BASMALAH, dropBasmalah, tidy, web: (s, a) => `https://quran.com/${s}${a ? '/' + a : ''}` };
 })();

@@ -1,8 +1,21 @@
-/* SiswaCap: halaman Pelajar UiTM / Pelajar Halal, butang kecil dan kaki laman berlajur (asalnya dikongsi dengan Alat Pelajar, yang sudah dibuang) */
-[data-view="uitm"] #view-uitm, [data-view="pelajar-halal"] #view-pelajar-halal { display: block; }
+/* SiswaCap: halaman Alat, E-mel pelajar dan Pelajar Halal, butang kecil dan kaki laman berlajur (asalnya dikongsi dengan Alat Pelajar, yang sudah dibuang) */
+[data-view="alat"] #view-alat, [data-view="emel"] #view-emel, [data-view="pelajar-halal"] #view-pelajar-halal { display: block; }
 
 .al-lain { display: grid; gap: 10px; margin-bottom: 18px; }
 @media (min-width: 900px) { .al-lain { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.al-tajuk { margin: 26px 0 10px; }
+#view-alat.alat-dibuka .al-hab { display: none; }
+
+/* ---------- E-mel pelajar ---------- */
+.em-senarai { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 12px; }
+@media (min-width: 700px) { .em-senarai { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .em-senarai { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.em-uni { display: flex; flex-direction: column; margin: 0; }
+.em-uni h2 { margin: 0; font-size: 1.15rem; }
+.em-uni p { margin: 2px 0 0; }
+.em-uni .em-domain { margin-top: 10px; font-weight: 700; overflow-wrap: anywhere; }
+.em-uni .actions { margin-top: auto; padding-top: 14px; }
 
 .btn.sm { padding: 7px 12px; font-size: .85rem; }
 .btn.sm .ic { width: 15px; height: 15px; }

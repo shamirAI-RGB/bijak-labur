@@ -1,4 +1,4 @@
-/* SiswaCap Premium: pelan, percubaan 1 hari (web) atau 3 hari (kedai app), bayaran web (ToyyibPay) dan langganan app (Google Play / App Store).
+/* SiswaCap Premium (Tanya AI Fiqh tanpa had): pelan, percubaan 1 hari (web) atau 3 hari (kedai app), bayaran web (ToyyibPay) dan langganan app (Google Play / App Store).
    Premium terikat pada akaun dan peranti aktif (js/akaun.js). Tetamu tidak mendapat Premium. */
 const Premium = (function () {
   // true selepas ToyyibPay disediakan pada pelayan. URL pelayan ditetapkan dalam js/akaun.js (API).
@@ -14,19 +14,17 @@ const Premium = (function () {
   const PLANS = {
     pelajar: { name: 'Pelajar', m1: 5, y1: 39, old: true, feats: [] },
     pelabur: { name: 'Pelabur', m1: 12, y1: 89, old: true, feats: [] },
-    lengkap: { name: 'Premium', m1: 6.9, y1: 49, blurb: 'Untuk pelajar dan pelabur. Semua ciri percuma kekal percuma.',
-      feats: ['Amaran harga tanpa had, amaran naik atau turun %, dan amaran status Syariah',
-        'Portfolio patuh Syariah: status setiap pegangan, tarikh haul zakat dan pembersihan dividen', 'Tanya AI Fiqh tanpa had harian',
-        'Alat pelajar: rujukan APA/MLA/Harvard, PNGK, muka depan, bandingkan draf', 'Alat pelabur: DCA, saiz posisi, jurnal, kos Bursa, dividen, matlamat, zakat'] }
+    lengkap: { name: 'Premium', m1: 15, blurb: 'Untuk anda yang kerap bertanya. Bahagian lain SiswaCap percuma untuk semua.',
+      feats: ['Tanya AI Fiqh tanpa had soalan', 'Jawapan bersama muka surat kitab, fatwa dan hadis', 'Senarai rujukan APA 7 siap disalin'] }
   };
   const FOR_SALE = Object.keys(PLANS).filter(k => !PLANS[k].old);
-  // Had harian percuma (dikira dalam peranti, waktu Malaysia). Premium tiada had.
-  const KUOTA = { tanya: [5, 'soalan Tanya AI'] };
-  const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date());
-  const used = () => { const u = store.get('kuota', {}); return u.d === today() ? u : { d: today() }; };
+  // Soalan Tanya AI percuma bagi setiap akaun, secara keseluruhan. Dikira oleh pelayan (HAD_AKAUN dalam worker-fiqh/src/kuota.js).
+  const HAD_TANYA = 5;
   const rmFmt = v => 'RM' + (v % 1 ? v.toFixed(2) : v);
-  const PERIOD = { m1: '30 hari', y1: 'setahun' };
-  const PERIOD_STORE = { m1: 'bulan', y1: 'tahun' };
+  // Hanya bulanan dijual (RM15, arahan pemilik 22 Dis 2026). Lesen dan langganan tahunan lama masih diiktiraf.
+  const PERIOD = { m1: '30 hari' };
+  const PERIOD_STORE = { m1: 'bulan' };
+  const period = 'm1';
 
   /* Langganan app: ID produk yang perlu dicipta dalam Play Console dan App Store Connect */
   const PLATFORM = Native ? Native.getPlatform() : 'web';
@@ -43,6 +41,8 @@ const Premium = (function () {
   let products = {};         // products[plan][period] = { priceString, trial, ... }
   // Percuma semasa pelancaran: selagi bayaran belum dibuka (web: ToyyibPay, app: produk kedai),
   // semua alat Premium dibuka untuk semua orang tanpa akaun. Tukar ke false untuk mengunci semula.
+  // Premium hanya membuka had Tanya AI Fiqh; alat dan amaran harga percuma untuk semua.
+  // Tanya AI tidak termasuk dalam pelancaran percuma: pelayan memerlukan log masuk dan mengira 5 soalan bagi setiap akaun.
   const LAUNCH_FREE = true;
   const launchFree = () => LAUNCH_FREE && (isNative ? Object.keys(products).length === 0 : !PAY_API);
   const now = () => Date.now() / 1000;
@@ -88,39 +88,25 @@ const Premium = (function () {
       location.hash = '#premium';
       return false;
     },
-    // Had harian percuma: boleh(k) sebelum memanggil, catat(k) selepas berjaya
-    baki(k) { return this.plan ? Infinity : Math.max(0, KUOTA[k][0] - (used()[k] || 0)); },
-    boleh(k) {
-      if (this.baki(k) > 0) return true;
-      toast(`Had percuma ${KUOTA[k][0]} ${KUOTA[k][1]} sehari sudah dicapai. Cuba lagi esok, atau naik taraf ke Premium untuk tanpa had.`, 5000);
-      return false;
-    },
-    catat(k) {
-      if (this.plan) return;
-      const u = used(); u[k] = (u[k] || 0) + 1; store.set('kuota', u);
-      const left = KUOTA[k][0] - u[k];
-      if (left <= 1) toast(left ? `Baki 1 ${KUOTA[k][1]} percuma hari ini.` : `Itu ${KUOTA[k][1]} percuma terakhir hari ini.`, 3500);
-    },
-    KUOTA,
+    HAD_TANYA,
     PLANS
   };
 
   function announce() { document.dispatchEvent(new CustomEvent('premiumchange')); render(); }
 
   /* ---------- Paparan ---------- */
-  let period = 'y1';
   // Web: percubaan sentiasa ada, jadi Premium dipaparkan walaupun bayaran belum dibuka
   const salesOpen = () => isNative ? Object.keys(products).length > 0 : true;
 
   function statusHTML() {
     const p = api.plan; if (!p) return '';
-    if (launchFree()) return `<span class="sc-ico">${icon('check')}</span><div class="sc-body"><div class="sc-title">Percuma semasa pelancaran</div><div class="sc-sub">Semua alat Premium dibuka untuk semua orang. Tiada akaun atau bayaran diperlukan buat masa ini.</div></div>`;
+    if (launchFree()) return `<span class="sc-ico">${icon('check')}</span><div class="sc-body"><div class="sc-title">Percuma semasa pelancaran</div><div class="sc-sub">Semua bahagian percuma buat masa ini. Tanya AI Fiqh memerlukan log masuk, dengan ${HAD_TANYA} soalan bagi setiap akaun.</div></div>`;
     let sub;
     if (isNative && !storePlans.length) sub = `Dibeli melalui laman web, sah hingga ${dateMs(lic.e || lic.x)}.`;
     else if (isNative) sub = storeTrial ? 'Dalam tempoh percubaan percuma. Urus atau batal dalam tetapan langganan.' : 'Langganan aktif. Urus atau batal dalam tetapan langganan.';
     else if (api.trialing) {
       const left = (lic.e || lic.x) - now(), d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600);
-      sub = `Percubaan percuma: tinggal ${d ? d + ' hari ' : ''}${h} jam. Pilih pelan di bawah untuk terus menggunakan alat ini.`;
+      sub = `Percubaan percuma: tinggal ${d ? d + ' hari ' : ''}${h} jam. Langgan di bawah untuk terus bertanya tanpa had.`;
     } else sub = `Sah hingga ${dateMs(lic.e || lic.x)}. Kod bil ${esc(lic.b || '')}`;
     return `<span class="sc-ico">${icon('check')}</span><div class="sc-body"><div class="sc-title">${api.trialing ? 'Percubaan Premium aktif' : `Pelan ${PLANS[p].name} aktif`}</div><div class="sc-sub">${sub}</div></div>`;
   }
@@ -133,52 +119,44 @@ const Premium = (function () {
       return `<div class="plan-price"><span class="num">${esc(pr.priceString)}</span><span class="muted">/${PERIOD_STORE[period]}</span></div>
         <div class="plan-per">${pr.trial ? `Percuma ${STORE_TRIAL_DAYS} hari, kemudian ${esc(pr.priceString)} se${PERIOD_STORE[period]}` : 'Diperbaharui secara automatik, batal bila-bila masa'}</div>`;
     }
-    const price = pl[period], saving = Math.round((1 - pl.y1 / (pl.m1 * 12)) * 100);
+    const price = pl[period];
     return `<div class="plan-price"><span class="num">${rmFmt(price)}</span><span class="muted">/${PERIOD[period]}</span></div>
-      <div class="plan-per">${period === 'y1' ? `RM${(price / 12).toFixed(2)} sebulan, jimat ${saving}%` : 'Bayar sekali, tiada caj automatik'}</div>`;
+      <div class="plan-per">Bayar sekali untuk 30 hari, tiada caj automatik</div>`;
   }
 
-  /* Jadual perbandingan Percuma, Bulanan dan Tahunan. Had percuma diambil daripada KUOTA supaya sentiasa sama dengan had sebenar. */
+  /* Jadual perbandingan Percuma dan Premium. Had percuma diambil daripada HAD_TANYA. */
   function bandingHTML() {
-    const pl = PLANS.lengkap, ya = `${icon('check')}<span class="sr-only">Ya</span>`, tiada = '<span aria-hidden="true">–</span><span class="sr-only">Tiada</span>';
-    const harga = per => {
-      if (isNative) { const pr = products.lengkap && products.lengkap[per]; return pr && pr.priceString ? esc(pr.priceString) : '–'; }
-      return `${rmFmt(pl[per])}<small>/${PERIOD[per]}</small>`;
-    };
-    const jimat = Math.round((1 - pl.y1 / (pl.m1 * 12)) * 100);
-    const had = k => `${KUOTA[k][0]} ${KUOTA[k][1]} sehari`;
-    const tanpaHad = 'Tanpa had';
-    // [ciri, percuma, premium] — Premium sama untuk bulanan dan tahunan
+    const ya = `${icon('check')}<span class="sr-only">Ya</span>`, pr = products.lengkap && products.lengkap.m1;
+    const harga = isNative ? (pr && pr.priceString ? esc(pr.priceString) : '–') : `${rmFmt(PLANS.lengkap.m1)}<small>/${PERIOD.m1}</small>`;
     const BARIS = [
-      ['AI Coach Belajar Melabur', `${ya} Percuma untuk semua`, ya],
-      ['Tanya AI Fiqh', had('tanya'), tanpaHad],
-      // Had amaran percuma: FREE_ALERTS dalam js/market.js
-      ['Amaran harga', 'Sehingga 3 amaran', 'Tanpa had, termasuk amaran naik atau turun % dan amaran status Syariah'],
-      ['Portfolio patuh Syariah: status pegangan, haul zakat, pembersihan dividen', tiada, ya]
+      ['Tanya AI Fiqh', `${HAD_TANYA} soalan bagi setiap akaun`, 'Tanpa had'],
+      ['Waktu solat, azan, Al-Quran dan alat ibadah', ya, ya],
+      ['Pasaran, amaran harga dan status Syariah', ya, ya],
+      ['Portfolio, zakat, jadual kelas dan semua alat', ya, ya]
     ];
-    return `<div class="card pr-banding-wrap"><h3>Bandingkan pelan</h3>
+    return `<div class="card pr-banding-wrap"><h3>Percuma dan Premium</h3>
       <div class="pr-banding-skrol"><table class="pr-banding">
-        <thead><tr><th scope="col">Ciri</th><th scope="col">Percuma</th><th scope="col">Bulanan</th><th scope="col">Tahunan${isNative ? '' : ` <span class="pr-jimat">Jimat ${jimat}%</span>`}</th></tr></thead>
+        <thead><tr><th scope="col">Ciri</th><th scope="col">Percuma</th><th scope="col">Premium</th></tr></thead>
         <tbody>
-          <tr class="pr-harga"><th scope="row">Harga</th><td>RM0</td><td>${harga('m1')}</td><td>${harga('y1')}${isNative ? '' : `<small class="pr-sebulan">RM${(pl.y1 / 12).toFixed(2)} sebulan</small>`}</td></tr>
-          ${BARIS.map(([c, f, p]) => `<tr><th scope="row">${c}</th><td>${f}</td><td>${p}</td><td>${p}</td></tr>`).join('')}
+          <tr class="pr-harga"><th scope="row">Harga</th><td>RM0</td><td>${harga}</td></tr>
+          ${BARIS.map(([c, f, p]) => `<tr><th scope="row">${c}</th><td>${f}</td><td>${p}</td></tr>`).join('')}
         </tbody>
       </table></div>
-      <p class="muted small">${isNative ? 'Harga mengikut kedai app anda dan diperbaharui secara automatik.' : 'Bulanan dan Tahunan dibayar sekali, tiada caj automatik.'} Semua ciri percuma lain kekal percuma.</p></div>`;
+      <p class="muted small">${isNative ? 'Harga mengikut kedai app anda dan diperbaharui secara automatik.' : 'Dibayar sekali untuk 30 hari, tiada caj automatik.'}</p></div>`;
   }
 
-  const LEAD = { normal: '', launch: 'Alat untuk melabur dengan lebih teratur dan menyiapkan tugasan dengan lebih kemas. Percuma untuk semua semasa pelancaran.' };
+  const LEAD = { normal: '', launch: 'Semua bahagian percuma semasa pelancaran. Log masuk untuk bertanya kepada Tanya AI Fiqh.' };
   function render() {
     const p = api.plan, open = salesOpen() || !!p, free = launchFree();
     $$('[data-premium-entry]').forEach(el => el.classList.toggle('hidden', !open));
     const lead = $('#view-premium .lead'), sub = $('[data-premium-sub]');
     if (lead) { LEAD.normal = LEAD.normal || lead.textContent; lead.textContent = free ? LEAD.launch : LEAD.normal; }
-    if (sub) { sub.dataset.normal = sub.dataset.normal || sub.textContent; sub.textContent = free ? 'Semua alat Premium percuma semasa pelancaran' : sub.dataset.normal; }
+    if (sub) { sub.dataset.normal = sub.dataset.normal || sub.textContent; sub.textContent = free ? 'Percuma semasa pelancaran' : sub.dataset.normal; }
 
     $('#proStatus').innerHTML = statusHTML();
     $('#proStatus').classList.toggle('hidden', !p);
     $('#plansBlock').classList.toggle('hidden', free || (p === 'lengkap' && !api.trialing && !isNative));
-    $('#plansTitle').textContent = p && !api.trialing ? 'Naik taraf atau sambung' : 'Pilih pelan';
+    $('#plansTitle').textContent = p && !api.trialing ? 'Sambung pelan' : 'Pelan';
 
     // Kad akaun untuk tetamu, dan kad percubaan (sekali bagi setiap akaun)
     const guest = $('#proGuest');
@@ -186,19 +164,17 @@ const Premium = (function () {
       guest.classList.toggle('hidden', Akaun.active || free);
       $('#proGuestText').textContent = !Akaun.enabled ? 'Log masuk akan dibuka tidak lama lagi. Premium dan percubaan percuma 1 hari memerlukan akaun.'
         : Akaun.user ? 'Lengkapkan log masuk akaun anda untuk menggunakan Premium pada peranti ini.'
-        : 'Log masuk atau daftar dengan Google atau e-mel. Tetamu boleh menggunakan semua ciri percuma, tetapi tidak Premium.';
+        : 'Log masuk atau daftar dengan Google, Facebook atau e-mel untuk ' + HAD_TANYA + ' soalan Tanya AI Fiqh percuma. Bahagian lain boleh digunakan tanpa akaun.';
       $('#proGuestGo').classList.toggle('hidden', !Akaun.enabled);
     }
     const canTrial = !isNative && Akaun.active && Akaun.info.trialUsed === false && !validLic();
     if ($('#trialCard')) $('#trialCard').classList.toggle('hidden', !canTrial);
 
-    $('#periodSeg').innerHTML = Object.keys(PERIOD).map(k =>
-      `<button class="seg ${k === period ? 'active' : ''}" data-period="${k}" role="tab" aria-selected="${k === period}">${k === 'y1' ? (isNative ? 'Tahunan' : 'Setahun') : (isNative ? 'Bulanan' : '30 hari')}</button>`).join('');
     $('#planGrid').innerHTML = FOR_SALE.map(k => [k, PLANS[k]]).map(([k, pl]) => {
       const cur = p === k && !api.trialing, pr = isNative && products[k] && products[k][period];
       const label = isNative ? (cur ? 'Langganan aktif' : pr && pr.trial ? `Cuba percuma ${STORE_TRIAL_DAYS} hari` : 'Langgan') : !PAY_API ? 'Bayaran dibuka tidak lama lagi' : !Akaun.active ? 'Log masuk untuk membeli' : (cur ? 'Sambung' : 'Langgan ' + pl.name);
       return `<article class="plan ${k === 'lengkap' ? 'featured' : ''}">
-        <header><h3>${pl.name}</h3>${k === 'lengkap' ? '<span class="plan-tag">Satu pelan, semua ciri</span>' : ''}</header>
+        <header><h3>${pl.name}</h3>${k === 'lengkap' ? '<span class="plan-tag">Tanya AI Fiqh</span>' : ''}</header>
         <p class="muted small">${pl.blurb}</p>
         ${priceHTML(k)}
         <ul class="plan-feats">${pl.feats.map(f => `<li>${icon('check')}<span>${f}</span></li>`).join('')}</ul>
@@ -224,7 +200,7 @@ const Premium = (function () {
       products = {};
       const plans = FOR_SALE;
       if (PLATFORM === 'ios') {
-        const ids = plans.flatMap(p => ['m1', 'y1'].map(per => IOS_ID(p, per)));
+        const ids = plans.flatMap(p => Object.keys(PERIOD).map(per => IOS_ID(p, per)));
         const { products: list } = await IAP.getProducts({ productIdentifiers: ids, productType: 'subs' });
         list.forEach(pr => {
           const m = pr.identifier.match(/^bl\.(\w+)\.(bulanan|tahunan)$/); if (!m) return;
@@ -350,7 +326,6 @@ const Premium = (function () {
   }
 
   /* ---------- Peristiwa ---------- */
-  $('#periodSeg').addEventListener('click', e => { const b = e.target.closest('[data-period]'); if (b) { period = b.dataset.period; render(); } });
   $('#planGrid').addEventListener('click', e => { const b = e.target.closest('[data-buy]'); if (b) isNative ? buyNative(b.dataset.buy) : openCheckout(b.dataset.buy); });
   $('#trialGo').addEventListener('click', async () => {
     if (!Akaun.active) { Akaun.open(); return; }
@@ -360,8 +335,8 @@ const Premium = (function () {
       lic = await verify(d.licence);
       Akaun.info.trialUsed = true;
       announce();
-      toast('Percubaan Premium aktif selama 1 hari (24 jam). Semua ciri Premium kini dibuka.', 4500);
-      $('#toolsBlock').scrollIntoView({ behavior: 'smooth' });
+      toast('Percubaan aktif selama 1 hari (24 jam). Tanya AI Fiqh kini tanpa had.', 4500);
+      location.hash = '#ibadah/fiqh/tanya';
     } catch (e) { toast(e.message, 4500); if (e.data && e.data.code === 'used') { Akaun.info.trialUsed = true; render(); } }
     b.disabled = false;
   });

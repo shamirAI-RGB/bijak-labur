@@ -74,8 +74,21 @@ function penjana(body) {
 export const panggilanAI = [];
 // Gambar PNG 8x8 (biru) untuk Studio Gambar: pengganti FLUX Workers AI
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGNQTX6NFTEMLQkADGRcwcht3uAAAAAASUVORK5CYII=';
+// Tanya AI memerlukan log masuk: halaman yang menggunakan logMasuk() mendapat token bagi akaun ini (diset semula setiap halaman)
+export const TANYA = { token: '', kosongkan() {} };
+export const FIREBASE_PALSU = token => `window.firebase = (() => {
+  const user = { uid: 'uji-u1', displayName: 'Ali Bin Abu', email: 'ali@contoh.my', phoneNumber: '', providerData: [{ providerId: 'password' }], getIdToken: async () => '${token}' };
+  const auth = { languageCode: '', currentUser: user, getRedirectResult: async () => null, onAuthStateChanged(cb) { setTimeout(() => cb(user), 0); return () => {}; }, signOut: async () => {} };
+  return { initializeApp() {}, auth: Object.assign(() => auth, { GoogleAuthProvider: class {}, FacebookAuthProvider: class {}, EmailAuthProvider: { credential() {} } }) };
+})();`;
+export async function logMasuk(page, token = 'token-uji') {
+  await page.route('**/js/vendor/firebase-app-compat.js', r => r.fulfill({ contentType: 'text/javascript', body: FIREBASE_PALSU(token) }));
+  await page.route('**/js/vendor/firebase-auth-compat.js', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
+}
 async function workerFiqh(origin, tambahan = {}) {
   const { default: worker } = await import(join(ROOT, 'worker-fiqh', 'src', 'app.js'));
+  const akaun = await (await import(join(ROOT, 'worker-fiqh', 'uji-akaun.mjs'))).akaunUji();
+  TANYA.token = await akaun.token('uji-u1'); TANYA.kosongkan = akaun.kosongkan;
   const asal = globalThis.fetch;
   // Hanya panggilan ke model AI dipintas; selebihnya (jika ada) ditolak supaya tiada rangkaian sebenar digunakan
   globalThis.fetch = async (u, init = {}) => {
@@ -89,7 +102,7 @@ async function workerFiqh(origin, tambahan = {}) {
     return new Response('{}', { status: 503 });
   };
   const AI = { run: async model => /flux/i.test(model) ? { image: PNG } : { response: '{}' } };
-  const env = { GEMINI_API_KEY: 'uji', ALLOWED_ORIGINS: origin, AI, ...tambahan };
+  const env = { GEMINI_API_KEY: 'uji', ALLOWED_ORIGINS: origin, AI, KUOTA: akaun.KUOTA, FIREBASE_PROJECT_ID: 'bijak-labur', ...tambahan };
   return { fetch: req => worker.fetch(req, env, { waitUntil() {} }), pulih: () => { globalThis.fetch = asal; } };
 }
 

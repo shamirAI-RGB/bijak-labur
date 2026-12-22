@@ -87,13 +87,17 @@ function paintThemeIcon() {
 })();
 
 /* Navigasi berasaskan hash */
-const VIEWS = ['utama', 'belajar', 'pasaran', 'solat', 'ibadah', 'jadual', 'nota', 'komuniti', 'premium', 'soalan', 'halal', 'uitm', 'pelajar-halal', 'demo'];
+const VIEWS = ['utama', 'pasaran', 'solat', 'ibadah', 'alat', 'jadual', 'emel', 'nota', 'komuniti', 'premium', 'soalan', 'halal', 'pelajar-halal', 'demo'];
+// Halaman tanpa ikon sendiri dalam bar bawah menyalakan ikon induknya, supaya pengguna tahu di mana mereka berada
+const INDUK = { jadual: 'alat', emel: 'alat', nota: 'alat', halal: 'alat', 'pelajar-halal': 'alat', komuniti: 'alat', demo: 'pasaran', premium: 'tanya' };
 let currentView = null, currentHash = null;
 function route() {
   // Hash boleh mempunyai sub-laluan, cth. #ibadah/quran/36
   const v = (location.hash || '#utama').slice(1).split('/')[0];
-  // #alat (Alat Pelajar) sudah dibuang: pautan lama dibawa ke Pelajar UiTM
-  const name = VIEWS.includes(v) ? v : v === 'alat' ? 'uitm' : 'utama';
+  // Pautan lama: #uitm kini Jadual (semua universiti); halaman yang sudah dibuang (cth. #belajar) dibawa ke Utama
+  const name = VIEWS.includes(v) ? v : v === 'uitm' ? 'jadual' : 'utama';
+  // Tanya AI Fiqh ialah sub-halaman Ibadah tetapi mempunyai ikon sendiri dalam navigasi
+  const nav = /^#ibadah\/fiqh\/tanya/.test(location.hash) ? 'tanya' : name;
   if (location.hash === currentHash && name === currentView) return;
   const tukarHalaman = name !== currentView && currentView !== null;
   currentView = name; currentHash = location.hash;
@@ -105,7 +109,7 @@ function route() {
     $$('details.nav-more[open]').forEach(d => { d.open = false; });
     $$('#bahasaPop:not([hidden]), #mainMenu:not([hidden])').forEach(m => { m.hidden = true; });
     $$('#bahasaBtn[aria-expanded="true"], #menuBtn[aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
-    $$('[data-nav]').forEach(a => { const on = a.dataset.nav === name; a.classList.toggle('active', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+    $$('[data-nav]').forEach(a => { const on = a.dataset.nav === nav || (!!a.closest('.tabbar') && a.dataset.nav === INDUK[nav]); a.classList.toggle('active', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
     // Terus ke atas tanpa tatal lancar (html { scroll-behavior: smooth } melambatkan dan boleh terhenti di tengah semasa peralihan)
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     document.dispatchEvent(new CustomEvent('viewchange', { detail: name }));

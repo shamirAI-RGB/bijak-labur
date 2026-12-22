@@ -81,8 +81,8 @@
   /* ---------- Enjin suara: setiap bahasa ada senarai ganti. Bahasa Melayu tidak sekali-kali
      beralih ke suara Bahasa Indonesia (sebutan dan perkataan berbeza). ---------- */
   const LANGS = [
-    { k: 'ms', name: 'Bahasa Melayu', chain: ['ms-MY', 'ms', 'ms-SG', 'ms-BN'], sample: 'Selamat datang ke SiswaCap. Mari belajar melabur dengan bijak.', soft: true },
-    { k: 'en', name: 'English', chain: ['en-GB', 'en-MY', 'en-US', 'en-AU', 'en-IN', 'en'], sample: 'Welcome to SiswaCap. Let us learn to invest wisely.', soft: true },
+    { k: 'ms', name: 'Bahasa Melayu', chain: ['ms-MY', 'ms', 'ms-SG', 'ms-BN'], sample: 'Selamat datang ke SiswaCap. Semoga hari anda dipermudahkan.', soft: true },
+    { k: 'en', name: 'English', chain: ['en-GB', 'en-MY', 'en-US', 'en-AU', 'en-IN', 'en'], sample: 'Welcome to SiswaCap. May your day go well.', soft: true },
     { k: 'zh', name: '中文 (华语)', chain: ['zh-CN', 'cmn-CN', 'zh-SG', 'cmn-Hans-CN', 'zh-TW', 'cmn-TW', 'zh-HK', 'yue-HK', 'zh'], sample: '欢迎来到 SiswaCap。我们一起学习投资。' },
     { k: 'ta', name: 'தமிழ்', chain: ['ta-IN', 'ta-MY', 'ta-SG', 'ta-LK', 'ta'], sample: 'பிஜாக் லாபூருக்கு வரவேற்கிறோம். முதலீடு செய்யக் கற்போம்.' },
     { k: 'ar', name: 'العربية', chain: ['ar-SA', 'ar-001', 'ar-AE', 'ar-EG', 'ar-XA', 'ar'], sample: 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ' }

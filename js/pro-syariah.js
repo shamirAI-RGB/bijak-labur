@@ -1,4 +1,4 @@
-/* SiswaCap Premium: portfolio patuh Syariah (status setiap pegangan, pembersihan dividen, tarikh haul zakat)
+/* SiswaCap: portfolio patuh Syariah (status setiap pegangan, pembersihan dividen, tarikh haul zakat)
    dan peringatan (haul, senarai Syariah SC Mei dan November). Data disimpan dalam peranti ini sahaja. */
 (function () {
   const { fmtRM, field, FX, portfolio, valueOf, refreshPrices } = ProTools.kit;
@@ -6,7 +6,6 @@
   const HIJRI_M = ['Muharram', 'Safar', 'Rabiulawal', 'Rabiulakhir', 'Jamadilawal', 'Jamadilakhir', 'Rejab', 'Syaaban', 'Ramadan', 'Syawal', 'Zulkaedah', 'Zulhijjah'];
   const SC_SAHAM = 'https://www.sc.com.my/development/icm/shariah/list-of-shariah-compliant-securities-by-the-shariah-advisory-council';
   const LABEL = { patuh: 'Patuh Syariah', tidak: 'Tidak patuh', ragu: 'Diragui', belum: 'Belum disaring' };
-  const isPro = () => typeof Premium !== 'undefined' && !!Premium.plan;
 
   // meta[`type:SYM`] = { st, div, nisbah } ; st hanya untuk saham (kripto ikut senarai MPS SC dalam Pasaran)
   let meta = store.get('pfSyariah', {});
@@ -99,18 +98,17 @@
     const at = new Date(d.getTime() - 7 * DAY);
     const id = 7300001;
     LN.cancel({ notifications: [{ id }] }).catch(() => {}).then(() => {
-      if (!isPro() || !cfg.ingatHaul || at.getTime() < Date.now()) return;
+      if (!cfg.ingatHaul || at.getTime() < Date.now()) return;
       LN.schedule({ notifications: [{ id, title: 'Haul zakat pelaburan minggu depan', body: `Haul anda jatuh pada ${hStr(hijri(d))} (${gFmt.format(d)}). Semak nilai portfolio dan nisab dalam SiswaCap.`, schedule: { at } }] }).catch(() => {});
     });
   }
   function remind() {
-    if (!isPro()) return;
     const seen = store.get('pfSyariahIngat', {}), now = new Date();
     const d = nextHaul(cfg.haul);
     if (d) scheduleNative(d);
     if (cfg.ingatHaul && d) {
       const left = (d.getTime() - now.getTime()) / DAY, tag = d.toISOString().slice(0, 10);
-      if (left <= 7 && seen.haul !== tag) { Notify.show('Haul zakat pelaburan hampir tiba', `${hStr(hijri(d))} (${gFmt.format(d)}). Kira zakat anda dalam SiswaCap Premium.`); seen.haul = tag; }
+      if (left <= 7 && seen.haul !== tag) { Notify.show('Haul zakat pelaburan hampir tiba', `${hStr(hijri(d))} (${gFmt.format(d)}). Kira zakat anda dalam SiswaCap.`); seen.haul = tag; }
     }
     // Senarai saham patuh Syariah SC dikemas kini pada hujung Mei dan hujung November
     if (cfg.ingatSC && portfolio().some(h => h.type === 'stock')) {
@@ -127,7 +125,6 @@
   /* ---------- Alat ---------- */
   ProTools.add('syariah', {
     name: 'Portfolio patuh Syariah', plan: 'pelabur', icon: 'moon', desc: 'Status Syariah, haul zakat, pembersihan dividen',
-    pitch: 'Lihat berapa peratus portfolio anda patuh Syariah, kira dividen yang perlu dibersihkan, dan dapatkan tarikh haul zakat dalam kalendar Hijri berserta peringatan.',
     html: `<div class="stat-row three" id="sySummary"></div>
       <div class="card"><h3>Setiap pegangan</h3><div class="list pf-list" id="syTable"></div><div id="syWarn"></div>
         <p class="source">Status kripto mengikut senarai Majlis Penasihat Syariah SC (sama seperti di Pasaran). Status saham Bursa anda pilih sendiri berdasarkan <a href="${SC_SAHAM}" target="_blank" rel="noopener">senarai sekuriti patuh Syariah SC</a> terkini (dikemas kini Mei dan November).</p></div>
@@ -175,5 +172,5 @@
   });
 
   document.addEventListener('premiumchange', remind);
-  document.addEventListener('viewchange', e => { if (e.detail === 'premium' && !$('#tool-syariah').classList.contains('hidden')) render(); });
+  document.addEventListener('viewchange', e => { if (e.detail === 'alat' && !$('#tool-syariah').classList.contains('hidden')) render(); });
 })();

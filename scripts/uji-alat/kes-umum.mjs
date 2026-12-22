@@ -1,9 +1,10 @@
 /* SiswaCap: ujian hujung ke hujung kumpulan Umum.
-   Pasaran (kripto, saham, saringan Syariah, buku pesanan, amaran harga), Belajar (Akademi, pelajaran, kalkulator, kuiz),
-   Jadual UiTM dan Studio Skrin Kunci, peta (peta.html), Komuniti, Ruang soalan, menu titik tiga,
+   Pasaran (kripto, saham, saringan Syariah, buku pesanan, amaran harga),
+   Jadual UiTM dan Studio Skrin Kunci, Komuniti, Ruang soalan, menu titik tiga,
    palet arahan dan halaman utama (pentas Sinema, pameran).
    Semua WebSocket dipalsukan (tiada rangkaian sebenar) dan GPS dipalsukan supaya keputusan sentiasa sama.
    Jalankan: NODE_PATH=$(npm root -g) node scripts/uji-alat/jalan.mjs umum */
+import { logMasuk } from './harness.mjs';
 import { readFile } from 'node:fs/promises';
 import { crc32 } from 'node:zlib';
 
@@ -116,6 +117,9 @@ const JD_PELAJAR = { items: [
 ], dates: [] };
 const jadualApi = u => {
   const url = new URL(u), q = url.searchParams, p = url.pathname;
+  if (p === '/uiam/kuliyyah') return [{ id: 'KICT', text: 'KULLIYYAH OF ICT' }, { id: 'KENMS', text: 'KULLIYYAH OF ECONOMICS' }];
+  if (p === '/uiam/kumpulan') return q.get('course') === 'BICS1301' && q.get('kuly') === 'KICT'
+    ? [{ course: 'BICS 1301', name: 'ELEMENTS OF PROGRAMMING', group: '1', slots: [sl(1, 510, 590, 'ICT LAB 1'), sl(3, 510, 590, 'ICT LAB 1')] }] : jsonRes(404, { error: 'Kursus ini tiada dalam jadual UIAM.' });
   if (p === '/campuses') return JD.campuses;
   if (p === '/faculties') return JD.faculties;
   if (p === '/courses') return q.get('campus') === 'B' && q.get('faculty') === 'CS' ? JD.courses : [];
@@ -180,16 +184,6 @@ const kmApi = (u, req) => {
   }
 };
 // Firebase palsu (pengguna sudah log masuk dengan e-mel), dihidang sebagai js/vendor/firebase-*-compat.js
-const FIREBASE_PALSU = `window.firebase = (() => {
-  const user = { uid: 'uji-u1', displayName: 'Ali Bin Abu', email: 'ali@contoh.my', phoneNumber: '', providerData: [{ providerId: 'password' }], getIdToken: async () => 'token-uji' };
-  const auth = { languageCode: '', currentUser: user, getRedirectResult: async () => null, onAuthStateChanged(cb) { setTimeout(() => cb(user), 0); return () => {}; }, signOut: async () => {} };
-  return { initializeApp() {}, auth: Object.assign(() => auth, { GoogleAuthProvider: class {}, FacebookAuthProvider: class {}, EmailAuthProvider: { credential() {} } }) };
-})();`;
-async function logMasuk(page) {
-  await page.route('**/js/vendor/firebase-app-compat.js', r => r.fulfill({ contentType: 'text/javascript', body: FIREBASE_PALSU }));
-  await page.route('**/js/vendor/firebase-auth-compat.js', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
-}
-
 /* ---------- Data contoh: Peta Jalan (Nominatim, OSRM, Open-Meteo, Aladhan) ---------- */
 const A = [3.0716, 101.4902], B = [3.0788, 101.4902], C = [3.0788, 101.5047];
 const TEMPAT = [
@@ -290,14 +284,14 @@ export default [
     sama(await bil(page, '#homeTicker .qrow'), 5, 'Kripto di halaman utama');
   } },
 
-  { kumpulan: K, nama: 'Pasaran: aliran WebSocket mengemas kini harga dan mencetuskan amaran harga dan % (Premium)', langkah: async (t, page) => {
+  { kumpulan: K, nama: 'Pasaran: aliran WebSocket mengemas kini harga dan mencetuskan amaran harga dan %', langkah: async (t, page) => {
     await tanpaGerak(page);
     let strim = null;
     await wsPalsu(page, ws => { if (/miniTicker/.test(ws.url())) strim = ws; });
     await t.buka('#pasaran');
     await t.ada('#c-BTC .q-price', /\$65,000\.00/);
-    padan(await t.teks('#alNote'), /^Premium: amaran tanpa had/, 'Nota amaran Premium');
-    // Amaran naik 5% (Premium) dan amaran harga melebihi
+    padan(await t.teks('#alNote'), /Percuma tanpa had/, 'Nota amaran');
+    // Amaran naik 5% dan amaran harga melebihi
     await t.pilih('#alSym', 'BTC'); await t.pilih('#alDir', 'up');
     sama(await page.$eval('#alPrice', e => e.placeholder), 'Peratus (%)', 'Pemegang tempat peratus');
     await t.isi('#alPrice', '5'); await t.klik('#alForm button[type=submit]');
@@ -324,23 +318,18 @@ export default [
     sama(await bil(page, '#alList .alert-item'), 0, 'Senarai amaran kosong');
   } },
 
-  { kumpulan: K, nama: 'Pasaran: amaran percuma terhad 3 dan amaran % dikunci (tanpa Premium)', premium: false, langkah: async (t, page) => {
+  { kumpulan: K, nama: 'Pasaran: amaran harga dan % tanpa had, tanpa Premium', premium: false, langkah: async (t, page) => {
     await wsPalsu(page);
     await t.buka('#pasaran');
-    await t.ada('#alNote', /^Percuma: sehingga 3 amaran harga/);
     await t.klik('#alForm button[type=submit]');
     await t.ada('.toast', /^Masukkan harga sasaran\.$/);
     await t.pilih('#alDir', 'down'); await t.isi('#alPrice', '10'); await t.klik('#alForm button[type=submit]');
-    await t.ada('.toast', /^Amaran naik atau turun % ialah ciri Premium\.$/);
     await t.pilih('#alDir', 'above');
-    for (const p of ['70000', '71000', '72000']) { await t.isi('#alPrice', p); await t.klik('#alForm button[type=submit]'); await t.ada('.toast', /Amaran ditambah/); }
-    sama(await bil(page, '#alList .alert-item'), 3, 'Tiga amaran percuma');
-    await t.isi('#alPrice', '73000'); await t.klik('#alForm button[type=submit]');
-    await t.ada('.toast', /^Had percuma 3 amaran\./);
-    sama(await bil(page, '#alList .alert-item'), 3, 'Amaran keempat ditolak');
+    for (const p of ['70000', '71000', '72000', '73000']) { await t.isi('#alPrice', p); await t.klik('#alForm button[type=submit]'); await t.ada('.toast', /Amaran ditambah/); }
+    sama(await bil(page, '#alList .alert-item'), 5, 'Lima amaran');
   } },
 
-  { kumpulan: K, nama: 'Pasaran: amaran status Syariah berubah (Premium) dan simbol tambah/buang', storan: { bl_syLast: { BTC: 'belum', DOGE: 'patuh', ETH: 'patuh' } }, langkah: async (t, page) => {
+  { kumpulan: K, nama: 'Pasaran: amaran status Syariah berubah dan simbol tambah/buang', storan: { bl_syLast: { BTC: 'belum', DOGE: 'patuh', ETH: 'patuh' } }, langkah: async (t, page) => {
     await tanpaGerak(page);
     await wsPalsu(page);
     const toasts = [];
@@ -508,139 +497,6 @@ export default [
     await t.ada('#sgOut .sg-verdict', /Syarikat rugi/);
   } },
 
-  /* ---------------- BELAJAR ---------------- */
-  { kumpulan: K, nama: 'Belajar: Akademi laluan dan tahap, pautan ke pelajaran berkaitan', langkah: async (t, page) => {
-    await tanpaGerak(page);
-    await wsPalsu(page);
-    await t.buka('#belajar');
-    await t.ada('#learnTabs .chip.active', /Laluan & AI Coach/);
-    await t.ada('.akd-title', /^Belajar saham menggunakan Moomoo$/);
-    await t.ada('#progText', /^0\/34 pelajaran$/);
-    await t.klik('[data-laluan="kripto"]');
-    await t.ada('.akd-title', /^Akademi Mata Wang Kripto & Rantaian Blok$/);
-    await t.ada('.akd-level h3', /^Asas Kripto & Keselamatan Dompet$/);
-    await t.klik('[data-tahap="professional"]');
-    await t.ada('.akd-level .eyebrow', /Tahap 3 · Profesional/);
-    padan(await t.teks('.akd-level'), /Nota Syariah:.*IIFA Resolusi 63/s, 'Nota Syariah tahap profesional');
-    sama(await page.$$eval('.akd-step', b => b.map(x => x.className.includes('past'))), [true, true, false], 'Tahap sebelum ditanda lepas');
-    sama(await storan(page, 'bl_akdTahap'), { moomoo: 'beginner', kripto: 'professional' }, 'Tahap disimpan setiap laluan');
-    // "Tanya AI Coach" mengisi soalan
-    await t.klik('.akd-mod [data-tanya]');
-    padan(await nilai(page, '#akdQ'), /^Terangkan "Analisis On-Chain Lanjutan" untuk tahap saya/, 'Soalan diisi');
-    // Pautan pelajaran berkaitan membuka modul dan pelajaran itu
-    await t.klik('[data-pel="jn5"]');
-    await t.ada('#learnTabs .chip.active', /Jenis dagangan & hukum/);
-    sama(await page.$eval('#learnContent details[data-id="jn5"]', d => d.open), true, 'Pelajaran jn5 dibuka');
-    sama(await page.$$eval('#learnContent details[open]', d => d.length), 1, 'Hanya satu pelajaran dibuka');
-    sama(await storan(page, 'bl_learnTab'), 'jenis', 'Tab modul disimpan');
-  } },
-
-  { kumpulan: K, nama: 'Belajar: tanda pelajaran selesai, kemajuan, navigasi modul dan visual', langkah: async (t, page) => {
-    await wsPalsu(page);
-    await t.buka('#belajar');
-    await t.klik('#learnTabs [data-id="mula"]');
-    sama(await bil(page, '#learnContent details.lesson'), 4, 'Empat pelajaran modul Mula');
-    sama(await bil(page, '#learnContent figure.lv svg'), 4, 'Visual setiap pelajaran');
-    await t.klik('[data-mark="m1"]');
-    await t.ada('.toast', /Pelajaran ditanda selesai/);
-    await t.ada('#progText', /^1\/34 pelajaran$/);
-    await t.ada('#learnTabs [data-id="mula"] .done-n', /^1\/4$/);
-    sama(await page.$eval('details[data-id="m1"]', d => [d.open, d.classList.contains('done')]), [false, true], 'm1 ditutup dan ditanda');
-    sama(await page.$eval('details[data-id="m2"]', d => d.open), true, 'Pelajaran seterusnya dibuka');
-    await t.ada('#homePct', /^3%$/);   // 1/34
-    await t.ada('#homeLesson', /^Buka akaun langkah demi langkah$/);
-    await t.ada('[data-mark="m1"]', /^Tandakan belum selesai$/);
-    // Nyahtanda
-    await page.$eval('details[data-id="m1"]', d => { d.open = true; });
-    await t.klik('[data-mark="m1"]');
-    await t.ada('#progText', /^0\/34 pelajaran$/);
-    sama(await storan(page, 'bl_learnDone'), [], 'Storan dikosongkan');
-    // Navigasi antara modul (tahap)
-    for (const [id, n] of [['order', 3], ['fund', 4], ['tech', 3], ['crypto', 4], ['risk', 4], ['strat', 3], ['syariah', 2], ['jenis', 7]]) {
-      await t.klik(`#learnTabs [data-id="${id}"]`);
-      sama(await bil(page, '#learnContent details.lesson'), n, 'Pelajaran modul ' + id);
-    }
-    // Ringkasan hukum: jadual matriks
-    await page.$eval('details[data-id="jn7"]', d => { d.open = true; });
-    padan(await t.teks('details[data-id="jn7"] .hl-matrix'), /CFD.*Tidak patuh.*FCPO: MPS SC harus/s, 'Matriks hukum');
-  } },
-
-  { kumpulan: K, nama: 'Belajar: simulator leverage dan kalkulator (saiz kedudukan, DCA, untung rugi)', lebar: 1280, langkah: async (t, page) => {
-    await wsPalsu(page);
-    await t.buka('#belajar');
-    await t.klik('#learnTabs [data-id="jenis"]');
-    await page.$eval('details[data-id="jn3"]', d => { d.open = true; });
-    await t.ada('#lvOut', new RegExp('^−' + RM(500).replace('.', '\\.') + '$'));   // 1000 x 10 x -5%
-    padan(await t.teks('#lvOutB'), new RegExp(`Posisi ${RM(10000).replace('.', '\\.')} · Baki modal ${RM(500).replace('.', '\\.')} \\(-50%\\) · Modal habis jika harga bergerak 10% melawan anda`), 'Ringkasan leverage');
-    await page.$eval('#lvMove', e => { e.value = '-12'; e.dispatchEvent(new Event('input', { bubbles: true })); });
-    await t.ada('#lvOutB', /^Modal habis\. Posisi .* ditutup paksa; harga hanya perlu bergerak 10% melawan anda\.$/);
-    await page.$eval('#lvLev', e => { e.value = '7'; e.dispatchEvent(new Event('input', { bubbles: true })); });
-    await t.ada('#lvLevT', /^1:500$/);
-    await t.ada('#lvOutB', /bergerak 0\.2% melawan anda/);
-    await page.$eval('#lvMove', e => { e.value = '3'; e.dispatchEvent(new Event('input', { bubbles: true })); });
-    await t.ada('#lvOut', new RegExp('^\\+' + RM(15000).replace('.', '\\.') + '$'));   // 1000 x 500 x 3%
-    // Kalkulator
-    await t.klik('#learnTabs [data-id="calc"]');
-    await t.ada('#cOut1', /^500 unit$/);   // 100 / 0.20
-    padan(await t.teks('#cOut1b'), new RegExp(`≈ 5 lot Bursa · Nilai ${RM(1000).replace('.', '\\.')} · Risiko ${RM(100).replace('.', '\\.')}`), 'Saiz kedudukan');
-    await t.isi('#cStop', '2.10');
-    await t.ada('#cOut1b', /^Stop loss mesti di bawah harga masuk\.$/);
-    await t.isi('#cStop', '1.95'); await t.isi('#cCap', '5000'); await t.isi('#cRisk', '2');
-    await t.ada('#cOut1', /^2,000 unit$/);   // 100 / 0.05
-    // DCA: kira sendiri dengan formula bulanan yang sama
-    let bal = 1000; for (let i = 0; i < 120; i++) bal = bal * (1 + 0.07 / 12) + 300;
-    await t.ada('#cOut2', new RegExp('^' + RM(bal).replace(/\./g, '\\.') + '$'));
-    padan(await t.teks('#cOut2b'), new RegExp(`Modal disumbang ${RM(37000).replace('.', '\\.')} · Pulangan ${RM(bal - 37000).replace(/\./g, '\\.')}`), 'Pulangan DCA');
-    sama(await bil(page, '#dChart rect'), 11, 'Bar tahunan (tahun 0 hingga 10)');
-    await t.ada('#cOut3', /^\+\$300\.00$/);
-    padan(await t.teks('#cOut3b'), new RegExp(`≈ ${RM(1260).replace('.', '\\.')} · 20\\.00%`), 'Untung saham AS');
-    await t.isi('#pSell', '120');
-    await t.ada('#cOut3', /^-\$300\.00$/);
-    sama(await t.teks('#cOut3b'), `≈ -${RM(1260)} · -20.00%`, 'Rugi dalam ringgit');
-  } },
-
-  { kumpulan: K, nama: 'Belajar: kuiz dijawab, dimarkah dan markah terbaik disimpan', langkah: async (t, page) => {
-    await wsPalsu(page);
-    await page.clock.install();
-    await t.buka('#belajar');
-    await t.klik('#learnTabs [data-id="quiz"]');
-    const JAWAPAN = [1, 1, 2, 1, 0, 1, 1, 1, 1, 2, 1, 2, 1];
-    for (let i = 0; i < JAWAPAN.length; i++) {
-      await t.ada('#learnContent .muted.num', new RegExp(`^Soalan ${i + 1} daripada 13$`));
-      const pilih = i < 10 ? JAWAPAN[i] : (JAWAPAN[i] + 1) % 4;   // 10 betul, 3 salah
-      await t.klik(`.quiz-opt[data-i="${pilih}"]`);
-      sama(await page.$eval(`.quiz-opt[data-i="${JAWAPAN[i]}"]`, b => b.classList.contains('correct')), true, 'Jawapan betul ditanda ' + (i + 1));
-      if (i >= 10) sama(await page.$eval(`.quiz-opt[data-i="${pilih}"]`, b => b.classList.contains('wrong')), true, 'Jawapan salah ditanda');
-      sama(await page.$$eval('.quiz-opt', b => b.every(x => x.disabled)), true, 'Pilihan dikunci selepas menjawab');
-      await page.clock.runFor(1200);
-    }
-    await t.ada('#learnContent .calc-out', /^10\/13$/);
-    padan(await t.teks('#learnContent'), /Bagus\. Ulang kaji modul.*Markah terbaik: 10\/13/s, 'Mesej keputusan');
-    sama(await storan(page, 'bl_quizBest'), 10, 'Markah terbaik disimpan');
-    await t.klik('#qAgain');
-    await t.ada('#learnContent .muted.num', /^Soalan 1 daripada 13$/);
-  } },
-
-  { kumpulan: K, nama: 'Belajar: AI Coach menjawab melalui pelayan (worker-fiqh /coach) dan ralat soalan pendek', lebar: 1280, langkah: async (t, page) => {
-    await tanpaGerak(page);
-    await wsPalsu(page);
-    await t.buka('#belajar');
-    await t.isi('#akdQ', 'Bagaimana cara menetapkan Stop-Loss untuk saham Bursa dalam app Moomoo?');
-    await page.press('#akdQ', 'Enter');
-    await t.ada('.akd-chat .bk-me', /Stop-Loss untuk saham Bursa/);
-    await page.waitForSelector('.akd-chat .bk-ai:nth-child(3)', { timeout: 15000 });
-    const jawapan = await t.teks('.akd-chat .bk-ai:nth-child(3)');
-    if (jawapan.trim().length < 10) gagal('Jawapan AI Coach kosong');
-    if (await page.$('.akd-err')) gagal('Jawapan AI Coach dipaparkan sebagai ralat: ' + jawapan);
-    await page.waitForSelector('#akdQ:not([disabled])');
-    // Soalan satu aksara ditolak oleh pelayan dengan mesej yang jelas
-    await t.isi('#akdQ', 'a'); await t.klik('#akdAsk button[type=submit]');
-    await t.ada('.akd-err', /Tulis soalan anda dahulu\./);
-    // Kosongkan perbualan
-    await t.klik('[data-clear]');
-    sama(await bil(page, '.akd-chat .bk-me'), 0, 'Perbualan dikosongkan');
-  } },
-
   /* ---------------- JADUAL UiTM ---------------- */
   { kumpulan: K, nama: 'Jadual: bina jadual ikut kampus, fakulti, kursus dan kumpulan (dengan kelas bertindih)', langkah: async (t, page) => {
     await tanpaGerak(page);
@@ -704,8 +560,8 @@ export default [
     sama(await bil(page, '.jd-week .jd-blk'), 5, 'Blok kelas seminggu');
     await t.klik('.jd-blk[data-slot="0:3:840"]');
     await t.ada('.toast', /CSC584 Enterprise Programming · Rabu 2:00 ptg hingga 4:00 ptg · MAKMAL KOMPUTER 6/);
-    // Kad Jadual dalam bahagian Pelajar UiTM
-    await t.buka('#uitm');
+    // Kad Jadual dalam halaman Alat
+    await t.buka('#alat');
     await t.ada('#homeJadual', /^Sekarang: CSC584 di BK 1$/);
   } },
 
@@ -736,6 +592,49 @@ export default [
     sama(await bil(page, '.jd-legend .jd-lg'), 6, 'Enam kursus contoh');
     await t.klik('[data-act="refresh"]');
     await t.ada('.toast', /^Jadual contoh tidak dikemas kini\.$/);
+  } },
+
+  { kumpulan: K, nama: 'Jadual: UIAM dicari daripada pelayan, kelas ditambah dan kekal selepas muat semula', langkah: async (t, page) => {
+    await tanpaGerak(page); await wsPalsu(page);
+    await page.clock.setFixedTime(new Date('2026-10-12T07:00:00+08:00'));
+    await t.buka('#jadual');
+    await t.pilih('#jdUni', 'UIAM');
+    await page.waitForFunction(() => document.querySelectorAll('#jdKuly option').length >= 2);
+    await t.pilih('#jdKuly', 'KICT');
+    await t.isi('#jdKod', 'xyz999'); await t.klik('#jdUiamGo');
+    await t.ada('#jdUiamErr', /Kursus ini tiada dalam jadual UIAM\.$/);
+    await t.isi('#jdKod', 'bics1301'); await t.klik('#jdUiamGo');
+    await t.ada('#jdSeksyen', /Isn/);
+    await t.klik('#jdSeksyen [data-seksyen]');
+    await t.ada('#jdItems', /BICS 1301/);
+    await t.klik('#jdSiap');
+    await t.ada('.jd-legend', /BICS 1301/);
+    const s = await storan(page, 'bl_jadual');
+    sama([s.uni, s.items.length, s.items[0].slots.length], ['UIAM', 1, 2], 'Disimpan');
+    await page.reload();
+    await t.ada('.jd-legend', /BICS 1301/);
+  } },
+
+  { kumpulan: K, nama: 'Jadual: universiti lain diisi sendiri, disemak, dan pelayan UiTM tidak dihubungi untuknya', langkah: async (t, page) => {
+    await tanpaGerak(page); await wsPalsu(page);
+    await page.clock.setFixedTime(new Date('2026-10-12T07:00:00+08:00'));
+    await t.buka('#jadual');
+    await t.pilih('#jdUni', 'UPM');
+    await page.waitForSelector('#jdManual');
+    await t.klik('#jdManual button[type=submit]');
+    await t.ada('#jdManualErr', /\S/);
+    await t.isi('#jmKod', 'SKF3013'); await t.pilih('#jmHari', '2'); await t.isi('#jmMula', '10:00'); await t.isi('#jmTamat', '09:00');
+    await t.klik('#jdManual button[type=submit]');
+    await t.ada('#jdManualErr', /\S/);
+    sama(await bil(page, '#jdItems li'), 0, 'Masa terbalik ditolak');
+    await t.isi('#jmTamat', '12:00'); await t.isi('#jmBilik', '<b>DK 1</b>');
+    await t.klik('#jdManual button[type=submit]');
+    await t.ada('#jdItems', /SKF3013.*Sel/s);
+    await t.klik('#jdSiap');
+    await t.ada('.jd-legend', /SKF3013/);
+    sama((await storan(page, 'bl_jadual')).items[0].slots.map(x => [x.d, x.s, x.e]), [[2, 600, 720]], 'Slot disimpan');
+    await t.buka('#alat');
+    await t.ada('#homeJadual', /SKF3013/);
   } },
 
   { kumpulan: K, nama: 'Jadual: pelayan jadual tidak dapat dihubungi (503)', langkah: async (t, page) => {
@@ -858,113 +757,6 @@ export default [
     await t.ada('.toast', /^Bina jadual anda dahulu, kemudian buka Skrin kunci\.$/);
   } },
 
-  /* ---------------- PETA ---------------- */
-  { kumpulan: K, nama: 'Peta Dunia (peta.html): glob, butang HUD, GPS dan hab terdekat', langkah: async (t, page) => {
-    await gpsPalsu(page);
-    // Gerakan dikurangkan: glob tidak berputar dan garis tidak beranimasi (pemaparan WebGL perisian dalam ujian sangat perlahan)
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.clock.install();
-    // Laluan dijana secara rawak (pasangan hab unik, sehingga 20): Math.random diberi benih supaya keputusan sentiasa sama
-    await page.addInitScript(() => { let a = 20261010; Math.random = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; });
-    await t.buka('peta.html');
-    await t.ada('#peta-status', /^Aktif$/, 20000);
-    const negara = +(await t.teks('#peta-count'));
-    if (!(negara > 150)) gagal('Data negara tidak dimuat: ' + negara);
-    await t.ada('#peta-arcs', /^(1[5-9]|20)$/);
-    // Glob sudah dipaparkan; masa dihentikan supaya pemaparan WebGL perisian tidak melambatkan setiap langkah HUD
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
-    // Gerakan dikurangkan: putaran automatik mati sejak awal
-    await t.ada('#toggleRotation', /^Teruskan Putaran$/);
-    await t.klik('#toggleRotation'); await t.ada('#toggleRotation', /^Hentikan Putaran$/);
-    await t.klik('#toggleRotation'); await t.ada('#toggleRotation', /^Teruskan Putaran$/);
-    await t.klik('#generateRoutes'); await t.ada('#generateRoutes', /^Laluan Dikemas Kini!$/);
-    const laluan = +(await t.teks('#peta-arcs'));
-    if (!(laluan >= 15 && laluan <= 20)) gagal('Bilangan laluan baharu: ' + laluan);
-    await t.klik('#focusMalaysia'); await t.ada('#selected-country', /^Malaysia$/);
-    await t.ada('#country-coords', /°U, .*°T$/);
-    // GPS
-    await t.klik('#gpsBtn');
-    await t.ada('#gpsBtn', /^Matikan GPS$/);
-    await page.evaluate(() => window.__gps({ lat: 3.0716068, lng: 101.4902525, acc: 12, alt: 25, speed: 1.5 }));
-    await t.ada('#gps-coords', /^3\.07161°U, 101\.49025°T$/);
-    await t.ada('#gps-country', /^Malaysia$/);
-    await t.ada('#gps-acc', /^± 12 m$/);
-    await t.ada('#gps-speed', /^5\.4 km\/j$/);
-    await t.ada('#gps-alt', /^25 m$/);
-    const km = hav([3.0716068, 101.4902525], [3.139, 101.687]) / 1000;
-    await t.ada('#gps-hub', new RegExp(`^Kuala Lumpur \\(${km.toLocaleString('ms-MY', { maximumFractionDigits: 1 }).replace('.', '\\.')} km\\)$`));
-    await t.ada('#peta-arcs', new RegExp(`^${laluan + 4}$`));   // laluan GPS ke KL dan 3 hab terdekat (Singapura, Jakarta, Hong Kong) ditambah
-    await t.klik('#gpsBtn');
-    await t.ada('#gpsBtn', /^Hidupkan GPS$/);
-    sama(await page.$eval('#gps-box', e => e.hidden), true, 'Kotak GPS disembunyikan');
-    await t.ada('#peta-arcs', new RegExp(`^${laluan}$`));
-    // Butang Peta Jalan membuka peta jalan skrin penuh; butang Glob kembali
-    await t.klik('#openJalan');
-    await page.waitForSelector('#jalan:not([hidden])');
-    sama(await page.evaluate(() => [document.body.classList.contains('mode-jalan'), window.PetaJalan.aktif()]), [true, true], 'Mod jalan');
-    await t.klik('#pjGlob');
-    sama(await page.evaluate(() => [document.getElementById('jalan').hidden, document.body.classList.contains('mode-jalan')]), [true, false], 'Kembali ke glob');
-  } },
-
-  { kumpulan: K, nama: 'Peta Jalan: carian, kad tempat, simpan, kongsi, arah, navigasi hingga tiba dan carian gagal', lebar: 1280, langkah: async (t, page) => {
-    await gpsPalsu(page);
-    // Gerakan dikurangkan: glob tidak berputar dan garis tidak beranimasi (pemaparan WebGL perisian dalam ujian sangat perlahan)
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    // Pautan dalam #jalan membuka Peta Jalan terus (glob di belakangnya dihentikan)
-    await t.buka('peta.html#jalan');
-    await page.waitForSelector('#jalan:not([hidden])');
-    sama(await page.evaluate(() => document.body.classList.contains('mode-jalan')), true, 'Mod jalan');
-    // Koordinat terus: tempat dipilih kemudian nama alamat daripada Nominatim (reverse)
-    await t.isi('#pjCari', '3.0716, 101.4902'); await page.press('#pjCari', 'Enter');
-    await t.ada('#pjSheet h2', /^Jalan Ilmu 1\/1$/);
-    padan(await t.teks('#pjSheet'), /Jalan Ilmu 1\/1, Shah Alam, Selangor, Malaysia/, 'Alamat pendek');
-    // Carian nama: dua hasil dan penanda bernombor
-    await t.isi('#pjCari', 'masjid shah alam'); await page.press('#pjCari', 'Enter');
-    await page.waitForFunction(() => document.querySelectorAll('#pjHasil .pj-item').length === 2);
-    sama(await bil(page, '.pj-hasil-titik'), 2, 'Penanda hasil');
-    await t.klik('#pjHasil .pj-item[data-i="0"]');
-    await t.ada('#pjSheet h2', /^Masjid Sultan Salahuddin Abdul Aziz Shah$/);
-    await t.ada('#pjInfo', /Cuaca sekarang31°C, Sebahagian berawan, angin 9 km\/j/);
-    await t.ada('#pjInfo', /Waktu solat di siniSubuh 05:41, Zohor 13:02, Asar 16:12, Maghrib 19:08, Isyak 20:17/);
-    // Simpan dan kongsi
-    await t.klik('#pjSimpan');
-    await t.ada('#pjToast', /^Tempat disimpan\.$/);
-    sama((await storan(page, 'peta.simpan'))[0].name, 'Masjid Sultan Salahuddin Abdul Aziz Shah', 'Tempat disimpan');
-    await t.klik('#pjKongsi');
-    await t.ada('#pjToast', /^Pautan disalin\.$/);
-    padan(await klip(page), /\/peta\.html#tempat=3\.07880,101\.50470,Masjid%20Sultan/, 'Pautan kongsi');
-    // Kotak carian kosong: tempat disimpan dan terbaru
-    await t.isi('#pjCari', ''); await page.focus('#pjCari'); await page.dispatchEvent('#pjCari', 'input');
-    await t.ada('#pjHasil', /Tempat disimpan.*★ Masjid Sultan.*Terbaru/s);
-    await page.keyboard.press('Escape');
-    // Arah: GPS dihidupkan dahulu, kemudian laluan OSRM diterjemah
-    await page.evaluate(() => window.PetaGlob.startGps());
-    await page.evaluate(([lat, lng]) => window.__gps({ lat, lng, acc: 8 }), A);
-    await t.klik('#pjArah');
-    await t.ada('#pjSheet h2', /^7 minit \(2\.4 km\)$/);
-    padan(await t.teks('#pjSheet .pj-langkah'), /Bertolak ke Jalan Ilmu menghala utara.*Belok kanan ke Persiaran Masjid.*Tiba di destinasi, di sebelah kiri/s, 'Langkah arah');
-    sama(await bil(page, '.pj-alt [data-alt]'), 2, 'Dua laluan alternatif');
-    await t.klik('.pj-alt [data-alt="1"]');
-    await t.ada('#pjSheet h2', /^9 minit \(2\.6 km\)$/);
-    await t.klik('.pj-alt [data-alt="0"]');
-    // Navigasi langsung
-    await t.klik('#pjMulaNavi');
-    await page.waitForSelector('#pjNavi:not([hidden])');
-    await t.ada('#pjNavi .pj-navi-teks', /Belok kanan ke Persiaran Masjid.*dalam 800 m/s);
-    await t.ada('#pjNavi .pj-navi-bawah', /2\.4 km/);
-    await page.evaluate(([lat, lng]) => window.__gps({ lat, lng, acc: 8 }), B);
-    await t.ada('#pjNavi .pj-navi-teks', /Tiba di destinasi/);
-    await page.evaluate(([lat, lng]) => window.__gps({ lat, lng, acc: 8 }), C);
-    await t.ada('#pjToast', /^Anda telah tiba di destinasi\.$/);
-    sama(await page.$eval('#pjNavi', e => e.hidden), true, 'Panel navigasi ditutup');
-    // Carian gagal (Nominatim 503)
-    await t.isi('#pjCari', 'luartalian'); await page.press('#pjCari', 'Enter');
-    await t.ada('#pjHasil', /Carian gagal\. Cuba lagi\./);
-    // Kembali ke glob
-    await t.klik('#pjTutup').catch(() => {});
-    sama(await page.$eval('#pjGlob', b => { b.click(); return [document.getElementById('jalan').hidden, document.body.classList.contains('mode-jalan')]; }), [true, false], 'Peta jalan ditutup');
-  } },
-
   /* ---------------- KOMUNITI ---------------- */
   { kumpulan: K, nama: 'Komuniti: tetamu melihat pintu log masuk dan kod jemputan disimpan', langkah: async (t, page) => {
     await wsPalsu(page);
@@ -1008,6 +800,10 @@ export default [
     await t.klik('[data-urus="u2"]');
     await t.ada('dialog.km-dialog .km-prof', /Siti Nurhaliza.*UM.*4 hari.*Dikemas kini 5 min lalu/s);
     sama(await page.$eval('dialog.km-dialog a[href*="google.com/maps"]', a => a.href), 'https://www.google.com/maps/dir/?api=1&destination=3.0731,101.4915', 'Pautan arah');
+    // Google Maps dimuat hanya selepas ditekan
+    sama(await bil(page, 'dialog.km-dialog iframe'), 0, 'Peta Google tidak dimuat awal');
+    await t.klik('dialog.km-dialog [data-x="gmap"]');
+    sama(await page.$eval('dialog.km-dialog .km-gmap iframe', f => f.getAttribute('src')), 'https://www.google.com/maps?q=3.0731,101.4915&z=16&hl=ms&output=embed', 'Peta Google lokasi rakan');
     await t.klik('dialog.km-dialog [data-close]');
     // Notifikasi: lencana dikosongkan
     await t.klik('[data-act="notif"]');
@@ -1097,7 +893,7 @@ export default [
     // Pengesahan
     await t.klik('#sqHantar');
     await t.ada('#sqErr', /^Tulis soalan anda dahulu\.$/);
-    await t.isi('#sqNama', 'Ali'); await t.pilih('#sqTopik', 'Belajar & pasaran');
+    await t.isi('#sqNama', 'Ali'); await t.pilih('#sqTopik', 'Pasaran & alat');
     await t.isi('#sqTeks', 'Bagaimana cara menyimpan portfolio saya?');
     await t.ada('#sqLen', /^40$/);
     await t.klik('#sqHantar');
@@ -1106,13 +902,13 @@ export default [
     await t.ada('#sqErr', /^Semak semula alamat e-mel anda\.$/);
     // Draf kekal selepas muat semula
     await page.reload(); await page.waitForSelector('#sqForm');
-    sama([await nilai(page, '#sqNama'), await nilai(page, '#sqTopik'), await nilai(page, '#sqTeks')], ['Ali', 'Belajar & pasaran', 'Bagaimana cara menyimpan portfolio saya?'], 'Draf dipulihkan');
+    sama([await nilai(page, '#sqNama'), await nilai(page, '#sqTopik'), await nilai(page, '#sqTeks')], ['Ali', 'Pasaran & alat', 'Bagaimana cara menyimpan portfolio saya?'], 'Draf dipulihkan');
     await t.isi('#sqEmel', 'ali@contoh.my');
     await t.klik('#sqHantar');
     await page.waitForSelector('#sqDone:not([hidden])');
     await t.ada('#sqDoneTeks', /^Terima kasih, Ali\. Kami akan membalas ke ali@contoh\.my\./);
     const b = globalThis.__tanyaAkhir || {};   // fixture berjalan dalam proses Node yang sama
-    sama([b.nama, b.emel, b.topik, b.teks, b.sumber, b.laman], ['Ali', 'ali@contoh.my', 'Belajar & pasaran', 'Bagaimana cara menyimpan portfolio saya?', 'web', ''], 'Badan permintaan /tanya');
+    sama([b.nama, b.emel, b.topik, b.teks, b.sumber, b.laman], ['Ali', 'ali@contoh.my', 'Pasaran & alat', 'Bagaimana cara menyimpan portfolio saya?', 'web', ''], 'Badan permintaan /tanya');
     sama((await storan(page, 'bl_soalanDraf')).teks, '', 'Soalan dikosongkan selepas dihantar');
     await t.klik('#sqLagi');
     await page.waitForSelector('#sqForm:not([hidden])');
@@ -1274,13 +1070,13 @@ export default [
     sama(await page.$eval('.sn-stage', s => s.dataset.ciri), 'pasaran', 'Ciri pentas');
     sama(await page.$eval('#snt-pasaran', b => [b.getAttribute('aria-selected'), b.tabIndex]), ['true', 0], 'Tab terpilih');
     // Kad petikan pameran menunjukkan gambar ciri seterusnya
-    padan(await page.$eval('.xb-petik-img', e => e.style.backgroundImage), /jelajah\/belajar\.svg/, 'Gambar ciri seterusnya');
+    padan(await page.$eval('.xb-petik-img', e => e.style.backgroundImage), /jelajah\/fiqh\.svg/, 'Gambar ciri seterusnya');
     await t.klik('[data-xb-next]');
-    await t.ada('.sn-body .sn-title', /^Belajar Melabur$/);
+    await t.ada('.sn-body .sn-title', /^Tanya AI Fiqh$/);
     await t.klik('[data-xb-prev]'); await t.klik('[data-xb-prev]');
     await t.ada('.sn-body .sn-title', /^Waktu Solat$/);
     await t.klik('[data-xb-prev]');
-    await t.ada('.sn-body .sn-title', /^Ibadah$/);   // berpusing ke hujung
+    await t.ada('.sn-body .sn-title', /^Jadual Kelas$/);   // berpusing ke hujung
     // Papan kekunci pada ikon
     await page.focus('#snt-ibadah');
     await page.keyboard.press('Home');
@@ -1289,7 +1085,8 @@ export default [
     await t.ada('.sn-body .sn-title', /^Pasaran$/);
     sama(await page.evaluate(() => document.activeElement.id), 'snt-pasaran', 'Fokus mengikut');
     await page.keyboard.press('End');
-    await t.ada('.sn-body .sn-title', /^Ibadah$/);
+    await t.ada('.sn-body .sn-title', /^Jadual Kelas$/);
+    await t.klik('#snt-ibadah');
     // Panduan bertab
     await t.klik('[data-sn-guide]');
     await page.waitForSelector('.sn-guide:not([hidden])');
@@ -1307,7 +1104,7 @@ export default [
     await t.ada('.md-hud .md-kripto b', /^\$65,000 ▲1\.3%$/);
     padan(await t.teks('.md-hud .md-kripto span'), /^BTC$/, 'Simbol HUD');
     // Pameran: kad dan karusel
-    sama(await page.$$eval('.xb-kad', a => a.map(x => x.getAttribute('href'))), ['#belajar', '#pasaran', '#solat', '#ibadah/fiqh/tanya'], 'Kad pameran');
+    sama(await page.$$eval('.xb-kad', a => a.map(x => x.getAttribute('href'))), ['#ibadah/fiqh/tanya', '#solat', '#pasaran', '#jadual'], 'Kad pameran');
     await t.klik('[data-xb-kongsi]');
     await t.ada('.toast', /^Pautan disalin$/);
     sama(await klip(page), 'https://siswacap.my/', 'Kongsi SiswaCap');

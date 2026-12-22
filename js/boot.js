@@ -5,9 +5,9 @@
   // dirinya jika dibingkai oleh laman lain (dan cuba keluar daripada bingkai itu)
   try { if (window.top !== window.self) { document.documentElement.style.display = 'none'; window.top.location.replace(location.href); } }
   catch (e) { document.documentElement.style.display = 'none'; }
-  var V = ['utama', 'belajar', 'pasaran', 'solat', 'ibadah', 'jadual', 'nota', 'komuniti', 'premium', 'soalan', 'halal', 'uitm', 'pelajar-halal', 'demo'];
+  var V = ['utama', 'pasaran', 'solat', 'ibadah', 'alat', 'jadual', 'emel', 'nota', 'komuniti', 'premium', 'soalan', 'halal', 'pelajar-halal', 'demo'];
   var v = (location.hash || '#utama').slice(1).split('/')[0];
-  document.documentElement.setAttribute('data-view', V.indexOf(v) >= 0 ? v : 'utama');
+  document.documentElement.setAttribute('data-view', V.indexOf(v) >= 0 ? v : v === 'uitm' ? 'jadual' : 'utama');
 
   // Ucapan ikut waktu Malaysia (juga digunakan oleh greet() dalam app.js)
   window.greetText = function () {

@@ -1,4 +1,4 @@
-/* SiswaCap Premium: alat pelajar (PNGK, muka depan tugasan, bandingkan draf) */
+/* SiswaCap: alat pelajar (PNGK, muka depan tugasan, bandingkan draf) */
 (function () {
   const { numIn, field, persist } = ProTools.kit;
 
@@ -9,7 +9,6 @@
   const gpaOf = cs => { const cr = cs.reduce((a, c) => a + (+c.cr || 0), 0); return cr ? cs.reduce((a, c) => a + (+c.cr || 0) * GP[c.g], 0) / cr : null; };
   ProTools.add('pngk', {
     name: 'Kalkulator PNGK', plan: 'pelajar', icon: 'cap', desc: 'PNG semester, PNGK dan sasaran',
-    pitch: 'Kira PNG setiap semester dan PNGK keseluruhan, kemudian ketahui PNG yang diperlukan semester depan untuk mencapai PNGK sasaran anda.',
     html: `<div class="stat-row" id="cgStats"></div><div id="cgSems"></div>
     <button class="btn ghost" type="button" id="cgAddSem">${icon('plus')}Tambah semester</button>
     <div class="card" style="margin-top:14px"><h3>PNGK sasaran</h3><form id="cgTargetForm" class="form-grid">
@@ -66,7 +65,6 @@
   /* ---------- 2. Muka depan tugasan ---------- */
   ProTools.add('mukadepan', {
     name: 'Muka depan tugasan', plan: 'pelajar', icon: 'cover', desc: 'Siap dicetak atau disimpan PDF',
-    pitch: 'Isi butiran tugasan sekali, dapatkan muka depan yang kemas dengan logo universiti, sedia untuk dicetak atau disimpan sebagai PDF.',
     html: `<div class="two-col"><div class="card"><form id="cvForm">
       ${field('cvUni', 'Universiti / kolej', 'maxlength="120"', true)}${field('cvFac', 'Fakulti / jabatan', 'maxlength="120"', true)}
       <div class="form-grid">${field('cvCode', 'Kod kursus', 'maxlength="30"')}${field('cvCourse', 'Nama kursus', 'maxlength="120"')}</div>
@@ -133,7 +131,6 @@
   }
   ProTools.add('draf', {
     name: 'Bandingkan draf', plan: 'pelajar', icon: 'diff', desc: 'Lihat apa yang berubah',
-    pitch: 'Tampal dua versi esei dan lihat setiap perkataan yang ditambah atau dibuang, serta peratus perubahan antara draf.',
     html: `<div class="two-col"><div class="card"><label for="dfA">Draf lama</label><textarea id="dfA" rows="9"></textarea></div>
       <div class="card"><label for="dfB">Draf baharu</label><textarea id="dfB" rows="9"></textarea></div></div>
       <button class="btn" type="button" id="dfGo">Bandingkan</button>

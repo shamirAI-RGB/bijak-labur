@@ -29,7 +29,7 @@
     $('#kmSub').textContent = signedIn ? (u.name && (u.email || u.phone) ? (u.email || u.phone) : 'Akaun aktif pada peranti ini')
       : u && st !== 'loading' ? 'Lengkapkan langkah akaun anda'
       : st === 'loading' ? 'Memeriksa akaun...'
-      : 'Tetamu · log masuk untuk Premium';
+      : 'Tetamu · semua ciri percuma';
     const slot = $('[data-account-slot]', menu);
     slot.setAttribute('aria-label', signedIn ? `Akaun: ${shown}` : 'Log masuk atau daftar akaun');
   }
@@ -93,7 +93,7 @@
     }
     if (e.target.closest('#kmShare')) {
       close();
-      const data = { title: 'SiswaCap', text: 'Belajar melabur, harga pasaran masa nyata dan waktu solat seluruh Malaysia.', url: 'https://siswacap.my/' };
+      const data = { title: 'SiswaCap', text: 'Tanya AI Fiqh dengan rujukan kitab, waktu solat seluruh Malaysia dan pasaran patuh Syariah.', url: 'https://siswacap.my/' };
       try {
         if (navigator.share) await navigator.share(data);
         else { await navigator.clipboard.writeText(data.url); toast('Pautan disalin'); }
@@ -105,15 +105,15 @@
   });
 
   /* ---------- Ruang Soalan ---------- */
-  const TOPICS = ['Umum', 'Belajar & pasaran', 'Waktu solat & ibadah', 'Premium & bayaran', 'Maklum balas', 'Laporkan masalah'];
+  const TOPICS = ['Umum', 'Pasaran & alat', 'Waktu solat & ibadah', 'Premium & bayaran', 'Maklum balas', 'Laporkan masalah'];
   const FAQ = [
-    ['Umum', 'Adakah SiswaCap percuma?', 'Ya. Pelajaran pelaburan, harga pasaran, waktu solat dan ibadah adalah percuma dan kekal percuma. Ciri AI mempunyai had harian percuma; Premium membuang had itu dan menambah amaran harga, portfolio patuh Syariah dan alat lanjutan.'],
-    ['Umum', 'Perlukah saya daftar akaun?', 'Tidak buat masa ini. Anda boleh guna sebagai tetamu. Tetapan, profil dan rekod disimpan dalam peranti anda sahaja.'],
+    ['Umum', 'Adakah SiswaCap percuma?', 'Ya. Waktu solat, ibadah, pasaran, jadual kelas dan semua alat percuma untuk semua orang. Tanya AI Fiqh memerlukan log masuk, dengan 5 soalan percuma bagi setiap akaun; Premium membuang had itu.'],
+    ['Umum', 'Perlukah saya daftar akaun?', 'Tidak. Anda boleh guna sebagai tetamu; akaun hanya untuk Premium dan Komuniti. Tetapan, profil dan rekod disimpan dalam peranti anda sahaja.'],
     ['Umum', 'Bagaimana pasang SiswaCap seperti app?', 'Di iPhone, buka siswacap.my dalam Safari, tekan butang Kongsi, kemudian Add to Home Screen. Di Android, buka dalam Chrome dan tekan Install app, atau guna Pasang app dalam menu ini.'],
-    ['Umum', 'Bolehkah saya guna tanpa internet?', 'Halaman utama, pelajaran dan waktu solat yang sudah dimuat turun boleh dibuka tanpa internet. Harga pasaran, audio Al-Quran dan ciri AI memerlukan internet.'],
-    ['Belajar & pasaran', 'Adakah ini nasihat kewangan?', 'Tidak. SiswaCap ialah bahan pendidikan. Buat kajian sendiri dan rujuk penasihat berlesen sebelum melabur. Kami tidak bergabung dengan mana-mana broker yang disebut.'],
-    ['Belajar & pasaran', 'Dari mana harga kripto dan saham diambil?', 'Harga kripto dan carta saham AS daripada data pasaran awam yang dikemas kini secara masa nyata. Untuk saham Bursa Malaysia, semak kaunter dalam app broker anda.'],
-    ['Belajar & pasaran', 'Bagaimana tahu saham atau kripto patuh Syariah?', 'Bahagian Belajar dan Fiqh menerangkan kaedah saringan Suruhanjaya Sekuriti dan pandangan ulama, dengan rujukan. Untuk keputusan muktamad, rujuk senarai rasmi SC dan Majlis Penasihat Syariah.'],
+    ['Umum', 'Bolehkah saya guna tanpa internet?', 'Halaman utama dan waktu solat yang sudah dimuat turun boleh dibuka tanpa internet. Harga pasaran, audio Al-Quran dan ciri AI memerlukan internet.'],
+    ['Pasaran & alat', 'Adakah ini nasihat kewangan?', 'Tidak. SiswaCap ialah bahan pendidikan. Buat kajian sendiri dan rujuk penasihat berlesen sebelum melabur. Kami tidak bergabung dengan mana-mana broker yang disebut.'],
+    ['Pasaran & alat', 'Dari mana harga kripto dan saham diambil?', 'Harga kripto dan carta saham AS daripada data pasaran awam yang dikemas kini secara masa nyata. Untuk saham Bursa Malaysia, semak kaunter dalam app broker anda.'],
+    ['Pasaran & alat', 'Bagaimana tahu saham atau kripto patuh Syariah?', 'Buka Pasaran untuk melihat status setiap saham dan kripto beserta sebabnya. Bahagian Fiqh menerangkan kaedah saringan Suruhanjaya Sekuriti dan pandangan ulama, dengan rujukan. Untuk keputusan muktamad, rujuk senarai rasmi SC dan Majlis Penasihat Syariah.'],
     ['Waktu solat & ibadah', 'Dari mana waktu solat diambil?', 'Daripada data waktu solat rasmi Malaysia, mengikut zon yang anda pilih di halaman Waktu Solat.'],
     ['Waktu solat & ibadah', 'Kenapa notifikasi azan tidak keluar?', 'Benarkan notifikasi apabila diminta. Di iPhone, notifikasi pelayar hanya berfungsi selepas laman dipasang ke Home Screen.'],
     ['Waktu solat & ibadah', 'Kenapa tarikh Hijri berbeza sehari?', 'Kalendar dikira mengikut Umm al-Qura. Malaysia menentukan awal bulan melalui rukyah dan hisab. Laraskan dalam Tetapan ibadah.'],

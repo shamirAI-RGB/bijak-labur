@@ -134,7 +134,7 @@ input, select, textarea { border-radius: 2px !important; }
 /* Indeks "Dalam edisi ini" */
 .tk-index { margin: 0 0 22px; padding: 12px 0 0; }
 .tk-index h2 { font-family: var(--font); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
-.tk-index ol { list-style: none; margin: 0; padding: 0; display: grid; }
+.tk-index ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 720px) { .tk-index ol { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; } }
 @media (min-width: 1100px) { .tk-index ol { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .tk-index a { display: flex; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); color: var(--text); text-decoration: none; }
@@ -142,7 +142,7 @@ input, select, textarea { border-radius: 2px !important; }
 .tk-n { font-family: var(--display); font-size: 0.95rem; color: var(--ink-red); font-variant-numeric: tabular-nums; min-width: 1.6em; }
 .tk-t { font-family: var(--display); font-size: 1.12rem; font-weight: 500; white-space: nowrap; }
 /* Keterangan di kanan, dipisahkan garis titik seperti senarai kandungan */
-.tk-d { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: baseline; justify-content: flex-end; font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
+.tk-d { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: baseline; justify-content: flex-end; font-size: 0.82rem; color: var(--muted); white-space: nowrap; overflow: hidden; }
 .tk-d::before { content: ""; flex: 1; min-width: 12px; border-bottom: 1.5px dotted var(--border); transform: translateY(-3px); }
 
 /* ---------- Halaman utama: kad solat dan pintasan ---------- */

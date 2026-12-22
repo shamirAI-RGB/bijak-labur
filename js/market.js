@@ -240,16 +240,13 @@
     } catch { toast(`${s} tidak ditemui sebagai pasangan USDT.`); }
   });
 
-  /* Amaran harga: percuma sehingga FREE_ALERTS amaran harga aktif. Premium: tanpa had, amaran naik/turun % dalam 24 jam,
-     dan amaran apabila status Syariah kripto dalam senarai berubah. Disemak semasa app dibuka. */
-  const FREE_ALERTS = 3;
-  const isPro = () => typeof Premium !== 'undefined' && !!Premium.plan;
+  /* Amaran harga, amaran naik/turun % dalam 24 jam, dan amaran apabila status Syariah kripto dalam senarai berubah. Disemak semasa app dibuka. */
   const AL_TXT = { above: 'melebihi', below: 'di bawah', up: 'naik sekurang-kurangnya', down: 'turun sekurang-kurangnya' };
   const alVal = a => a.dir === 'up' || a.dir === 'down' ? a.price + '% dalam 24 jam' : fmt(a.price);
   function renderAlerts() {
     $('#alList').innerHTML = alerts.map((a, i) => `<div class="alert-item"><span><b>${esc(a.sym)}</b> ${AL_TXT[a.dir] || ''} <span class="num">${alVal(a)}</span></span><button class="btn sm ghost" data-ai="${i}">Buang</button></div>`).join('');
     const n = $('#alNote');
-    if (n) n.textContent = isPro() ? 'Premium: amaran tanpa had, termasuk naik atau turun % dalam 24 jam.' : `Percuma: sehingga ${FREE_ALERTS} amaran harga. Premium: tanpa had, amaran naik atau turun %, dan amaran status Syariah.`;
+    if (n) n.textContent = 'Amaran harga, amaran naik atau turun % dalam 24 jam, dan amaran status Syariah. Percuma tanpa had.';
   }
   function checkAlerts(s, p) {
     let changed = false;
@@ -272,8 +269,6 @@
     e.preventDefault();
     const price = parseFloat($('#alPrice').value), dir = $('#alDir').value, pc = dir === 'up' || dir === 'down';
     if (!(price > 0)) return toast(pc ? 'Masukkan peratus perubahan.' : 'Masukkan harga sasaran.');
-    if (pc && !isPro()) return toast('Amaran naik atau turun % ialah ciri Premium.', 3500);
-    if (!isPro() && alerts.length >= FREE_ALERTS) return toast(`Had percuma ${FREE_ALERTS} amaran. Buang satu amaran, atau naik taraf ke Premium untuk tanpa had.`, 4500);
     alerts.push({ sym: $('#alSym').value, dir, price });
     store.set('alerts', alerts); renderAlerts(); $('#alPrice').value = '';
     if (!Notify.granted()) await Notify.request();
@@ -283,14 +278,14 @@
     const b = e.target.closest('[data-ai]'); if (!b) return;
     alerts.splice(+b.dataset.ai, 1); store.set('alerts', alerts); renderAlerts();
   });
-  // Amaran status Syariah (Premium): bandingkan status semasa dengan status yang terakhir dilihat
+  // Amaran status Syariah: bandingkan status semasa dengan status yang terakhir dilihat
   function checkSyariah() {
     const last = store.get('syLast', {}), now = {}, berubah = [];
     syms.forEach(s => { now[s] = syStatus(s).k; if (last[s] && last[s] !== now[s]) berubah.push(s); });
     store.set('syLast', now);
-    if (isPro()) berubah.forEach(s => Notify.show(`Status Syariah ${s} berubah`, `${SY_LABEL[last[s]]} kepada ${SY_LABEL[now[s]]}. ${syStatus(s).why}`));
+    berubah.forEach(s => Notify.show(`Status Syariah ${s} berubah`, `${SY_LABEL[last[s]]} kepada ${SY_LABEL[now[s]]}. ${syStatus(s).why}`));
   }
-  document.addEventListener('premiumchange', () => { renderAlerts(); checkSyariah(); });
+  renderAlerts(); checkSyariah();
 
   /* Saham AS: widget TradingView */
   const STOCKS = [['NASDAQ:AAPL', 'Apple'], ['NASDAQ:NVDA', 'Nvidia'], ['NASDAQ:TSLA', 'Tesla'], ['NASDAQ:MSFT', 'Microsoft'], ['NASDAQ:GOOGL', 'Alphabet'],

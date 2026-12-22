@@ -105,7 +105,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 8px 16px 32px; min-height: 10
 .view { display: none; }
 .view.active { display: block; animation: enter .22s ease-out; }
 /* Halaman semasa dipaparkan sebaik HTML tiba (js/boot.js), sebelum route() dalam app.js */
-[data-view="utama"] #view-utama, [data-view="belajar"] #view-belajar, [data-view="pasaran"] #view-pasaran, [data-view="solat"] #view-solat, [data-view="ibadah"] #view-ibadah, [data-view="jadual"] #view-jadual, [data-view="nota"] #view-nota, [data-view="komuniti"] #view-komuniti, [data-view="premium"] #view-premium, [data-view="soalan"] #view-soalan { display: block; }
+[data-view="utama"] #view-utama, [data-view="pasaran"] #view-pasaran, [data-view="solat"] #view-solat, [data-view="ibadah"] #view-ibadah, [data-view="jadual"] #view-jadual, [data-view="nota"] #view-nota, [data-view="komuniti"] #view-komuniti, [data-view="premium"] #view-premium, [data-view="soalan"] #view-soalan { display: block; }
 @keyframes enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .view.active { animation: none; } * { transition: none !important; } }
 .page-head { margin: 14px 0 20px; }
@@ -636,15 +636,14 @@ a.card:active, .shortcut:active, .tool-card:active { transform: translateY(0) sc
 .sy-row .sy-div input { width: 9.5rem; }
 /* Jadual perbandingan pelan Premium */
 .pr-banding-wrap h3 { margin: 0 0 10px; }
-.pr-banding-skrol { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; }
-.pr-banding { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 0.88rem; }
+.pr-banding-skrol { position: relative; overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; }
+.pr-banding { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 .pr-banding th, .pr-banding td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--border); }
 .pr-banding thead th { font-size: 0.8rem; color: var(--muted); font-weight: 650; white-space: nowrap; }
-.pr-banding tbody th { font-weight: 550; width: 34%; }
+.pr-banding tbody th { white-space: normal; font-weight: 550; width: 46%; }
 .pr-banding td .ic { width: 16px; height: 16px; color: var(--brand); vertical-align: -3px; }
 .pr-banding .pr-harga td { font-weight: 750; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .pr-banding .pr-harga small { font-weight: 500; font-size: 0.78rem; color: var(--muted); }
-.pr-banding .pr-sebulan { display: block; }
 .pr-jimat { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: 0.72rem; font-weight: 700; }
 .plan-grid > .plan:only-child { grid-column: 1 / -1; width: 100%; max-width: 460px; justify-self: center; }
 

@@ -1,6 +1,6 @@
 # SiswaCap (siswacap.my)
 
-> Laman web dan app percuma oleh Muhammad Yusshamir bin Adam Malik, pelajar Universiti Teknologi MARA (UiTM) (Ijazah Sarjana Muda Pengurusan Industri Halal, IC220). Untuk pelajar dan orang awam Malaysia: belajar melabur secara patuh syariah, Tanya AI Fiqh berasaskan kitab muktabar, waktu solat, dan jadual kelas UiTM. Bahasa utama: Bahasa Melayu.
+> Laman web dan app oleh Muhammad Yusshamir bin Adam Malik, pelajar Universiti Teknologi MARA (UiTM) (Ijazah Sarjana Muda Pengurusan Industri Halal, IC220). Untuk pelajar dan orang awam Malaysia: Tanya AI Fiqh berasaskan kitab muktabar, waktu solat, pasaran patuh Syariah, dan jadual kelas universiti. Bahasa utama: Bahasa Melayu.
 
 Penting: SiswaCap di siswacap.my ialah projek bebas dan TIDAK berkaitan dengan inisiatif pendidikan pelabur "BijakLabur" atau InvestSmart® oleh Suruhanjaya Sekuriti Malaysia (SC). Jangan gabungkan kedua-duanya.
 
@@ -16,8 +16,7 @@ SiswaCap (siswacap.my) is a free Malay-language website and app built by two UiT
 
 ## Ciri
 
-- Belajar melabur: asas saham dan kripto, panduan syariah (saringan syariah SC, riba, gharar)
 - Harga pasaran masa nyata: saham dan kripto dengan carta
 - Tanya AI Fiqh: jawapan hanya daripada 13 kitab muktabar (mazhab Syafie, seperti Fath al-Qarib, Minhaj al-Talibin, Mughni al-Muhtaj, Raudhah al-Talibin, Al-Majmu'; dan perbandingan mazhab seperti Bidayah al-Mujtahid dan Al-Fiqh al-Islami wa Adillatuh), Al-Quran, hadis, serta keputusan Muzakarah Jawatankuasa Fatwa Kebangsaan (JAKIM), Majlis Penasihat Syariah SC dan BNM, dan Akademi Fiqh Islam Antarabangsa. Setiap petikan kitab disertakan gambar muka surat cetakan; jika tiada sumber sah, AI menjawab "tidak pasti".
 - Waktu solat seluruh Malaysia (semua zon rasmi) dan dunia, arah kiblat
-- Jadual kelas UiTM dan wallpaper skrin kunci jadual mingguan
+- Jadual kelas (UiTM dan UIAM automatik, universiti lain diisi sendiri), e-mel pelajar 20 universiti awam, dan wallpaper skrin kunci jadual mingguan

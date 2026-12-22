@@ -110,11 +110,11 @@ assert.equal(bestEntitlement([{ p: 'pelajar', x: T - 1, b: 'a' }], T), null);
 assert.equal((await call('/checkout', { plan: 'lengkap', period: 'y1', name: 'Ali Abu', email: 'a@b.co', phone: '0123456789' }, undefined, null)).status, 401);
 
 // Checkout
-r = await call('/checkout', { plan: 'lengkap', period: 'y1', name: 'Ali Abu', email: 'Ali@Mail.com', phone: '012-345 6789' });
+r = await call('/checkout', { plan: 'lengkap', period: 'm1', name: 'Ali Abu', email: 'Ali@Mail.com', phone: '012-345 6789' });
 d = await r.json();
 assert.equal(r.status, 200); assert.equal(d.url, 'https://dev.toyyibpay.com/abc12345');
 assert.equal(r.headers.get('access-control-allow-origin'), 'https://shamirai-rgb.github.io');
-assert.equal(created.billAmount, '4900'); assert.equal(created.billEmail, 'ali@mail.com'); assert.equal(created.billPhone, '0123456789');
+assert.equal(created.billAmount, '1500'); assert.equal(created.billEmail, 'ali@mail.com'); assert.equal(created.billPhone, '0123456789');
 assert.ok(created.billName.length <= 30, created.billName);
 assert.ok(created.billDescription.length <= 100, created.billDescription);
 assert.equal(created.billReturnUrl, W + '/return');
@@ -129,7 +129,8 @@ assert.equal((await call('/checkout', { plan: 'emas', period: 'y1', name: 'A b',
 for (const [plan, period] of [['constructor', 'y1'], ['__proto__', 'y1'], ['toString', 'm1'], ['lengkap', 'constructor'], ['lengkap', '__proto__'], ['hasOwnProperty', 'hasOwnProperty']])
   assert.equal((await call('/checkout', { plan, period, name: 'A b', email: 'a@b.co', phone: '0123456789' })).status, 400, `${plan}/${period}`);
 assert.equal((await call('/checkout', { plan: 'lengkap', period: 'm1', name: 'A b', email: 'bukan-emel', phone: '0123456789' })).status, 400);
-// Pelan lama tidak lagi dijual
+// Pelan lama dan tempoh tahunan tidak lagi dijual
+assert.equal((await call('/checkout', { plan: 'lengkap', period: 'y1', name: 'A b', email: 'a@b.co', phone: '0123456789' })).status, 400);
 assert.equal((await call('/checkout', { plan: 'pelajar', period: 'm1', name: 'A b', email: 'a@b.co', phone: '0123456789' })).status, 400);
 
 // Origin lain tidak diberi CORS
@@ -144,7 +145,7 @@ assert.equal(r.status, 302); assert.equal(r.headers.get('location'), 'https://sh
 r = await call('/claim', { billcode: 'zzz99999', email: 'ali@mail.com', device: DEV_C });
 assert.equal(r.status, 404); assert.match((await r.json()).error, /bukan daripada SiswaCap/);
 // Pelan dan harga diambil daripada rekod pelayan, bukan daripada teks bil
-assert.deepEqual((({ plan, period, sen }) => ({ plan, period, sen }))(await (await env.AKAUN.get('b:abc12345').fetch('https://akaun/', { method: 'POST', body: JSON.stringify({ op: 'lihat' }) })).json()), { plan: 'lengkap', period: 'y1', sen: 4900 });
+assert.deepEqual((({ plan, period, sen }) => ({ plan, period, sen }))(await (await env.AKAUN.get('b:abc12345').fetch('https://akaun/', { method: 'POST', body: JSON.stringify({ op: 'lihat' }) })).json()), { plan: 'lengkap', period: 'm1', sen: 1500 });
 
 // Belum bayar
 tx = [{ billpaymentStatus: '3', billEmail: 'ali@mail.com' }];
@@ -153,7 +154,7 @@ assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com'
 // Sudah bayar
 const now = new Date(Date.now() + 8 * 3600e3), p2 = n => String(n).padStart(2, '0');
 const tpDate = `${p2(now.getUTCDate())}-${p2(now.getUTCMonth() + 1)}-${now.getUTCFullYear()} ${p2(now.getUTCHours())}:${p2(now.getUTCMinutes())}:00`;
-tx = [{ billpaymentStatus: '1', billEmail: 'ali@mail.com', billpaymentAmount: '49.00', billExternalReferenceNo: 'BL-lengkap-y1-1234abcd', billPaymentDate: tpDate }];
+tx = [{ billpaymentStatus: '1', billEmail: 'ali@mail.com', billpaymentAmount: '15.00', billExternalReferenceNo: 'BL-lengkap-m1-1234abcd', billPaymentDate: tpDate }];
 assert.equal((await call('/claim', { billcode: 'abc12345', email: 'lain@mail.com' })).status, 403);
 assert.equal((await call('/claim', { billcode: 'abc12345' })).status, 400);
 // Peranti tidak aktif (C sudah log keluar) ditolak
@@ -162,7 +163,7 @@ assert.equal((await call('/akaun/sesi', { device: DEV_C })).status, 200);
 r = await call('/claim', { billcode: 'https://toyyibpay.com/abc12345', email: ' ALI@mail.com ', device: DEV_C });
 d = await r.json();
 assert.equal(r.status, 200, JSON.stringify(d)); assert.equal(d.plan, 'lengkap');
-const days = (d.exp * 1000 - Date.now()) / 864e5; assert.ok(days > 364 && days <= 365.01, String(days));
+const days = (d.exp * 1000 - Date.now()) / 864e5; assert.ok(days > 29 && days <= 30.01, String(days));
 const [body, sig] = d.licence.split('.');
 assert.ok(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, publicKey, unb(sig), new TextEncoder().encode(body)));
 lb = licBody(d.licence);
@@ -176,10 +177,10 @@ assert.equal((await call('/akaun/sesi', { device: DEV_D }, undefined, ABU)).stat
 assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com', device: DEV_D }, undefined, ABU)).status, 403);
 
 // Jumlah kurang daripada harga ditolak
-tx[0].billpaymentAmount = '15.00';
+tx[0].billpaymentAmount = '6.90';
 assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com', device: DEV_C })).status, 400);
 // Langganan tamat
-Object.assign(tx[0], { billpaymentAmount: '49.00', billPaymentDate: '01-01-2024 10:00:00' });
+Object.assign(tx[0], { billpaymentAmount: '15.00', billPaymentDate: '01-01-2024 10:00:00' });
 assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com', device: DEV_C })).status, 410);
 
 // Suara HD

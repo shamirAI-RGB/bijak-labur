@@ -16,12 +16,7 @@
       tab: [['Apa ia', 'Harga kripto dikemas kini setiap saat, dan saham AS setiap minit. Setiap kripto ditanda status Syariahnya.'],
             ['Cara guna', 'Pilih Kripto atau Saham, tekan satu simbol untuk buka carta, kemudian tukar tempoh carta di atasnya.'],
             ['Petua', 'Harga di sini untuk belajar membaca pasaran. Semak semula dalam app broker sebelum membuat pesanan.']] },
-    { id: 'belajar', ic: 'cap', jenis: 'Modul berperingkat', tajuk: 'Belajar Melabur', href: '#belajar',
-      desc: 'Belajar saham menggunakan Moomoo, asas kripto, analisis fundamental dan teknikal, langkah demi langkah.',
-      tab: [['Apa ia', 'Modul dari tahap asas hingga mahir, dengan rajah, kuiz dan contoh sebenar dari Bursa dan pasaran AS.'],
-            ['Cara guna', 'Mula dari modul pertama. Kemajuan anda disimpan dan cincin di halaman utama menunjukkan peratusnya.'],
-            ['Petua', 'Ini pendidikan, bukan nasihat pelaburan. Cuba dengan jumlah kecil dahulu.']] },
-    { id: 'fiqh', ic: 'book', jenis: 'Rujukan kitab', tajuk: 'Tanya AI Fiqh', href: '#ibadah/fiqh',
+    { id: 'fiqh', ic: 'book', jenis: 'Rujukan kitab', tajuk: 'Tanya AI Fiqh', href: '#ibadah/fiqh/tanya',
       desc: 'Soalan fiqh muamalat dan ibadah dijawab dengan petikan muka surat kitab dan fatwa rasmi.',
       tab: [['Apa ia', 'Jawapan disertakan sumber: gambar muka surat kitab cetakan, resolusi Syariah dan fatwa yang boleh disemak.'],
             ['Cara guna', 'Taip soalan dalam bahasa biasa. Tekan sumber di bawah jawapan untuk melihat muka surat asal.'],
@@ -30,7 +25,12 @@
       desc: 'Al-Quran, doa, zikir, tasbih, kiblat, kalendar Hijri dan rekod ibadah dalam satu tempat.',
       tab: [['Apa ia', 'Lima belas alat ibadah harian, termasuk bacaan Al-Quran dengan suara dan rekod solat.'],
             ['Cara guna', 'Buka Ibadah dan pilih alat. Kegemaran anda boleh dibuka terus dari halaman utama.'],
-            ['Petua', 'Tetapkan nama panggilan dalam Profil supaya ucapan di halaman utama lebih mesra.']] }
+            ['Petua', 'Tetapkan nama panggilan dalam Profil supaya ucapan di halaman utama lebih mesra.']] },
+    { id: 'jadual', ic: 'calendar', jenis: 'Untuk pelajar', tajuk: 'Jadual Kelas', href: '#jadual',
+      desc: 'Jadual mingguan yang kemas untuk UiTM, UIAM dan universiti lain, terus ke kalendar atau skrin kunci telefon.',
+      tab: [['Apa ia', 'Jadual UiTM dan UIAM dimuatkan daripada data awam universiti. Pelajar universiti lain mengisi kelas sekali sahaja.'],
+            ['Cara guna', 'Pilih universiti, tambah kursus dan kumpulan, kemudian tekan Lihat jadual saya.'],
+            ['Petua', 'Simpan ke kalendar telefon untuk mendapat peringatan 15 minit sebelum kelas.']] }
   ];
 
   const stage = document.createElement('div');
@@ -45,7 +45,7 @@
       ${CIRI.map((c, i) => `<button type="button" role="tab" class="sn-ic" id="snt-${c.id}" aria-controls="sn-panel" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" title="${esc(c.tajuk)}"><span class="sn-tile">${icon(c.ic)}</span><span class="sn-lbl">${esc(c.tajuk)}</span></button>`).join('')}
     </div></div>
     <div class="sn-body" id="sn-panel" role="tabpanel" aria-live="polite">
-      <div class="sn-chips"><span class="sn-chip sn-chip-on" data-sn="jenis"></span><span class="sn-chip">Percuma</span></div>
+      <div class="sn-chips"><span class="sn-chip sn-chip-on" data-sn="jenis"></span><span class="sn-chip" data-sn="harga"></span></div>
       <p class="sn-title" data-sn="tajuk"></p>
       <p class="sn-desc" data-sn="desc"></p>
       <div class="sn-acts">
@@ -70,6 +70,7 @@
 
   function fill(c) {
     $$('[data-sn="jenis"]', stage).forEach(e => { e.textContent = c.jenis; });
+    $$('[data-sn="harga"]', stage).forEach(e => { e.textContent = c.id === 'fiqh' ? '5 soalan percuma setiap akaun' : 'Percuma'; });
     $$('[data-sn="tajuk"]', stage).forEach(e => { e.textContent = c.tajuk; });
     $$('[data-sn="desc"]', stage).forEach(e => { e.textContent = c.desc; });
     $('[data-sn="href"]', stage).setAttribute('href', c.href);
