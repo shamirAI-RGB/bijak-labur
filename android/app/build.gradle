@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "io.github.shamirairgb.bijaklabur"
+    namespace = "com.arrushd.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "io.github.shamirairgb.bijaklabur"
+        applicationId "com.arrushd.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Nombor versi dinaikkan automatik oleh GitHub Actions (setiap muat naik ke Play Store mesti unik)

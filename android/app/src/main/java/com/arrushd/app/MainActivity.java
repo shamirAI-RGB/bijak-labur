@@ -1,4 +1,4 @@
-package io.github.shamirairgb.bijaklabur;
+package com.arrushd.app;
 
 import com.getcapacitor.BridgeActivity;
 
