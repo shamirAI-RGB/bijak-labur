@@ -40,7 +40,7 @@
       if (!r.ok) throw 0;
       const j = await r.json();
       paint(j.bids, j.asks);
-    } catch { status(false, 'Tiada data'); }
+    } catch { if (!$('#obBids').innerHTML) $('#obPressTxt').textContent = 'Buku pesanan tidak dapat dicapai melalui rangkaian anda sekarang.'; }
   }
 
   function close() {

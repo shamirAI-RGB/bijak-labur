@@ -1449,3 +1449,28 @@ console.log('Semua ujian Tanya AI lulus');
   resetAset();
   console.log('padanan kitab OK');
 }
+
+// Bank soalan: bab kitab bagi topik soalan yang jawapannya tidak memetik kitab (src/bab-kitab.js)
+{
+  const { TOPIK, topikSoalan, babKitab } = await import('./src/bab-kitab.js');
+  const { KITAB } = await import('./src/rujukan.js'), { bankSoalan } = await import('./src/soalan.js');
+  const kod = new Set(KITAB.map(b => b.k));
+  assert.equal(new Set(TOPIK.map(t => t[0])).size, TOPIK.length, 'nama topik unik');
+  for (const [nama, re, ...L] of TOPIK) assert.ok(re instanceof RegExp && !re.flags && L.length && L.every(([k, n, t]) => kod.has(k) && n > 0 && /[\u0600-\u06FF]/.test(t)), nama);
+  const topik = (q, t) => topikSoalan(q, t)?.[0];
+  assert.deepEqual(['Hukum solat witir dua kali', 'Adakah batal wuduk jika bersentuhan dengan isteri?', 'Hukum mencari likes di facebook untuk mendapatkan hadiah', 'Bentuk dajjal yang sebenarnya'].map(q => topik(q)), ['Solat witir', 'Perkara yang membatalkan wuduk', undefined, undefined]);
+  assert.equal(topik('Adakah perkara ini dibolehkan?', 'Saya menyewa rumah daripada kawan.'), undefined, 'perkataan umum yang muncul sekali tidak memadai');
+  assert.equal(topik('Adakah perkara ini dibolehkan?', 'Suami telah melafazkan taklik kepada saya.'), 'Taklik');
+  // Halaman tanpa tajuk itu ditolak
+  const manhaji = Array(213).fill(''); manhaji[212] = '[٢ - الوِتْر:]\nوهو سنة مؤكدة'; const kitab = { manhaji, kifayah: Array(100).fill('نص آخر') };
+  assert.deepEqual(babKitab(kitab).sah.get('Solat witir'), [{ k: 'manhaji', n: 213, tajuk: 'الوتر' }]);
+  const isi = 'Hukumnya adalah harus dan tidak dilarang menurut pandangan yang asah dalam mazhab Syafie seperti yang dijelaskan oleh para ulama. '.repeat(3);
+  const art = (n, tajuk) => [`https://www.muftiwp.gov.my/ms/artikel/irsyad-hukum/umum/${n}-irsyad-hukum-siri-ke-${n}-x`, `IRSYAD HUKUM SIRI KE-${n}: ${tajuk}`, '2025-05-23', `Soalan\nApakah hukumnya?\nJawapan\n${isi}`];
+  const b = bankSoalan({ wp: [art(7001, 'HUKUM SOLAT WITIR DUA KALI'), art(7002, 'HUKUM MENYAMBUT MAULID NABI')] }, kitab), baris = JSON.parse(b.files.get('rujukan/soalan.json')).senarai;
+  assert.deepEqual([b.berbab, ...baris.map(x => x[8]).sort()], [1, 0, 2]);
+  const { default: w } = await import('./src/index.js'), { resetAset } = await import('./src/rujukan.js'); resetAset();
+  const d = await (await w.fetch(new Request('https://fiqh.siswacap.my/soalan/' + baris.find(x => x[8] === 2)[0], { headers: { origin: 'https://siswacap.my' } }), { ALLOWED_ORIGINS: 'https://siswacap.my', RUJUKAN: { fetch: async q => { const p = new URL(q.url).pathname.slice(1); return b.files.has(p) ? new Response(b.files.get(p)) : new Response('', { status: 404 }); } } }, { waitUntil() {} })).json();
+  assert.deepEqual([d.halaman, d.topik.nama, d.topik.halaman[0].bab, d.topik.halaman[0].url, 'petikan' in d.topik.halaman[0]], [[], 'Solat witir', 'الوتر', 'https://shamela.ws/book/6369/213', false]);
+  resetAset();
+  console.log('bab kitab OK');
+}
