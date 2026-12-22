@@ -27,3 +27,6 @@ const ada = semua.filter(x => { const c = peta[x.k]; return c && c.peta && c.pet
 const { cetakPdf } = await import('../src/rujukan.js');
 const gg = semua.filter(x => x.sebut && peta[x.k]?.peta?.[x.n]); for (let i = 0; i < gg.length; i += Math.floor(gg.length / 7)) { const x = gg[i], c = peta[x.k], rs = [c, ...(c.tambahan || [])], f = rs.flatMap(r => r.fail || []), m = c.peta[x.n], v = f[m[0]]?.paparan; console.log('G|', x.k, x.n, byId.get(x.id).q, '|', x.petikan.slice(0, 200), '|', v?.gambar?.replace('{n}', m[1] + (v.off || 0))); }
 console.log('M| saiz halaman', JSON.stringify([...P.values()]).length);
+await Promise.all([['A', /memakai inai/i], ['B', /inhaler|menelan air liur/i], ['C', /mercun/i]].map(async ([t, re]) => { const x = gg.find(x => re.test(byId.get(x.id).q)); if (!x) return console.log('Z|', t, 'tiada');
+  const c = peta[x.k], f = [c, ...(c.tambahan || [])].flatMap(r => r.fail || []), m = c.peta[x.n], v = f[m[0]]?.paparan; const u = v?.gambar?.replace('{n}', m[1] + (v.off || 0));
+  const r = await fetch(u), b2 = Buffer.from(await r.arrayBuffer()); console.log('Z|', t, r.status, r.headers.get('content-type'), b2.length, x.k, x.n, byId.get(x.id).q, '|', x.petikan.slice(0, 200)); const s = b2.toString('base64'); for (let i = 0; i < s.length; i += 4000) console.log(`IMG${t}|${s.slice(i, i + 4000)}|`); }));

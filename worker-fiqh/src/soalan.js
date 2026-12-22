@@ -168,6 +168,7 @@ export function soalanArtikel(k, [url, tajuk, tarikh, teks]) {
   const slug = dariSlug(url), adaSiri = SIRI_SLUG.test(slug);
   let dariTanya = false, q = SIRI.test(tajuk) || SIRI_TANPA_TITIK.test(tajuk) ? tajuk : siri || (adaSiri ? slug.replace(SIRI_SLUG, '') : tajuk);
   q = bersihTajuk(q);
+  if (/https?:/.test(q)) q = q.replace(/\s*https?:\S*/g, '').trim();
   // Tajuk tersimpan hanyalah ayat daripada artikel: guna soalan yang diajukan
   if (h.tanya && !adaSiri && !siri && (/emusykil|kemusy|soalan|jawapan\?id/i.test(url) || normText(h.tanya).includes(normText(q).slice(0, 60)) || normText(h.isi).includes(normText(q).slice(0, 60)))) { q = tajukTanya(h.tanya) || q; dariTanya = true; }
   if (/^(apakah|adakah|bolehkah|bagaimanakah|bagaimana|benarkah|siapakah|mengapa|mengapakah|kenapa|bilakah|perlukah|wajibkah|sahkah|berapakah)\b/i.test(q) && !/[?…]$/.test(q)) q += '?';

@@ -24,7 +24,7 @@ export const kataArab = t => normText(String(t || '').replace(/\[[^\]]*\]/g, ' '
 export function petikanArab(teks) {
   const t = String(teks || ''), L = [...t.matchAll(/[\u0600-\u06FF][\u0600-\u06FF\s\d.,:;!?()«»"“”'‘’\-–\[\]{}﴿﴾…]{25,}/g)];
   return L.map((m, i) => {
-    const hujung = m.index + m[0].length, lepas = t.slice(hujung, Math.min(L[i + 1] ? L[i + 1].index : t.length, hujung + 900));
+    const hujung = m.index + m[0].length, lepas = t.slice(hujung, Math.min(L[i + 1] ? L[i + 1].index : t.length, hujung + 900)).split(/\bRujuk/i)[0];
     const surah = lepas.search(/\bSurah\b/i), riwayat = lepas.search(/\b(?:Riwayat|Hadis riwayat|HR)\b/i);
     // Pengenalan sebelum petikan: "Firman Allah SWT" bermakna ayat, "Rasulullah SAW bersabda" bermakna hadis
     const dulu = t.slice(Math.max(L[i - 1] ? L[i - 1].index + L[i - 1][0].length : 0, m.index - 160), m.index);
