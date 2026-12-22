@@ -551,8 +551,16 @@ a.card:active, .shortcut:active, .tool-card:active { transform: translateY(0) sc
 .cmp p { margin: 0; font-size: 0.88rem; line-height: 1.6; overflow-wrap: anywhere; }
 .cmp mark { background: color-mix(in srgb, var(--down) 18%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 /* Logo kripto sebenar */
-.coin.logo { background: var(--surface-2); overflow: hidden; }
-.coin.logo img { width: 100%; height: 100%; display: block; }
+/* Latar cerah tetap: sesetengah logo ialah garisan hitam lut sinar yang hilang dalam tema gelap */
+.coin.logo { background: #eee; overflow: hidden; box-shadow: 0 0 0 1px var(--border); }
+.coin.logo img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.kr-cadangan { margin: -4px 0 14px; }
+.kr-cad { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: 0; border-top: 1px solid var(--border); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.kr-cad:first-child { border-top: 0; }
+.kr-cad:hover:not(:disabled) { background: var(--surface-2); }
+.kr-cad:disabled { cursor: default; }
+.kr-cad:disabled .coin { opacity: 0.6; }
+.kr-nama { display: grid; min-width: 0; }
 
 /* Pengasas */
 .founders { margin: 28px 0 18px; }
