@@ -1,20 +1,11 @@
 import { readFile, readdir } from 'node:fs/promises';
-const D = '.cache/mufti';
-const cincang = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
-for (const f of (await readdir(D)).sort()) {
-  const a = JSON.parse(await readFile(`${D}/${f}`, 'utf8')).artikel || [];
-  if (!a.length) { console.log('##', f, 0); continue; }
-  const ms = t => (t.match(/\b(yang|dan|dengan|tidak|dalam|adalah|kepada)\b/gi) || []).length, en = t => (t.match(/\b(the|of|and|is|that|for|with)\b/gi) || []).length;
-  const cap = new Set(a.map(x => x[3].slice(0, 600))), jalan = {};
-  let M = 0, tanya = 0, pdf = 0;
-  for (const [u, t, , x] of a) {
-    const m = ms(x) > en(x); if (m) M++; if (/\?|^(hukum|adakah|bolehkah|apakah)|hukum/i.test(t) && m) tanya++; if (x.includes('\f')) pdf++;
-    const p = decodeURIComponent(new URL(u).pathname).split('/').slice(1, 4).map(s => s.replace(/\d+/g, 'N').slice(0, 24)).slice(0, 3).join('/'); const kunci = f === 'selangor.json' ? p.split('/').slice(0, 1).join('/').replace(/-.*/, '-…') : p;
-    jalan[kunci] = (jalan[kunci] || 0) + 1;
-  }
-  console.log('##', f, a.length, 'unik', cap.size, 'melayu', M, 'tajuk soalan', tanya, 'pdf', pdf);
-  console.log(Object.entries(jalan).sort((p, q) => q[1] - p[1]).slice(0, 16).map(x => x.join('=')).join(' ; '));
-  const s = [...a].sort((p, q) => cincang(p[0]) - cincang(q[0]));
-  for (const x of s.slice(0, a.length > 5000 ? 45 : 8)) console.log('T|', x[2], '|', x[1], '|', x[0].slice(0, 130), '|', x[3].length);
-  for (const x of s.slice(0, a.length > 5000 ? 9 : 2)) console.log('>>>>', x[1], '\n' + x[3].slice(0, 2600), '\n<<<<');
-}
+import { bankSoalan } from '../src/soalan.js';
+const D = '.cache/mufti', laman = {};
+for (const f of (await readdir(D)).sort()) laman[f.replace('.json', '')] = JSON.parse(await readFile(`${D}/${f}`, 'utf8')).artikel || [];
+const t0 = Date.now(), b = bankSoalan(laman), S = b.semua;
+console.log('JUMLAH', S.length, JSON.stringify(b.kira), Date.now() - t0, 'ms; indeks', b.files.get('rujukan/soalan.json').length, 'bait; semua', [...b.files.values()].reduce((n, x) => n + x.length, 0));
+const kum = f => { const o = {}; S.forEach(s => { const k = f(s); o[k] = (o[k] || 0) + 1; }); return JSON.stringify(o); };
+console.log('bab', kum(s => s.bab), 'jenis', kum(s => s.jenis), 'ringkas', S.filter(s => s.ringkas).length, 'tanya', S.filter(s => s.tanya).length, 'quran', S.filter(s => s.quran.length).length, 'hadis', S.filter(s => s.hadis.length).length, 'kitab', S.filter(s => s.kitab.length).length, 'tiada dalil', S.filter(s => !s.quran.length && !s.hadis.length && !s.kitab.length).length);
+const langkah = Math.max(1, Math.floor(S.length / 170));
+for (let i = 0; i < S.length; i += langkah) console.log('Q|', S[i].k, S[i].bab, S[i].jenis, '|', S[i].q, '|', S[i].quran.join(' '), '|', S[i].hadis.slice(0, 2).join('; '), '|', S[i].kitab.slice(0, 2).join('; '));
+for (const k of Object.keys(b.kira)) { const x = S.filter(s => s.k === k); for (const s of [x[Math.floor(x.length / 3)], x[Math.floor(x.length / 2)]]) console.log('E>>>', JSON.stringify({ ...s, isi: s.isi.slice(0, 900) }, null, 1)); }
