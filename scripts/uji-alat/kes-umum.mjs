@@ -204,7 +204,7 @@ export const fixture = [
   // Binance: pasangan USDT yang tidak wujud dijawab 400 seperti pelayan sebenar
   [/^https:\/\/data-api\.binance\.vision\/api\/v3\/ticker\/price\?symbol=/, u => {
     const s = new URL(u).searchParams.get('symbol');
-    return /^(BTC|ETH|SOL|BNB|XRP|DOGE|ADA|LINK|AVAX|PEPE)USDT$/.test(s) ? { symbol: s, price: '1.00' } : jsonRes(400, { code: -1121, msg: 'Invalid symbol.' });
+    return /^(BTC|ETH|SOL|BNB|XRP|DOGE|ADA|LINK|AVAX|PEPE|HYPE)USDT$/.test(s) ? { symbol: s, price: '1.00' } : jsonRes(400, { code: -1121, msg: 'Invalid symbol.' });
   }],
   // CoinGecko (sandaran apabila Binance tidak dapat dihubungi). Simbol "had" meniru had kadar 429 sebenar (badan JSON).
   [/^https:\/\/api\.coingecko\.com\/api\/v3\/simple\/price/, () => ({ bitcoin: { usd: 64000, usd_24h_change: -2.5 }, ethereum: { usd: 3100, usd_24h_change: 1.1 }, solana: { usd: 150, usd_24h_change: 0.5 } })],
@@ -375,6 +375,35 @@ export default [
     await t.klik('[data-seg="stock"]');
     await page.waitForSelector('#seg-stock:not(.hidden)');
     await t.ada('#stockSy', /AAPL/);
+  } },
+
+  { kumpulan: K, nama: 'Pasaran: 200 logo koin dan cadangan bergambar semasa menaip', langkah: async (t, page) => {
+    await tanpaGerak(page);
+    await wsPalsu(page);
+    await t.buka('#pasaran');
+    // Setiap koin dalam senarai mempunyai fail logo yang boleh dipaparkan, dan simbol tidak berulang
+    const r = await page.evaluate(async () => {
+      const k = window.KRIPTO, rosak = [];
+      await Promise.all(k.map(([s, , webp]) => new Promise(ok => { const i = new Image(); i.onload = () => { if (!i.naturalWidth) rosak.push(s); ok(); }; i.onerror = () => { rosak.push(s); ok(); }; i.src = `icons/kripto/${s.toLowerCase()}.${webp ? 'webp' : 'svg'}`; })));
+      return { n: k.length, unik: new Set(k.map(x => x[0])).size, rosak };
+    });
+    sama(r, { n: 200, unik: 200, rosak: [] }, 'Logo 200 koin');
+    const cad = () => page.$$eval('#addSymCad .kr-cad', b => b.map(x => x.dataset.koin));
+    await t.isi('#addSym', 'bitcoin');
+    sama((await cad())[0], 'BTC', 'Nama penuh mendahulukan BTC');
+    await t.isi('#addSym', 'toncoin');
+    sama(await cad(), ['GRAM'], 'Toncoin dijumpai sebagai GRAM');
+    await t.isi('#addSym', 'monero');
+    sama(await page.$eval('#addSymCad [data-koin="XMR"]', b => b.disabled), true, 'Koin tanpa harga langsung tidak boleh ditambah');
+    await t.isi('#addSym', '<b>');
+    await t.isi('#addSym', 'zzzq');
+    sama(await page.$eval('#addSymCad', e => e.classList.contains('hidden')), true, 'Tiada padanan: cadangan disembunyikan');
+    await t.isi('#addSym', 'hyper');
+    await t.klik('#addSymCad [data-koin="HYPE"]');
+    await t.ada('.toast', /^HYPE ditambah$/);
+    await page.waitForFunction(() => { const i = document.querySelector('#c-HYPE .coin.logo img'); return i && i.naturalWidth > 0; });
+    padan(await t.teks('#c-HYPE .q-name'), /Hyperliquid/, 'Nama koin');
+    sama(await page.$eval('#addSymCad', e => e.classList.contains('hidden')), true, 'Cadangan ditutup selepas ditambah');
   } },
 
   { kumpulan: K, nama: 'Pasaran: sandaran CoinGecko apabila Binance tiada; had kadar 429 tidak dianggap langsung', langkah: async (t, page) => {
