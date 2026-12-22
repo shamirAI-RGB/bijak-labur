@@ -1,4 +1,4 @@
-/* Jalankan ujian hujung ke hujung bagi setiap alat SiswaCap.
+/* Jalankan ujian hujung ke hujung bagi setiap alat Ar-Rushd.
    node scripts/uji-alat/jalan.mjs                 # semua kumpulan
    node scripts/uji-alat/jalan.mjs pro islam        # kumpulan tertentu (nama fail kes-<nama>.mjs)
    UJI_JSON=hasil.json simpan keputusan dalam fail JSON; UJI_GAMBAR=folder simpan tangkapan skrin kes yang gagal. */

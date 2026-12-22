@@ -1,4 +1,4 @@
-/* SiswaCap: data universiti awam Malaysia (dikongsi oleh Jadual dan E-mel pelajar) dan halaman #emel.
+/* Ar-Rushd: data universiti awam Malaysia (dikongsi oleh Jadual dan E-mel pelajar) dan halaman #emel.
    Domain e-mel hanya disenaraikan apabila disahkan melalui panduan universiti itu sendiri (pautan "panduan").
    Universiti tanpa domain yang disahkan dipautkan ke laman rasminya. Kata laluan tidak pernah diminta di sini.
    e: domain e-mel pelajar, m: tempat log masuk (g = Gmail, o = Outlook), c: contoh atau cara, p: panduan rasmi */
@@ -52,7 +52,7 @@
       </div>
       <div class="field"><label for="emCari">Cari universiti</label><input id="emCari" type="search" autocomplete="off" placeholder="Cth. UPM" value="${esc(cari)}"></div>
       <div id="emHasil" aria-live="polite">${senarai()}</div>
-      <p class="note">${icon('shield')}<span>SiswaCap tidak meminta atau menyimpan kata laluan universiti anda. Log masuk hanya di Gmail, Outlook atau portal rasmi. Jika alamat di sini berbeza daripada surat tawaran anda, ikut surat tawaran.</span></p>`;
+      <p class="note">${icon('shield')}<span>Ar-Rushd tidak meminta atau menyimpan kata laluan universiti anda. Log masuk hanya di Gmail, Outlook atau portal rasmi. Jika alamat di sini berbeza daripada surat tawaran anda, ikut surat tawaran.</span></p>`;
     $('#emCari').oninput = e => { cari = e.target.value; $('#emHasil').innerHTML = senarai(); };
   }
   document.addEventListener('viewchange', e => { if (e.detail === 'emel') render(); });

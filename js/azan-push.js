@@ -1,6 +1,6 @@
-/* SiswaCap: notifikasi azan di latar belakang (Web Push) untuk pengguna laman web dan PWA.
-   Pelayan azan.siswacap.my (worker-azan) menghantar notifikasi apabila masuk waktu solat JAKIM walaupun SiswaCap ditutup:
-   Android dan desktop (Chrome, Edge, Firefox) di mana-mana pelayar, dan iPhone (iOS 16.4+) apabila SiswaCap dipasang ke Skrin Utama.
+/* Ar-Rushd: notifikasi azan di latar belakang (Web Push) untuk pengguna laman web dan PWA.
+   Pelayan azan.siswacap.my (worker-azan) menghantar notifikasi apabila masuk waktu solat JAKIM walaupun Ar-Rushd ditutup:
+   Android dan desktop (Chrome, Edge, Firefox) di mana-mana pelayar, dan iPhone (iOS 16.4+) apabila Ar-Rushd dipasang ke Skrin Utama.
    App asli (Capacitor) menggunakan notifikasi berjadual (LocalNotifications dalam solat.js), jadi modul ini tidak aktif di sana.
    Hanya zon JAKIM Malaysia disokong; bandar luar negara kekal dengan notifikasi semasa laman dibuka.
    Data yang dihantar ke pelayan: endpoint dan kunci tolakan pelayar, kod zon dan waktu solat yang dipilih. Tiada akaun, nama atau lokasi. */

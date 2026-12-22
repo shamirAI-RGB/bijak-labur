@@ -1,4 +1,4 @@
-/* SiswaCap: bahagian "Pelaburan dan dagangan yang haram" di halaman utama.
+/* Ar-Rushd: bahagian "Pelaburan dan dagangan yang haram" di halaman utama.
    Setiap jenis disertakan dalil al-Quran, hadis, fatwa atau keputusan rasmi, dan akibatnya.
    Rujukan hadis dan fatwa diambil daripada FiqhData (sudah disemak). Teks ayat dan hadis TIDAK disimpan:
    ia dimuat terus daripada sumber apabila satu jenis dibuka, sama seperti halaman Fiqh.

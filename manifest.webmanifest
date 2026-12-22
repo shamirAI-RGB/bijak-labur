@@ -1,6 +1,6 @@
 {
-  "name": "SiswaCap",
-  "short_name": "SiswaCap",
+  "name": "Ar-Rushd",
+  "short_name": "Ar-Rushd",
   "description": "Tanya AI Fiqh dengan rujukan kitab, waktu solat Malaysia, pasaran patuh Syariah dan jadual kelas universiti.",
   "lang": "ms",
   "start_url": "./#utama",
@@ -8,7 +8,7 @@
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#f6f5f1",
-  "theme_color": "#1e3a8a",
+  "theme_color": "#5b1420",
   "categories": [
     "education",
     "finance",

@@ -1,5 +1,5 @@
 /*
- * SiswaCap: penghala AI berbilang penyedia (diadaptasi daripada 9Router, lesen MIT dalam worker-fiqh/LICENSE-9router).
+ * Ar-Rushd: penghala AI berbilang penyedia (diadaptasi daripada 9Router, lesen MIT dalam worker-fiqh/LICENSE-9router).
  *
  * Susunan sandaran (combo): Gemini -> penyedia berkunci di bawah -> Cloudflare Workers AI (binding AI).
  * Setiap penyedia hanya aktif jika kuncinya ditetapkan sebagai rahsia pelayan (GitHub Secret -> wrangler secret).
@@ -28,8 +28,8 @@ export const PENYEDIA = [
   // Peringkat percuma (didahulukan)
   { id: 'groq', nama: 'Groq', key: 'GROQ_API_KEY', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b', vision: 'meta-llama/llama-4-maverick-17b-128e-instruct', percuma: true },
   { id: 'cerebras', nama: 'Cerebras', key: 'CEREBRAS_API_KEY', url: 'https://api.cerebras.ai/v1/chat/completions', model: 'gpt-oss-120b', percuma: true },
-  // OpenRouter: pengepala HTTP-Referer dan X-Title memaparkan SiswaCap sebagai app dalam statistik OpenRouter
-  { id: 'openrouter', nama: 'OpenRouter', key: 'OPENROUTER_API_KEY', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'nvidia/nemotron-3-super-120b-a12b:free', vision: 'google/gemma-3-27b-it:free', percuma: true, headers: { 'HTTP-Referer': 'https://siswacap.my', 'X-Title': 'SiswaCap' } },
+  // OpenRouter: pengepala HTTP-Referer dan X-Title memaparkan Ar-Rushd sebagai app dalam statistik OpenRouter
+  { id: 'openrouter', nama: 'OpenRouter', key: 'OPENROUTER_API_KEY', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'nvidia/nemotron-3-super-120b-a12b:free', vision: 'google/gemma-3-27b-it:free', percuma: true, headers: { 'HTTP-Referer': 'https://siswacap.my', 'X-Title': 'Ar-Rushd' } },
   { id: 'nvidia', nama: 'NVIDIA NIM', key: 'NVIDIA_API_KEY', url: 'https://integrate.api.nvidia.com/v1/chat/completions', model: 'deepseek-ai/deepseek-v4-flash', percuma: true },
   { id: 'mistral', nama: 'Mistral', key: 'MISTRAL_API_KEY', url: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest', vision: 'mistral-small-latest', percuma: true },
   { id: 'zai', nama: 'Z.ai', key: 'ZAI_API_KEY', url: 'https://api.z.ai/api/paas/v4/chat/completions', model: 'glm-5.3-flash', percuma: true },

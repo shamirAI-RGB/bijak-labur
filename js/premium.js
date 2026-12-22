@@ -1,4 +1,4 @@
-/* SiswaCap Premium (Tanya AI Fiqh tanpa had): pelan, percubaan 1 hari (web) atau 3 hari (kedai app), bayaran web (ToyyibPay) dan langganan app (Google Play / App Store).
+/* Ar-Rushd Premium (Tanya AI Fiqh tanpa had): pelan, percubaan 1 hari (web) atau 3 hari (kedai app), bayaran web (ToyyibPay) dan langganan app (Google Play / App Store).
    Premium terikat pada akaun dan peranti aktif (js/akaun.js). Tetamu tidak mendapat Premium. */
 const Premium = (function () {
   // true selepas ToyyibPay disediakan pada pelayan. URL pelayan ditetapkan dalam js/akaun.js (API).
@@ -14,7 +14,7 @@ const Premium = (function () {
   const PLANS = {
     pelajar: { name: 'Pelajar', m1: 5, y1: 39, old: true, feats: [] },
     pelabur: { name: 'Pelabur', m1: 12, y1: 89, old: true, feats: [] },
-    lengkap: { name: 'Premium', m1: 15, blurb: 'Untuk anda yang kerap bertanya. Bahagian lain SiswaCap percuma untuk semua.',
+    lengkap: { name: 'Premium', m1: 15, blurb: 'Untuk anda yang kerap bertanya. Bahagian lain Ar-Rushd percuma untuk semua.',
       feats: ['Tanya AI Fiqh tanpa had soalan', 'Jawapan bersama muka surat kitab, fatwa dan hadis', 'Senarai rujukan APA 7 siap disalin'] }
   };
   const FOR_SALE = Object.keys(PLANS).filter(k => !PLANS[k].old);
@@ -84,7 +84,7 @@ const Premium = (function () {
     has(feature) { const p = this.plan; return !!p && (p === 'lengkap' || p === feature); },
     require(feature) {
       if (this.has(feature)) return true;
-      toast(Akaun.active ? 'Ciri ini sebahagian daripada SiswaCap Premium.' : 'Premium memerlukan akaun. Log masuk atau daftar dahulu.', 3200);
+      toast(Akaun.active ? 'Ciri ini sebahagian daripada Ar-Rushd Premium.' : 'Premium memerlukan akaun. Log masuk atau daftar dahulu.', 3200);
       location.hash = '#premium';
       return false;
     },
@@ -260,7 +260,7 @@ const Premium = (function () {
     if (!Akaun.active) { Akaun.open(); return; }
     const pl = PLANS[plan], dlg = $('#payDlg'), saved = store.get('payer', {});
     dlg.dataset.plan = plan;
-    $('#payTitle').textContent = `SiswaCap ${pl.name}, ${PERIOD[period]}`;
+    $('#payTitle').textContent = `Ar-Rushd ${pl.name}, ${PERIOD[period]}`;
     $('#payAmount').textContent = `RM${pl[period].toFixed(2)}`;
     $('#payName').value = saved.name || ''; $('#payEmail').value = saved.email || ''; $('#payPhone').value = saved.phone || '';
     $('#payErr').textContent = '';

@@ -264,7 +264,7 @@ assert.equal(d.penyedia, 'claude');
   assert.equal(sent.length, 1);
   const s0 = sent[0];
   assert.equal(s0.u, 'https://openrouter.ai/api/v1/chat/completions');
-  assert.equal(s0.h.authorization, 'Bearer or-test'); assert.equal(s0.h['X-Title'], 'SiswaCap');
+  assert.equal(s0.h.authorization, 'Bearer or-test'); assert.equal(s0.h['X-Title'], 'Ar-Rushd');
   assert.deepEqual([s0.b.model, s0.b.reasoning, s0.b.max_tokens, s0.b.response_format], [m1, { effort: TANYA_EFFORT }, 16000, { type: 'json_object' }]);
   assert.equal(s0.b.messages[0].role, 'system'); assert.match(s0.b.messages[0].content, /Mod korpus/); assert.match(s0.b.messages[0].content, /objek JSON/);
   // Korpus mendahului soalan supaya awalan permintaan sama bagi setiap soalan (cache konteks penyedia)
@@ -1271,8 +1271,8 @@ console.log('Semua ujian Tanya AI lulus');
   assert.deepEqual([k(11).kurung, r.setiap[11].pdf], ['(Jabatan Mufti Negeri Sabah, 2019, p. 3)', true]);
   // Keputusan Muzakarah yang dibaca melalui laman lain: sumber kedua ("as cited in")
   assert.equal(k(12).kurung, '(Muzakarah Jawatankuasa Fatwa Majlis Kebangsaan, 2012, as cited in Jabatan Mufti Negeri Selangor, n.d.)');
-  // Laman SiswaCap kekal dengan laluan # aplikasinya; laman lain mengikut pemilik
-  assert.equal(t(13), 'SiswaCap. (n.d.). Hukum trading forex secara individu. https://siswacap.my/#ibadah/fiqh/muamalat/forex');
+  // Laman Ar-Rushd kekal dengan laluan # aplikasinya; laman lain mengikut pemilik
+  assert.equal(t(13), 'Ar-Rushd. (n.d.). Hukum trading forex secara individu. https://siswacap.my/#ibadah/fiqh/muamalat/forex');
   assert.equal(t(14), 'Lembaga Zakat Selangor. (n.d.). Zakat pendapatan dan simpanan. https://www.zakat.com.my/zakat-pendapatan/');
   // Kitab Shamela lain: tajuk didahulukan dan dicondongkan dalam teks
   assert.equal(t(16), 'Kitab lain yang tiada dalam senarai. (n.d.). Al-Maktabah al-Shamilah. https://shamela.ws/book/9999');

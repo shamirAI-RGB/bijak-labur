@@ -584,8 +584,8 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
     // Pelayar dan PWA: notifikasi latar belakang melalui Web Push (js/azan-push.js, pelayan azan.siswacap.my)
     const st = window.AzanPush && !native() ? AzanPush.status() : 'mati';
     $('#notifSub').textContent = !notifOn ? 'Notifikasi apabila masuk waktu'
-      : st === 'aktif' ? 'Aktif untuk zon anda, termasuk apabila SiswaCap ditutup.'
-      : st === 'perlu-pasang' ? 'Di iPhone, pasang SiswaCap ke Skrin Utama dahulu (Kongsi, Tambah ke Skrin Utama) supaya notifikasi sampai apabila app ditutup.'
+      : st === 'aktif' ? 'Aktif untuk zon anda, termasuk apabila Ar-Rushd ditutup.'
+      : st === 'perlu-pasang' ? 'Di iPhone, pasang Ar-Rushd ke Skrin Utama dahulu (Kongsi, Tambah ke Skrin Utama) supaya notifikasi sampai apabila app ditutup.'
       : st === 'zon' ? 'Notifikasi hanya semasa laman dibuka. Notifikasi latar belakang hanya untuk zon Malaysia.'
       : st === 'ralat' ? 'Notifikasi latar belakang belum dapat diaktifkan. Cuba hidupkan semula sebentar lagi.'
       : 'Aktif untuk zon ' + zone + '. Tekan loceng untuk setiap waktu.';

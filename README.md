@@ -1,4 +1,4 @@
-# SiswaCap
+# Ar-Rushd
 
 Laman web + app (PWA): Tanya AI Fiqh dengan rujukan kitab, waktu solat seluruh Malaysia, pasaran patuh Syariah dan jadual kelas universiti.
 
@@ -55,6 +55,6 @@ Pelayan kecil dalam `worker-jadual/` (Cloudflare Workers, percuma) membaca iCres
 
 Pelayan `worker-fiqh/` (Cloudflare Workers) menjawab soalan fiqh dengan rujukan yang disemak, di `https://fiqh.siswacap.my`. Ia dipasang oleh `.github/workflows/fiqh.yml`.
 
-- Rahsia `GEMINI_API_KEY` (percuma, dari Google AI Studio): jawapan bersandarkan korpus rujukan SiswaCap dan ayat Al-Quran sahaja.
+- Rahsia `GEMINI_API_KEY` (percuma, dari Google AI Studio): jawapan bersandarkan korpus rujukan Ar-Rushd dan ayat Al-Quran sahaja.
 - Rahsia `ANTHROPIC_API_KEY` (berbayar): Claude juga boleh membuka Shamela, quran.com, sunnah.com dan laman mufti semasa menjawab. Jika kedua-dua kunci ada, Claude digunakan.
 - Ujian pelayan: `node worker-fiqh/test.mjs` (selepas `npm ci` dalam `worker-fiqh/`)

@@ -1,4 +1,4 @@
-/* SiswaCap: Akaun Demo (paper trading). Berdagang dengan wang maya (wang atas kertas) pada harga pasaran sebenar
+/* Ar-Rushd: Akaun Demo (paper trading). Berdagang dengan wang maya (wang atas kertas) pada harga pasaran sebenar
    supaya pelajar faham bagaimana untung dan rugi berlaku. Semua akaun dalam RM dan modal latihan dipilih sendiri.
    - Saham Bursa: harga pelayan nota (Yahoo Finance, lewat 15 minit), lot 100 unit.
    - Kripto: harga Binance dalam US$, ditukar ke RM pada kadar open.er-api.com.
@@ -803,7 +803,7 @@
       ${main ? '' : `<p class="small muted">Harga bergerak perlahan dari minit ke minit. Cuba <b>Main semula</b> untuk merasai pergerakan sebenar ${esc(ins.label)} beberapa hari dalam masa kira-kira seminit, termasuk caj swap setiap malam.</p>`}
       <div class="card" id="dmCfdHarga">${lukisCfdHarga()}</div>
       ${main ? `<div class="card dm-carta-kad"><div class="dm-carta-head"><h2>${esc(ins.label)}, main semula</h2></div><div id="dmCarta" class="dm-carta" role="img" aria-label="Carta main semula ${esc(ins.label)}"></div><p class="small muted" id="dmCartaMsg"></p></div>`
-        : htmlCarta(`${esc(ins.label)} <span class="small muted">${esc(ins.nama)}</span>`, ins.src === 'b' ? `Harga Binance${ins.k === 'XAU' ? ' (PAXG, token yang disandarkan 1 auns emas)' : ''}.` : 'Harga Yahoo Finance melalui pelayan SiswaCap.')}
+        : htmlCarta(`${esc(ins.label)} <span class="small muted">${esc(ins.nama)}</span>`, ins.src === 'b' ? `Harga Binance${ins.k === 'XAU' ? ' (PAXG, token yang disandarkan 1 auns emas)' : ''}.` : 'Harga Yahoo Finance melalui pelayan Ar-Rushd.')}
       <div class="card dm-ringkas" id="dmCfdAkaun">${lukisCfdAkaun()}</div>
       <div class="card dm-pesanan" id="dmCfdPesanan">${lukisCfdPesanan()}</div>
       <div class="block-head"><h2>Posisi terbuka</h2></div>

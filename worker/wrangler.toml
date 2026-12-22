@@ -1,11 +1,11 @@
-# Pelayan pembayaran Premium SiswaCap (Cloudflare Workers, pelan percuma)
+# Pelayan pembayaran Premium Ar-Rushd (Cloudflare Workers, pelan percuma)
 name = "bijak-labur-premium"
 main = "src/index.js"
 compatibility_date = "2026-09-01"
 
 [vars]
 SITE_URL = "https://siswacap.my/"
-# Hanya laman dan app SiswaCap. Jangan tambah domain yang tidak dikawal pemilik (domain lama bijaklabur.my dipadam dan boleh didaftar semula oleh orang lain).
+# Hanya laman dan app Ar-Rushd. Jangan tambah domain yang tidak dikawal pemilik (domain lama bijaklabur.my dipadam dan boleh didaftar semula oleh orang lain).
 ALLOWED_ORIGINS = "https://siswacap.my,https://www.siswacap.my,capacitor://localhost,https://localhost"
 # Tukar ke https://dev.toyyibpay.com untuk ujian sandbox
 TOYYIBPAY_BASE = "https://toyyibpay.com"

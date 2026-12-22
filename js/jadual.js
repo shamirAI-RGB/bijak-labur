@@ -1,5 +1,5 @@
-/* SiswaCap: Jadual kelas universiti. UiTM (iCress: kampus, kursus, kumpulan) dan UIAM (Course Schedule: kuliyyah, kursus, seksyen)
-   dibaca daripada data awam melalui pelayan jadual SiswaCap; pelajar universiti lain memasukkan kelas sendiri.
+/* Ar-Rushd: Jadual kelas universiti. UiTM (iCress: kampus, kursus, kumpulan) dan UIAM (Course Schedule: kuliyyah, kursus, seksyen)
+   dibaca daripada data awam melalui pelayan jadual Ar-Rushd; pelajar universiti lain memasukkan kelas sendiri.
    Jadual disimpan dalam peranti supaya boleh dibuka tanpa talian. Tiada log masuk dan tiada data peribadi dihantar. */
 (function () {
   const root = $('#view-jadual');
@@ -114,8 +114,8 @@
       ${S.demo && S.items.length ? `<p class="jd-demo">${icon('alert')}<span>Ini jadual contoh. Tekan <b>Urus kursus</b> untuk membina jadual anda sendiri.</span></p>` : ''}
       ${ui.editing ? setupHTML() : ''}
       ${S.items.length && !ui.editing ? viewHTML() : ''}
-      <p class="note">${icon('alert')}<span>${S.uni === 'UiTM' ? 'Data jadual dibaca daripada sumber jadual awam UiTM dan boleh berubah. Sahkan dengan jadual rasmi di MyStudent. SiswaCap tidak bergabung dengan UiTM.'
-        : S.uni === 'UIAM' ? 'Data jadual dibaca daripada halaman Course Schedule awam UIAM dan boleh berubah. Sahkan dengan jadual rasmi di i-Ma\'luum. SiswaCap tidak bergabung dengan UIAM.'
+      <p class="note">${icon('alert')}<span>${S.uni === 'UiTM' ? 'Data jadual dibaca daripada sumber jadual awam UiTM dan boleh berubah. Sahkan dengan jadual rasmi di MyStudent. Ar-Rushd tidak bergabung dengan UiTM.'
+        : S.uni === 'UIAM' ? 'Data jadual dibaca daripada halaman Course Schedule awam UIAM dan boleh berubah. Sahkan dengan jadual rasmi di i-Ma\'luum. Ar-Rushd tidak bergabung dengan UIAM.'
           : 'Jadual ini dimasukkan oleh anda sendiri dan disimpan dalam peranti ini sahaja. Sahkan dengan jadual rasmi universiti anda.'}</span></p>`;
     if (ui.editing) bindSetup(); else bindView();
   }
@@ -588,7 +588,7 @@
     const n = nowMY(), today = new Date(Date.now() + 8 * 3600e3);
     const stamp = d => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
     const escI = s => String(s).replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
-    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SiswaCap//Jadual Kelas//MS', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:Jadual kelas${S.uni === UNI_LAIN ? '' : ' ' + S.uni}`];
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ar-Rushd//Jadual Kelas//MS', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:Jadual kelas${S.uni === UNI_LAIN ? '' : ' ' + S.uni}`];
     slotsAll().forEach((s, i) => {
       // Tarikh kejadian pertama: minggu ini (atau minggu depan jika sudah lepas), waktu Malaysia UTC+8
       let add = (s.d - n.d + 7) % 7; if (add === 0 && s.e <= n.m) add = 7;
@@ -596,7 +596,7 @@
       const start = new Date(base.getTime() + (s.s - 480) * 60000), end = new Date(base.getTime() + (s.e - 480) * 60000);
       lines.push('BEGIN:VEVENT', `UID:bl-${S.session || 'jadual'}-${i}-${s.it.course}@bijaklabur.my`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`,
         'RRULE:FREQ=WEEKLY;COUNT=14', `SUMMARY:${escI(s.it.course + (s.it.name ? ' ' + nice(s.it.name) : ''))}`, `LOCATION:${escI(s.room || '')}`,
-        `DESCRIPTION:${escI((s.it.group ? (/^Seksyen/.test(s.it.group) ? '' : 'Kumpulan ') + s.it.group + '. ' : '') + 'Daripada SiswaCap.')}`, 'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', `DESCRIPTION:${escI(s.it.course)}`, 'END:VALARM', 'END:VEVENT');
+        `DESCRIPTION:${escI((s.it.group ? (/^Seksyen/.test(s.it.group) ? '' : 'Kumpulan ') + s.it.group + '. ' : '') + 'Daripada Ar-Rushd.')}`, 'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', `DESCRIPTION:${escI(s.it.course)}`, 'END:VALARM', 'END:VEVENT');
     });
     lines.push('END:VCALENDAR');
     const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
@@ -701,7 +701,7 @@
     obj(3, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`));
     obj(4, () => { put(`<< /Type /XObject /Subtype /Image /Width ${iw} /Height ${ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`); put(bytes); put('\nendstream'); });
     obj(5, () => put(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
-    obj(6, () => put(`<< /Title (Jadual kelas${S.uni === UNI_LAIN ? '' : ' ' + S.uni}) /Producer (SiswaCap) >>`));
+    obj(6, () => put(`<< /Title (Jadual kelas${S.uni === UNI_LAIN ? '' : ' ' + S.uni}) /Producer (Ar-Rushd) >>`));
     const xref = len;
     put(`xref\n0 7\n0000000000 65535 f \n${offs.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
     return new Blob(parts, { type: 'application/pdf' });
@@ -730,11 +730,11 @@
   }
 
   async function addHome() {
-    if (Native) { toast('Dalam app, tekan lama ikon SiswaCap di skrin utama dan pilih Jadual kelas.', 5000); return; }
+    if (Native) { toast('Dalam app, tekan lama ikon Ar-Rushd di skrin utama dan pilih Jadual kelas.', 5000); return; }
     if (window.installApp && await window.installApp()) return;
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     toast(matchMedia('(display-mode: standalone)').matches || navigator.standalone
-      ? 'SiswaCap sudah ada di skrin utama. Tekan lama ikonnya dan pilih Jadual kelas untuk terus ke jadual.'
+      ? 'Ar-Rushd sudah ada di skrin utama. Tekan lama ikonnya dan pilih Jadual kelas untuk terus ke jadual.'
       : ios ? 'Di Safari, tekan butang Kongsi, kemudian Add to Home Screen. Jadual anda terbuka tanpa talian.'
         : 'Di Chrome, tekan menu ⋮, kemudian Add to Home screen atau Install app.', 6000);
   }

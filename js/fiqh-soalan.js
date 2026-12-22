@@ -1,4 +1,4 @@
-/* SiswaCap: soalan fiqh yang kerap ditanya dengan jawapan yang sudah disediakan (tanpa AI, tanpa log masuk, tidak dikira dalam 5 soalan percuma).
+/* Ar-Rushd: soalan fiqh yang kerap ditanya dengan jawapan yang sudah disediakan (tanpa AI, tanpa log masuk, tidak dikira dalam 5 soalan percuma).
    Setiap jawapan diterbitkan hanya daripada satu masalah dalam js/fiqh-data.js, dan dalil masalah itu dipaparkan bersamanya.
    Apabila menambah soalan: [masalah, soalan, jawapan, kata carian tambahan, fatwa tambahan]. Masalah atau hukum yang tiada dalam
    js/fiqh-data.js mesti ditambah di sana dahulu bersama rujukan yang telah dibuka. Jangan tulis maksud ayat dengan perkataan sendiri. */

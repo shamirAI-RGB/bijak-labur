@@ -1,4 +1,4 @@
-/* SiswaCap: data Fiqh. Setiap rujukan di sini telah disemak dengan sumber asal (3 Oktober 2026; kitab tambahan 6 Oktober 2026).
+/* Ar-Rushd: data Fiqh. Setiap rujukan di sini telah disemak dengan sumber asal (3 Oktober 2026; kitab tambahan 6 Oktober 2026).
    Teks ayat dan hadis TIDAK disimpan di sini: ia dimuat terus daripada sumber semasa dibuka supaya tidak berlaku salah petik.
    Jangan tambah rujukan yang belum dibuka dan disemak sendiri. */
 const FiqhData = (() => {

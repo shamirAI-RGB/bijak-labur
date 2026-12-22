@@ -1,5 +1,5 @@
 /*
- * SiswaCap: kedai nota IC220 (Cloudflare Worker + Workers KV, pelan percuma)
+ * Ar-Rushd: kedai nota IC220 (Cloudflare Worker + Workers KV, pelan percuma)
  *
  * Orang awam hanya melihat tajuk, penerangan, harga dan gambar pratonton. Fail penuh tidak pernah
  * dihantar kepada orang awam: pembeli membayar melalui QR, menghantar resit melalui WhatsApp, dan
@@ -244,7 +244,7 @@ export function parseCarta(s, j) {
 async function carta(s, julat) {
   try {
     const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?range=${julat}&interval=${CARTA_JULAT[julat]}`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SiswaCap/1.0; +https://siswacap.my)', Accept: 'application/json' },
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Ar-Rushd/1.0; +https://siswacap.my)', Accept: 'application/json' },
       cf: { cacheTtl: julat === '3mo' ? 3600 : 120, cacheEverything: true }
     });
     return r.ok ? parseCarta(s, await r.json()) : null;
@@ -253,7 +253,7 @@ async function carta(s, julat) {
 async function quote(s) {
   try {
     const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?range=1d&interval=5m`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SiswaCap/1.0; +https://siswacap.my)', Accept: 'application/json' },
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Ar-Rushd/1.0; +https://siswacap.my)', Accept: 'application/json' },
       cf: { cacheTtl: 60, cacheEverything: true }
     });
     return r.ok ? parseChart(s, await r.json()) : null;
@@ -295,10 +295,10 @@ export function mimeTanya(q, from, to, now = new Date()) {
     '--', 'Dihantar oleh borang "Tanya kami" di https://siswacap.my/#soalan'
   ].join('\r\n');
   const lines = [
-    `From: ${hdr('Ruang Soalan SiswaCap')} <${from}>`,
+    `From: ${hdr('Ruang Soalan Ar-Rushd')} <${from}>`,
     `To: <${to}>`,
     ...(q.emel ? [`Reply-To: ${q.nama ? `=?UTF-8?B?${b64(q.nama)}?= ` : ''}<${q.emel}>`] : []),
-    `Subject: ${hdr(`[SiswaCap] ${q.topik}: ${ringkas}`)}`,
+    `Subject: ${hdr(`[Ar-Rushd] ${q.topik}: ${ringkas}`)}`,
     `Date: ${now.toUTCString()}`,
     `Message-ID: <${rid(16)}@${from.split('@')[1]}>`,
     'MIME-Version: 1.0',

@@ -1,4 +1,4 @@
-/* SiswaCap: alat dalam halaman Alat (percuma untuk semua): portfolio, simulator DCA, zakat pelaburan, penjana rujukan */
+/* Ar-Rushd: alat dalam halaman Alat (percuma untuk semua): portfolio, simulator DCA, zakat pelaburan, penjana rujukan */
 (function () {
   const REST = 'https://data-api.binance.vision/api/v3';
   const rm = new Intl.NumberFormat('ms-MY', { style: 'currency', currency: 'MYR', minimumFractionDigits: 2, maximumFractionDigits: 2 });

@@ -1,4 +1,4 @@
-/* SiswaCap: bahagian "Pelaburan dan dagangan yang haram" di halaman utama (js/haram.js).
+/* Ar-Rushd: bahagian "Pelaburan dan dagangan yang haram" di halaman utama (js/haram.js).
    Rupa mengikut token tema (Hitam/Putih); merah takwim (--ink-red) menanda hukum haram. */
 .hr-blok { margin: 34px 0 10px; padding-top: 18px; border-top: 3px double var(--rule); scroll-margin-top: 70px; }
 .hr-kepala { max-width: 760px; margin-bottom: 18px; }
