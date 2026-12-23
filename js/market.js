@@ -4,8 +4,12 @@
   const WS = 'wss://data-stream.binance.vision/stream?streams=';
   const GECKO_IDS = { BTC: 'bitcoin', ETH: 'ethereum', SOL: 'solana', BNB: 'binancecoin', XRP: 'ripple', DOGE: 'dogecoin', ADA: 'cardano', LINK: 'chainlink', AVAX: 'avalanche-2', TRX: 'tron', DOT: 'polkadot', LTC: 'litecoin', SHIB: 'shiba-inu', TON: 'the-open-network', SUI: 'sui', PEPE: 'pepe' };
   const COLORS = { BTC: '#f7931a', ETH: '#627eea', SOL: '#9945ff', BNB: '#d9a40c', XRP: '#3a3f45', DOGE: '#b8962f', ADA: '#1f4fbf', LINK: '#2a5ada', AVAX: '#e84142', TRX: '#d8262f', DOT: '#e6007a', LTC: '#345d9d', TON: '#0098ea', SUI: '#4da2ff' };
-  // Logo rasmi dalam icons/kripto (web3icons, MIT); simbol lain guna bulatan huruf
-  const LOGOS = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'LINK', 'AVAX', 'TRX', 'DOT', 'LTC', 'SHIB', 'TON', 'SUI', 'PEPE'];
+  // Logo dalam icons/kripto untuk 200 koin teratas (js/kripto-senarai.js); simbol lain guna bulatan huruf
+  const KOIN = new Map((window.KRIPTO || []).map(([s, nama, webp, ada]) => [s, { s, nama, fail: `${s.toLowerCase()}.${webp ? 'webp' : 'svg'}`, ada: !!ada }]));
+  const failLogo = s => KOIN.has(s) ? KOIN.get(s).fail : s === 'TON' ? 'ton.svg' : '';   // TON kini GRAM, tetapi masih ada dalam senarai lama pengguna
+  const namaKoin = s => NAMES[s] || (KOIN.has(s) ? KOIN.get(s).nama : '');
+  const logoKoin = s => failLogo(s) ? `<span class="coin logo"><img src="icons/kripto/${failLogo(s)}" alt="" width="34" height="34" loading="lazy" decoding="async"></span>`
+    : `<span class="coin" style="--c:${COLORS[s] || 'var(--brand)'}">${esc(s.slice(0, 1))}</span>`;
   const NAMES = { BTC: 'Bitcoin', ETH: 'Ethereum', SOL: 'Solana', BNB: 'BNB', XRP: 'XRP', DOGE: 'Dogecoin', ADA: 'Cardano', LINK: 'Chainlink', AVAX: 'Avalanche', TRX: 'Tron', DOT: 'Polkadot', LTC: 'Litecoin', SHIB: 'Shiba Inu', TON: 'Toncoin', SUI: 'Sui', PEPE: 'Pepe' };
   /* Status Syariah. Utama: senarai MPS SC (sc.com.my/digital-assets). Syiling yang tiada dalam senarai SC
      memaparkan pandangan Sharlife (sharlife.my/crypto-shariah) sahaja jika ia menilai Diragui atau Tidak patuh.
@@ -35,7 +39,7 @@
     if (!el) return;
     // Aset yang sedang dipaparkan dalam carta di atas, diikuti semua syiling lain dalam senarai anda
     const order = [chartSym].concat(syms.filter(s => s !== chartSym));
-    el.innerHTML = `<ul class="sy-list">${order.map(s => syRow(s, NAMES[s] || s, syStatus(s))).join('')}</ul>
+    el.innerHTML = `<ul class="sy-list">${order.map(s => syRow(s, namaKoin(s) || s, syStatus(s))).join('')}</ul>
       <p class="source">Disemak ${SY_CHECKED}.</p>`;
   }
   const DEFAULT = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'LINK'];
@@ -59,10 +63,9 @@
   }
 
   function rowHTML(s, prefix, removable) {
-    const c = COLORS[s] || 'var(--brand)';
     return `<div class="qrow" role="button" tabindex="0" data-sym="${s}" id="${prefix}-${s}">
-      ${LOGOS.includes(s) ? `<span class="coin logo"><img src="icons/kripto/${s.toLowerCase()}.svg" alt="" width="34" height="34" loading="lazy" decoding="async"></span>` : `<span class="coin" style="--c:${c}">${esc(s.slice(0, 1))}</span>`}
-      <span style="min-width:0"><div class="q-sym">${esc(s)} ${syBadge(s)}</div><div class="q-name">${esc(NAMES[s] || s + '/USDT')}</div></span>
+      ${logoKoin(s)}
+      <span style="min-width:0"><div class="q-sym">${esc(s)} ${syBadge(s)}</div><div class="q-name">${esc(namaKoin(s) || s + '/USDT')}</div></span>
       <svg class="spark" viewBox="0 0 64 28" preserveAspectRatio="none" aria-hidden="true"></svg>
       <span class="q-right"><div class="q-price"><span class="skeleton"></span></div><div class="q-chg">&nbsp;</div></span>
       ${removable ? `<button class="q-del" data-del="${s}" aria-label="Buang ${s}">${icon('x')}</button>` : ''}
@@ -258,18 +261,36 @@
     $('#editList').textContent = on ? 'Selesai' : 'Edit';
   });
 
-  $('#addSymForm').addEventListener('submit', async e => {
+  /* Cadangan bergambar semasa menaip simbol atau nama koin */
+  const cariKoin = q => {
+    const s = q.trim().toUpperCase().replace(/\/?USDT$/, '') || q.trim().toUpperCase();
+    if (!s) return [];
+    const skor = k => { const n = namaKoin(k.s).toUpperCase(); return k.s === s ? 0 : n === s ? 1 : k.s.startsWith(s) ? 2 : n.startsWith(s) ? 3 : s.length > 1 && n.includes(s) ? 4 : 9; };
+    return [...KOIN.values()].map(k => [skor(k), k]).filter(x => x[0] < 9).sort((a, b) => (a[0] > 1) - (b[0] > 1) || b[1].ada - a[1].ada || a[0] - b[0]).slice(0, 6).map(x => x[1]);
+  };
+  function cadang() {
+    const el = $('#addSymCad'), r = cariKoin($('#addSym').value);
+    el.innerHTML = r.map(k => `<button type="button" class="kr-cad" data-koin="${k.s}"${k.ada ? '' : ' disabled'}>${logoKoin(k.s)}<span class="kr-nama"><b>${k.s}</b><span class="q-name">${esc(namaKoin(k.s))}</span></span>${k.ada ? syBadge(k.s) : '<span class="muted small">Tiada harga langsung</span>'}</button>`).join('');
+    el.classList.toggle('hidden', !r.length);
+  }
+  $('#addSym').addEventListener('input', cadang);
+  $('#addSymCad').addEventListener('click', e => { const b = e.target.closest('[data-koin]'); if (b) tambahKoin(b.dataset.koin); });
+  $('#addSymForm').addEventListener('submit', e => {
     e.preventDefault();
-    const s = $('#addSym').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/USDT$/, '');
+    // Nama penuh (cth. "Bitcoin") diterima selain simbol
+    const q = $('#addSym').value.trim().toUpperCase(), ikutNama = [...KOIN.values()].find(k => k.ada && namaKoin(k.s).toUpperCase() === q);
+    tambahKoin(ikutNama && !KOIN.has(q) ? ikutNama.s : q.replace(/[^A-Z0-9]/g, '').replace(/USDT$/, ''));
+  });
+  async function tambahKoin(s) {
     if (!s) return;
     if (syms.includes(s)) return toast(s + ' sudah ada dalam senarai.');
     try {
       const r = await fetch(`${REST}/ticker/price?symbol=${s}USDT`);
       if (!r.ok) throw 0;
-      syms.push(s); store.set('cryptoSyms', syms); $('#addSym').value = '';
+      syms.push(s); store.set('cryptoSyms', syms); $('#addSym').value = ''; cadang();
       renderRows(); await snapshot(); connect(); toast(s + ' ditambah');
     } catch { toast(`${s} tidak ditemui sebagai pasangan USDT.`); }
-  });
+  }
 
   /* Amaran harga, amaran naik/turun % dalam 24 jam, dan amaran apabila status Syariah kripto dalam senarai berubah. Disemak semasa app dibuka. */
   const AL_TXT = { above: 'melebihi', below: 'di bawah', up: 'naik sekurang-kurangnya', down: 'turun sekurang-kurangnya' };

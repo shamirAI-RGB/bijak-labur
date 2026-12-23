@@ -1,4 +1,4 @@
-Logo kripto dalam folder ini diambil daripada pakej @web3icons/core 4.0.57
+Fail .svg dalam folder ini diambil daripada pakej @web3icons/core 4.0.57 dan 4.0.62
 (https://github.com/0xa3k5/web3icons), lesen MIT.
 
 Copyright (c) 0xa3k5 dan penyumbang web3icons
@@ -23,3 +23,6 @@ SOFTWARE.
 
 Logo ialah tanda dagangan pemilik projek masing-masing dan digunakan untuk
 mengenal pasti aset sahaja.
+
+Fail .webp ialah logo projek yang diambil melalui CoinGecko (https://www.coingecko.com)
+dan dikecilkan kepada 96 px. Fail ini tidak dilindungi oleh lesen MIT di atas.
