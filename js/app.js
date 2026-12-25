@@ -87,9 +87,9 @@ function paintThemeIcon() {
 })();
 
 /* Navigasi berasaskan hash */
-const VIEWS = ['utama', 'pasaran', 'solat', 'ibadah', 'alat', 'jadual', 'emel', 'nota', 'komuniti', 'premium', 'soalan', 'halal', 'pelajar-halal', 'demo'];
+const VIEWS = ['utama', 'pasaran', 'solat', 'ibadah', 'alat', 'jadual', 'emel', 'nota', 'komuniti', 'premium', 'soalan', 'demo'];
 // Halaman tanpa ikon sendiri dalam bar bawah menyalakan ikon induknya, supaya pengguna tahu di mana mereka berada
-const INDUK = { jadual: 'alat', emel: 'alat', nota: 'alat', halal: 'alat', 'pelajar-halal': 'alat', komuniti: 'alat', demo: 'pasaran', premium: 'tanya' };
+const INDUK = { jadual: 'alat', emel: 'alat', nota: 'alat', komuniti: 'alat', demo: 'pasaran', premium: 'tanya' };
 let currentView = null, currentHash = null;
 function route() {
   // Hash boleh mempunyai sub-laluan, cth. #ibadah/quran/36

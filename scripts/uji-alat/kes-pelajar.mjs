@@ -1,4 +1,4 @@
-/* Ujian hujung ke hujung: alat pelajar (kedai Nota IC220).
+/* Ujian hujung ke hujung: alat pelajar (ruang pemilik kedai nota).
    Jalankan: NODE_PATH=$(npm root -g) node scripts/uji-alat/jalan.mjs pelajar */
 import { readFile } from 'node:fs/promises';
 
@@ -106,103 +106,17 @@ export const fixture = [
 
 export default [
   /* ================= Nota IC220 ================= */
-  { kumpulan: K, nama: 'Nota: senarai, harga, carian dan dialog beli WhatsApp', langkah: async (t, page) => {
+  { kumpulan: K, nama: 'Nota: orang awam hanya melihat log masuk pemilik, tanpa senarai atau panggilan pelayan', langkah: async (t, page) => {
+    const panggil = []; page.on('request', r => { if (/nota\.siswacap\.my\/(notes|admin)/.test(r.url())) panggil.push(r.url()); });
     await t.buka('#nota');
-    await t.tunggu('#view-nota .nt-card', 10000);
-    sama((await page.$$('#view-nota .nt-card')).length, 5, 'Bilangan nota');
-    await t.ada('#view-nota .nt-card[data-id="aaaaaa01"] .nt-price', /^RM 15\.00$/);
-    await t.ada('#view-nota .nt-card[data-id="aaaaaa02"] .nt-price', /^RM 12\.50$/);
-    await t.ada('#view-nota .nt-card[data-id="aaaaaa03"] .nt-price', /^Percuma$/);
-    await t.ada('#view-nota .nt-card[data-id="aaaaaa01"] .nt-meta', /^42 muka surat · PDF · 1\.2 MB$/);
-    await t.ada('#view-nota .nt-card[data-id="aaaaaa03"] .nt-meta', /^DOCX · 2 KB$/);
-    sama(await page.$eval('#view-nota .nt-card[data-id="aaaaaa01"] .nt-cover img', i => i.src), 'https://nota.siswacap.my/notes/aaaaaa01/preview?v=k1', 'Gambar pratonton');
-    sama(await page.$eval('#view-nota .nt-qr img', i => i.src), 'https://nota.siswacap.my/qr?v=q1', 'Kod QR');
-    // Carian (lebih 4 nota)
-    await page.fill('#ntSearch', 'him');
-    await tunggu(page, () => document.querySelectorAll('#view-nota .nt-card').length === 3, null, 3000);
-    sama(await page.$eval('#ntSearch', e => document.activeElement === e && e.value), 'him', 'Fokus carian');
-    await page.fill('#ntSearch', 'tiada-sepadan');
-    await t.ada('#view-nota .nt-empty', /Tiada nota sepadan dengan carian/);
-    await page.fill('#ntSearch', 'riba');
-    await t.ada('#view-nota .nt-card h3', /Fiqh Muamalat/);
-    await page.fill('#ntSearch', '');
-    // Dialog beli: harga dan mesej WhatsApp dengan butiran nota
-    await t.klik('#view-nota .nt-card[data-id="aaaaaa02"] [data-act="buy"]');
-    await t.tunggu('dialog.nt-dialog[open]', 3000);
-    await t.ada('dialog.nt-dialog h2', /^Sistem Jaminan Halal$/);
-    await t.ada('dialog.nt-dialog .nt-price.big', /^RM 12\.50$/);
-    const wa = await page.$$eval('dialog.nt-dialog .nt-wa-btn', as => as.map(a => [a.href, a.textContent]));
-    sama(wa.length, 2, 'Butang WhatsApp');
-    const u = new URL(wa[0][0]);
-    sama(u.origin + u.pathname, 'https://wa.me/60102546720', 'Nombor WhatsApp');
-    sama(u.searchParams.get('text'), 'Hi saya berminat nak beli nota untuk belajar\n\nNota: HIM202 · Sistem Jaminan Halal (RM 12.50)', 'Mesej WhatsApp');
-    pastikan(/010-254 6720/.test(wa[0][1]), 'Nombor telefon tidak diformat');
-    await t.klik('dialog.nt-dialog [data-close]');
-    await tunggu(page, () => !document.querySelector('dialog.nt-dialog'), null, 3000);
-    // Nota percuma: mesej WhatsApp sepadan dengan harga yang dipaparkan
-    await t.klik('#view-nota .nt-card[data-id="aaaaaa03"] [data-act="buy"]');
-    await t.ada('dialog.nt-dialog .nt-price.big', /^Percuma$/);
-    sama(new URL(await page.$eval('dialog.nt-dialog .nt-wa-btn', a => a.href)).searchParams.get('text'), 'Hi saya berminat nak beli nota untuk belajar\n\nNota: HIM303 · Logistik Halal (Percuma)', 'Mesej WhatsApp nota percuma');
-    await page.keyboard.press('Escape');
-    await tunggu(page, () => !document.querySelector('dialog.nt-dialog'), null, 3000);
-    // Senarai disimpan untuk luar talian
-    sama(await page.evaluate(() => JSON.parse(localStorage.getItem('bl_nota_cache')).notes.length), 5, 'Cache senarai nota');
-  } },
-
-  { kumpulan: K, nama: 'Nota: katalog subjek IC220, ringkasan, pratonton nota sepadan dan tempahan WhatsApp', langkah: async (t, page) => {
-    await t.buka('#nota');
-    await t.tunggu('#view-nota .nt-card', 10000);
-    sama(JSON.stringify(await page.$$eval('#view-nota .nt-kat .nt-kat-kod', e => e.map(x => x.textContent))), JSON.stringify(['ISH402', 'IMU451', 'ISC452', 'ISC550', 'MPPHM 2020 / MHMS 2020']), 'Kod katalog');
-    await t.ada('#view-nota .nt-kat[data-kat="ISC550"] h3', /^Qawaid Fiqhiyyah$/);
-    await t.ada('#view-nota .nt-kat[data-kat="ISH402"] h3', /^Principle Food Science and Technology for Halal$/);
-    // Butang tempah: WhatsApp pertama dengan kod dan nama subjek
-    const u = new URL(await page.$eval('#view-nota .nt-kat[data-kat="IMU451"] .nt-wa-btn', a => a.href));
-    sama(u.origin + u.pathname, 'https://wa.me/60102546720', 'Nombor WhatsApp tempahan');
-    sama(u.searchParams.get('text'), 'Hi saya berminat nak beli nota untuk belajar\n\nTempah nota penuh: IMU451 Fiqh Muamalat', 'Mesej tempahan');
-    // Ringkasan: topik utama dan dua butang WhatsApp
-    await t.klik('#view-nota [data-kat-lihat="ISC550"]');
-    await t.tunggu('dialog.nt-dialog[open]', 3000);
-    await t.ada('dialog.nt-dialog h2', /^ISC550: Qawaid Fiqhiyyah$/);
-    await t.ada('dialog.nt-dialog .nt-kat-topik', /al-umur bi maqasidiha/);
-    sama((await page.$$('dialog.nt-dialog .nt-wa-btn')).length, 2, 'Butang WhatsApp ringkasan');
-    pastikan(!(await page.$('dialog.nt-dialog .nt-kat-prev')), 'Pratonton tanpa nota sepadan');
-    await page.keyboard.press('Escape');
-    await tunggu(page, () => !document.querySelector('dialog.nt-dialog'), null, 3000);
-    // Nota kedai yang sepadan dengan kod katalog: harga dan pratonton dipaparkan
-    await page.route('https://nota.siswacap.my/notes', r => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
-      body: JSON.stringify({ notes: [{ id: 'aaaaaa09', title: 'Nota Qawaid Fiqhiyyah', code: 'isc 550', price: 20, pages: 40, ext: 'pdf', preview: '/notes/aaaaaa09/preview?v=z' }], settings: {} }) }));
-    // Navigasi hash sahaja (tanpa muat semula): Nota memuat senarai semula setiap kali halaman dibuka
-    await t.buka('#utama');
-    await t.buka('#nota');
-    await t.ada('#view-nota .nt-kat[data-kat="ISC550"] .nt-kat-ada', /Ada dalam kedai, RM 20\.00/);
-    await t.ada('#view-nota [data-kat-lihat="ISC550"]', /Lihat pratonton/);
-    await t.klik('#view-nota [data-kat-lihat="ISC550"]');
-    await t.tunggu('dialog.nt-dialog .nt-kat-prev', 3000);
-    sama(await page.$eval('dialog.nt-dialog .nt-kat-prev', i => i.src), 'https://nota.siswacap.my/notes/aaaaaa09/preview?v=z', 'Pratonton nota sepadan');
-    await t.ada('dialog.nt-dialog .nt-price.big', /^RM 20\.00$/);
-  } },
-
-  { kumpulan: K, nama: 'Nota: pelayan 503 tanpa cache dan dengan cache', langkah: async (t, page) => {
-    await page.route('https://nota.siswacap.my/**', r => r.fulfill({ status: 503, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ error: 'Storan nota belum disediakan.' }) }));
-    await t.buka('#nota');
-    await t.ada('#view-nota .nt-msg', /Senarai nota belum dapat dimuatkan\. Storan nota belum disediakan\./);
-    await t.ada('#view-nota .nt-empty', /lihat katalog subjek di bawah dan tempah nota penuh melalui WhatsApp/);
-    // Katalog subjek tetap dipaparkan walaupun pelayan nota gagal
-    sama((await page.$$('#view-nota .nt-kat')).length, 5, 'Kad katalog tanpa pelayan');
-    // Butang WhatsApp lalai masih tersedia untuk bertanya
-    sama((await page.$$('#view-nota .nt-buy .nt-wa-btn')).length, 2, 'Butang WhatsApp lalai');
-    // Dengan cache: senarai lama dipaparkan bersama amaran
-    await page.evaluate(n => localStorage.setItem('bl_nota_cache', JSON.stringify({ notes: n, settings: {} })), NOTA.slice(0, 2));
-    await page.unroute('https://nota.siswacap.my/**');
-    await page.route('https://nota.siswacap.my/**', r => r.abort('internetdisconnected'));
-    await page.reload(); await t.buka('#nota');
-    await t.ada('#view-nota .nt-msg', /Tiada sambungan ke pelayan nota/);
-    sama((await page.$$('#view-nota .nt-card')).length, 2, 'Nota daripada cache');
+    await t.ada('#view-nota h1', /^Ruang pemilik$/);
+    await t.ada('#view-nota [data-act="login"]', /Log masuk pemilik/);
+    sama((await page.$$('#view-nota .nt-card, #view-nota .nt-kat, #view-nota .nt-wa-btn')).length, 0, 'Kedai awam masih dipaparkan');
+    sama(panggil.length, 0, 'Panggilan ke pelayan nota');
   } },
 
   { kumpulan: K, nama: 'Nota: ruang pemilik, kunci salah dan betul (desktop 1280)', lebar: 1280, langkah: async (t, page) => {
     await t.buka('#nota');
-    await t.tunggu('#view-nota .nt-card', 10000);
     await t.klik('#view-nota [data-act="login"]');
     await t.tunggu('dialog.nt-dialog[open] #ntLoginKey', 3000);
     await t.isi('#ntLoginKey', 'kunci-salah-sama-sekali');

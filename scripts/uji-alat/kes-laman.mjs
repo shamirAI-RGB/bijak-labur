@@ -1,6 +1,6 @@
 /* Setiap halaman Ar-Rushd: dibuka tanpa ralat pada telefon dan desktop, tema cerah dan gelap, tiada tatal mendatar,
    tiada gambar atau fail tempatan yang rosak, dan setiap pautan dalaman menuju ke halaman yang wujud. */
-const VIEWS = ['utama', 'pasaran', 'solat', 'ibadah', 'alat', 'jadual', 'emel', 'nota', 'komuniti', 'premium', 'soalan', 'halal', 'pelajar-halal', 'demo'];
+const VIEWS = ['utama', 'pasaran', 'solat', 'ibadah', 'alat', 'jadual', 'emel', 'nota', 'komuniti', 'premium', 'soalan', 'demo'];
 const LAMAN = ['siswa.html', 'tentang.html', 'servis.html', 'cara.html', 'terma.html', 'terma-guna.html', 'terma-app.html', 'privacy.html', 'penafian-ai.html', 'bayaran-balik.html', 'padam-data.html', '404.html'];
 
 // Pantau fail tempatan yang gagal dimuat (404) sepanjang kes
@@ -76,7 +76,7 @@ kes.push({ kumpulan: 'Halaman', nama: 'Navigasi bawah dan suis tema', langkah: a
 kes.push({ kumpulan: 'Halaman', nama: 'Navigasi hash: hanya satu halaman kelihatan, menu Alat ditutup, tatal ke atas, peralihan tanpa tindih', lebar: 1280, langkah: async (t, page) => {
   const kelihatan = () => page.evaluate(() => [...document.querySelectorAll('.view')].filter(el => { const s = getComputedStyle(el); return s.display !== 'none' && s.visibility !== 'hidden' && el.getBoundingClientRect().height > 0; }).map(el => el.id));
   await t.buka('#utama');
-  const urutan = ['jadual', 'komuniti', 'halal', ...VIEWS];
+  const urutan = ['jadual', 'komuniti', 'demo', ...VIEWS];
   for (const v of urutan) {
     // Buka menu Alat dan tatal ke bawah dahulu: kedua-duanya mesti ditetapkan semula selepas bertukar halaman
     await page.evaluate(() => { const d = document.querySelector('details.nav-more'); if (d) d.open = true; scrollTo(0, 600); });
@@ -138,15 +138,17 @@ kes.push({ kumpulan: 'Halaman', nama: 'Semak kertas kerja sudah dibuang: tiada p
   await t.ada('#view-utama.active', /\S/);
 } });
 
-// Kad dalam halaman Alat dan Pelajar Halal
-kes.push({ kumpulan: 'Halaman', nama: 'Halaman Alat dan Pelajar Halal: kad menuju ke setiap ciri', langkah: async (t, page) => {
-  for (const [v, tajuk, jangka] of [['alat', 'Alat', ['#jadual', '#emel', '#pelajar-halal', '#komuniti', '#demo']], ['pelajar-halal', 'Pelajar Halal', ['#halal', '#nota', '#ibadah/fiqh/tanya']]]) {
-    await t.buka('#' + v);
-    await t.ada(`#view-${v}.active h1`, new RegExp('^' + tajuk + '$'));
-    sama(await page.$$eval(`#view-${v} .card.shortcut`, as => as.map(a => a.getAttribute('href'))), jangka, 'Kad ' + tajuk);
+// Kad dalam halaman Alat; bahagian halal dan kedai nota sudah dibuang (arahan pemilik, 25 Disember 2026)
+kes.push({ kumpulan: 'Halaman', nama: 'Halaman Alat: kad menuju ke setiap ciri, tanpa Pelajar Halal, Audit Halal dan kedai nota', langkah: async (t, page) => {
+  await t.buka('#alat');
+  await t.ada('#view-alat.active h1', /^Alat$/);
+  sama(await page.$$eval('#view-alat .card.shortcut', as => as.map(a => a.getAttribute('href'))), ['#jadual', '#emel', '#ibadah/fiqh', '#komuniti', '#demo'], 'Kad Alat');
+  sama(await page.$$eval('a[href^="#halal"], a[href^="#pelajar-halal"], a[href^="#nota"], #view-halal, #view-pelajar-halal', e => e.length), 0, 'Pautan ke bahagian yang dibuang');
+  for (const h of ['#halal', '#pelajar-halal']) {
+    await t.buka('#alat');
+    await page.evaluate(x => { location.hash = x; }, h);
+    await t.ada('#view-utama.active', /\S/);
   }
-  await t.klik('#view-pelajar-halal a[href="#halal"]');
-  await t.ada('#view-halal.active h1', /\S/);
 } });
 
 // Alamat lama /terms.html melencong ke Terma Perkhidmatan

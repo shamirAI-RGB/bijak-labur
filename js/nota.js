@@ -1,5 +1,5 @@
-/* Ar-Rushd: kedai nota IC220. Orang awam melihat senarai, pratonton dan harga; pembelian melalui QR dan WhatsApp.
-   Pemilik log masuk dengan kunci pemilik untuk menambah, menyunting dan memadam nota bila-bila masa.
+/* Ar-Rushd: ruang pemilik kedai nota. Kedai awam dan katalog subjek dibuang daripada laman (25 Disember 2026, arahan pemilik);
+   halaman ini tidak dipautkan kepada umum dan hanya memaparkan log masuk. Pemilik mengurus nota, tetapan dan kunci di sini.
    Fail penuh hanya boleh dimuat turun oleh pemilik atau melalui pautan pembeli yang dijana pemilik. */
 (function () {
   const root = $('#view-nota');
@@ -11,34 +11,7 @@
     payNote: 'Imbas kod QR untuk bayar, kemudian hantar resit melalui WhatsApp. Nota akan dihantar kepada anda.',
     qr: ''
   };
-  /* Katalog subjek: kod dan nama kursus mengikut pelan pengajian rasmi IC220 (ACIS UiTM), serta dokumen pensijilan JAKIM.
-     Ringkasan ialah topik utama subjek, bukan isi nota; nota penuh ditempah melalui WhatsApp. */
-  const KATALOG = [
-    { kod: 'ISH402', nama: 'Principle Food Science and Technology for Halal', jenis: 'Kursus IC220 · 3 kredit',
-      topik: ['Komposisi makanan: karbohidrat, protein, lemak, air, vitamin dan mineral', 'Mikrobiologi makanan, kerosakan makanan dan keselamatan makanan',
-        'Kaedah pemprosesan dan pengawetan: haba, penyejukan, pengeringan dan penapaian', 'Bahan tambah makanan dan sumbernya, cth. gelatin, enzim, pengemulsi dan kod E',
-        'Titik kritikal halal dalam rantaian pemprosesan makanan'] },
-    { kod: 'IMU451', nama: 'Fiqh Muamalat', jenis: 'Kursus IC220 · 3 kredit',
-      topik: ['Konsep harta (mal) dan pemilikan (milkiyyah) dalam Islam', 'Akad: rukun, syarat dan jenis akad', 'Riba, gharar dan maisir dalam urus niaga',
-        'Akad jual beli (bai\') dan pertukaran', 'Akad perkongsian, sewaan dan sokongan: musyarakah, mudharabah, ijarah, wakalah, kafalah, rahn dan qard'] },
-    { kod: 'ISC452', nama: 'Al-Madkhal ila Usul al-Fiqh', jenis: 'Kursus IC220 · 3 kredit',
-      topik: ['Takrif, objektif dan sejarah perkembangan usul fiqh', 'Hukum syarak: hukum taklifi dan hukum wad\'i', 'Sumber hukum yang disepakati: al-Quran, Sunnah, ijmak dan qiyas',
-        'Sumber hukum yang diperselisihkan: istihsan, maslahah mursalah, \'uruf, istishab dan sadd al-zara\'i', 'Pengenalan ijtihad dan mazhab'] },
-    { kod: 'ISC550', nama: 'Qawaid Fiqhiyyah', jenis: 'Kursus IC220 · 3 kredit',
-      topik: ['Takrif kaedah fiqh dan bezanya dengan dawabit fiqhiyyah dan usul fiqh', 'Lima kaedah utama: al-umur bi maqasidiha, al-yaqin la yazulu bi al-syak, al-masyaqqah tajlib al-taysir, al-dharar yuzal dan al-\'adah muhakkamah',
-        'Kaedah cabang di bawah setiap kaedah utama', 'Aplikasi kaedah fiqh dalam isu semasa dan industri halal'] },
-    { kod: 'MPPHM 2020', alt: ['MHMS 2020', 'MPPHM', 'MHMS'], nama: 'Manual Prosedur Pensijilan Halal Malaysia (Domestik) 2020 dan Malaysian Halal Management System 2020', jenis: 'Dokumen pensijilan JAKIM',
-      topik: ['Skim pensijilan MPPHM 2020: produk makanan dan minuman, kosmetik, farmaseutikal, premis makanan, barang gunaan, logistik, rumah sembelihan, pengilangan kontrak (OEM) dan peranti perubatan',
-        'Syarat permohonan, dokumen sokongan dan proses audit pensijilan', 'MHMS 2020: Sistem Jaminan Halal, Jawatankuasa Halal Dalaman, Eksekutif Halal dan Penyelia Halal',
-        'Titik kawalan halal, kebolehkesanan dan audit halal dalaman'] }
-  ];
-  const kodSama = (a, b) => String(a || '').replace(/\s+/g, '').toUpperCase() === String(b || '').replace(/\s+/g, '').toUpperCase();
-  // Nota dalam kedai (dimuat naik pemilik) yang sepadan dengan subjek katalog
-  const notaKatalog = k => (S.notes || []).find(n => !n.hidden && [k.kod, ...(k.alt || [])].some(c => kodSama(n.code, c)));
-
   let S = { notes: null, settings: { ...DEFAULTS }, error: '', q: '', key: store.get('nota_key', ''), tab: 'tambah', loaded: false };
-  const cached = store.get('nota_cache', null);
-  if (cached) Object.assign(S, { notes: cached.notes, settings: { ...DEFAULTS, ...cached.settings } });
 
   /* ---------- Utiliti ---------- */
   const rm = n => 'RM ' + Number(n || 0).toFixed(2);
@@ -63,10 +36,10 @@
   }
 
   async function load() {
+    if (!owner()) return render();
     try {
-      const j = await api(owner() ? '/admin/notes' : '/notes');
+      const j = await api('/admin/notes');
       S.notes = j.notes; S.settings = { ...DEFAULTS, ...j.settings }; S.error = '';
-      if (!owner()) store.set('nota_cache', { notes: j.notes, settings: j.settings });
     } catch (e) {
       S.error = navigator.onLine === false ? 'Anda di luar talian.' : 'Senarai nota belum dapat dimuatkan.'; S.errorKod = navigator.onLine === false ? '' : e.message;
       if (!S.notes) S.notes = [];
@@ -79,74 +52,25 @@
 
   /* ---------- Paparan ---------- */
   function render() {
+    if (!owner()) {
+      root.innerHTML = `
+      <div class="page-head"><div><h1 id="h-nota">Ruang pemilik</h1><p class="lead">Halaman ini untuk pemilik laman sahaja.</p></div></div>
+      <p><button type="button" class="btn" data-act="login">${icon('lock')}Log masuk pemilik</button></p>`;
+      return bind();
+    }
     const notes = (S.notes || []).filter(n => !S.q || (n.title + ' ' + n.code + ' ' + (n.desc || '')).toLowerCase().includes(S.q.toLowerCase()));
     root.innerHTML = `
       <div class="page-head with-aside">
-        <div>
-          <p class="eyebrow">Untuk pelajar IC220, UiTM</p>
-          <h1 id="h-nota">Nota IC220</h1>
-          <p class="lead">Nota Ijazah Sarjana Muda Pengurusan Industri Halal yang disusun oleh pengasas Ar-Rushd. Lihat pratonton dan harga, bayar melalui QR, dan terima nota melalui WhatsApp.</p>
-        </div>
-        ${owner() ? `<div class="nt-head-acts"><span class="nt-badge">${icon('lock')}Mod pemilik</span><button class="btn sm ghost" data-act="logout">Log keluar</button></div>` : ''}
+        <div><h1 id="h-nota">Ruang pemilik</h1><p class="lead">Urus nota, pautan pembeli, bayaran dan kunci pemilik. Senarai nota tidak lagi dipaparkan kepada umum.</p></div>
+        <div class="nt-head-acts"><span class="nt-badge">${icon('lock')}Mod pemilik</span><button class="btn sm ghost" data-act="logout">Log keluar</button></div>
       </div>
-      ${owner() ? adminHTML() : ''}
-      ${buyHTML()}
+      ${adminHTML()}
       ${S.error ? `<p class="nt-msg">${icon('alert')}<span>${esc(S.error)}${S.errorKod ? ` <small>${esc(S.errorKod)}</small>` : ''}</span></p>` : ''}
       <div class="block-head"><h2>Senarai nota</h2>${(S.notes || []).length > 4 ? `<input type="search" class="nt-search" id="ntSearch" placeholder="Cari kod atau tajuk" value="${esc(S.q)}" aria-label="Cari nota">` : ''}</div>
       ${!S.loaded && !S.notes ? '<div class="nt-grid">' + '<div class="card nt-card nt-skel"></div>'.repeat(3) + '</div>'
         : notes.length ? `<div class="nt-grid">${notes.map(cardHTML).join('')}</div>`
-        : `<div class="card nt-empty">${icon('book')}<p>${S.q ? 'Tiada nota sepadan dengan carian.' : owner() ? 'Belum ada nota. Tambah nota pertama anda di ruang pemilik di atas.' : 'Nota dengan pratonton akan dimuat naik di sini. Sementara itu, lihat katalog subjek di bawah dan tempah nota penuh melalui WhatsApp.'}</p></div>`}
-      ${katalogHTML()}
-      ${owner() ? '' : `<p class="nt-owner-link"><button type="button" class="link-btn" data-act="login">${icon('lock')}Ruang pemilik</button></p>`}`;
+        : `<div class="card nt-empty">${icon('book')}<p>${S.q ? 'Tiada nota sepadan dengan carian.' : 'Belum ada nota. Tambah nota pertama anda di ruang pemilik di atas.'}</p></div>`}`;
     bind();
-  }
-
-  /* ---------- Katalog subjek ---------- */
-  const tempahTeks = k => `${S.settings.msg}\n\nTempah nota penuh: ${k.kod} ${k.nama}`;
-  function katalogHTML() {
-    const wa = S.settings.wa[0];
-    return `<div class="block-head"><h2>Katalog subjek</h2></div>
-      <p class="nt-hint">Subjek IC220 dan dokumen pensijilan halal yang notanya boleh ditempah. Lihat ringkasan topik, kemudian tempah nota penuh melalui WhatsApp.</p>
-      <div class="nt-grid nt-katalog">${KATALOG.map(k => {
-        const n = notaKatalog(k);
-        return `<article class="card nt-kat" data-kat="${esc(k.kod)}">
-          <span class="nt-kat-kod">${esc(k.kod)}${k.alt ? ` / ${esc(k.alt[0])}` : ''}</span>
-          <h3>${esc(k.nama)}</h3>
-          <p class="nt-meta">${esc(k.jenis)}${n ? ` · <b class="nt-kat-ada">Ada dalam kedai, ${n.price ? rm(n.price) : 'Percuma'}</b>` : ''}</p>
-          <div class="nt-kat-acts">
-            <button class="btn sm ghost" type="button" data-kat-lihat="${esc(k.kod)}">${icon('book')}${n && n.preview ? 'Lihat pratonton' : 'Lihat ringkasan'}</button>
-            ${wa ? `<a class="btn sm nt-wa-btn" href="${esc(waLink(wa.no, tempahTeks(k)))}" target="_blank" rel="noopener">${icon('chat')}Tempah nota penuh</a>` : ''}
-          </div>
-        </article>`;
-      }).join('')}</div>`;
-  }
-  function katalogDialog(k) {
-    const n = notaKatalog(k), s = S.settings, teks = tempahTeks(k);
-    dialog(`<p class="eyebrow">${esc(k.jenis)}</p>
-      <h2>${esc(k.kod)}${k.alt ? ` / ${esc(k.alt[0])}` : ''}: ${esc(k.nama)}</h2>
-      ${n && n.preview ? `<img class="nt-kat-prev" src="${esc(img(n.preview))}" alt="Pratonton ${esc(n.title)}" loading="lazy">` : ''}
-      <h3>Topik utama</h3>
-      <ul class="nt-kat-topik">${k.topik.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-      <p class="nt-hint">Ringkasan ini ialah topik utama subjek mengikut pelan pengajian IC220 UiTM${k.alt ? ' dan dokumen rasmi JAKIM' : ''}. Kandungan, bilangan muka surat dan harga nota penuh disahkan semasa anda menempah.</p>
-      ${n ? `<p class="nt-price big num">${n.price ? rm(n.price) : 'Percuma'}</p>` : ''}
-      <div class="nt-wa">${s.wa.map(w => `<a class="btn nt-wa-btn" href="${esc(waLink(w.no, teks))}" target="_blank" rel="noopener">${icon('chat')}<span>Tempah nota penuh (WhatsApp)<small>${esc(phone(w.no))}</small></span></a>`).join('')}</div>`);
-  }
-
-  function buyHTML(note) {
-    const s = S.settings, text = note ? `${s.msg}\n\nNota: ${note.code ? note.code + ' · ' : ''}${note.title} (${note.price ? rm(note.price) : 'Percuma'})` : s.msg;
-    return `<div class="card nt-buy${note ? ' in-dialog' : ''}">
-      <div class="nt-buy-b">
-        ${note ? '' : '<h2>Cara membeli</h2>'}
-        <ol class="nt-steps">
-          <li><span><b>Pilih nota</b> dan semak pratonton serta harganya.</span></li>
-          <li><span><b>Bayar</b> dengan mengimbas kod QR${s.qr ? '' : ' (kod QR akan dipaparkan di sini)'}.</span></li>
-          <li><span><b>Hantar resit</b> melalui WhatsApp, dan nota akan dihantar kepada anda.</span></li>
-        </ol>
-        ${s.payNote ? `<p class="nt-paynote">${esc(s.payNote)}</p>` : ''}
-        <div class="nt-wa">${s.wa.map(w => `<a class="btn nt-wa-btn" href="${esc(waLink(w.no, text))}" target="_blank" rel="noopener">${icon('chat')}<span>${esc(w.label)}<small>${esc(phone(w.no))}</small></span></a>`).join('')}</div>
-      </div>
-      ${s.qr ? `<figure class="nt-qr"><img src="${esc(img(s.qr))}" alt="Kod QR pembayaran" loading="lazy"><figcaption>Imbas untuk bayar</figcaption></figure>` : ''}
-    </div>`;
   }
 
   function cardHTML(n) {
@@ -157,7 +81,7 @@
         <h3>${esc(n.title)}</h3>
         ${n.desc ? `<p class="nt-desc">${esc(n.desc)}</p>` : ''}
         <p class="nt-meta">${[n.pages ? n.pages + ' muka surat' : '', (n.ext || '').toUpperCase(), n.size ? size(n.size) : ''].filter(Boolean).map(esc).join(' · ')}</p>
-        <div class="nt-foot"><span class="nt-price num">${n.price ? rm(n.price) : 'Percuma'}</span><button class="btn sm" data-act="buy">${icon('chat')}Beli</button></div>
+        <div class="nt-foot"><span class="nt-price num">${n.price ? rm(n.price) : 'Percuma'}</span></div>
         ${owner() ? `<div class="nt-admin-acts">
           <button class="btn sm ghost" data-act="edit">${icon('sliders')}Sunting</button>
           <button class="btn sm ghost" data-act="link">${icon('link')}Pautan pembeli</button>
@@ -235,13 +159,6 @@
     d.showModal();
     if (onBind) onBind(d);
     return d;
-  }
-
-  function buyDialog(n) {
-    dialog(`<h2>${esc(n.title)}</h2>
-      <p class="nt-meta">${esc([n.code, n.pages ? n.pages + ' muka surat' : ''].filter(Boolean).join(' · '))}</p>
-      <p class="nt-price big num">${n.price ? rm(n.price) : 'Percuma'}</p>
-      ${buyHTML(n)}`);
   }
 
   function loginDialog() {
@@ -413,16 +330,12 @@
       catch (err) { toast(err.message, 4000); }
     });
 
-    root.querySelectorAll('[data-kat-lihat]').forEach(b => b.addEventListener('click', () => {
-      const k = KATALOG.find(x => x.kod === b.dataset.katLihat); if (k) katalogDialog(k);
-    }));
     root.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', async e => {
       const act = b.dataset.act, card = b.closest('.nt-card'), n = card && (S.notes || []).find(x => x.id === card.dataset.id);
       if (act === 'login') return loginDialog();
       if (act === 'logout') { logout(); toast('Log keluar.'); return load(); }
       if (act === 'qr-del') { e.preventDefault(); if (!confirm('Buang kod QR pembayaran?')) return; try { await api('/admin/qr', { method: 'DELETE' }); S.settings.qr = ''; render(); } catch (err) { toast(err.message, 4000); } return; }
       if (!n) return;
-      if (act === 'buy') return buyDialog(n);
       if (act === 'edit') return editDialog(n);
       if (act === 'link') return linkDialog(n);
       if (act === 'toggle') { try { await api('/admin/notes/' + n.id, { method: 'PATCH', json: { title: n.title, hidden: !n.hidden } }); toast(n.hidden ? 'Nota dipaparkan kepada umum.' : 'Nota disembunyikan.'); load(); } catch (err) { toast(err.message, 4000); } return; }

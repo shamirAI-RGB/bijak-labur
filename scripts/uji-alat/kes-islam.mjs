@@ -1,6 +1,6 @@
 /* Ar-Rushd: ujian hujung ke hujung kumpulan "Ibadah & Hidup".
    Waktu Solat (dan Takwim), Ibadah (Al-Quran, tasbih, kalendar, tukar tarikh, zakat, doa, Asmaul Husna, galeri, panduan,
-   mod uzur, profil, tetapan), Fiqh dan Tanya AI (APA 7), dan Audit Halal.
+   mod uzur, profil, tetapan), serta Fiqh dan Tanya AI (APA 7).
    Masa pelayar ditetapkan (Sabtu, 10 Oktober 2026, 3:00 ptg waktu Malaysia) supaya kiraan detik dan tarikh Hijri tetap.
    Jalankan: NODE_PATH=$(npm root -g) node scripts/uji-alat/jalan.mjs islam   (UJI_UKUR=1 untuk masa setiap langkah) */
 import { readFileSync, statSync } from 'node:fs';
@@ -1078,103 +1078,6 @@ const KES = [
     sama(panggilanAI.length, n, 'Panggilan AI selepas had');
   } },
 
-  /* ====================== Audit Halal ====================== */
-  { kumpulan: K, nama: 'Audit Halal: senarai ringkas, skor patuh, NCR daripada item tidak patuh, cetak dan set semula', langkah: async (t, page) => {
-    await masa(page); terima(page);
-    await t.buka('#halal');
-    sama(await page.$eval('#hlSkim', s => s.value), 'ringkas', 'Skim lalai');
-    sama(await page.$$eval('.ah-grp[data-grp]', g => [g.length, g.map(x => x.open)]), [5, [true, false, false, false, false]], 'Kumpulan senarai semak');
-    await t.ada('.stat-row .stat:nth-child(2) .v', /^0\/27$/);
-    for (const [i, s] of [[0, 'y'], [1, 'y'], [2, 'y'], [3, 'na']]) await t.klik(`[data-hl="urus${i}"][data-st="${s}"]`);
-    await t.klik('[data-hl="urus4"][data-st="n"]');
-    // Item tidak patuh terus membuka borang NCR dengan teks item
-    await t.tunggu('#hlNcrForm:not(.hidden)');
-    sama(await page.$eval('#ncTemuan', e => e.value), 'Pekerja menerima latihan kesedaran halal dan rekod latihan disimpan: ', 'Teks penemuan');
-    await page.type('#ncTemuan', 'rekod latihan 2025 tiada');
-    await t.pilih('#ncKat', 'major'); await t.isi('#ncPic', 'Eksekutif Halal'); await t.isi('#ncDue', '2026-10-01');
-    await t.isi('#ncPunca', 'Tiada jadual latihan tahunan'); await t.isi('#ncTindakan', 'Adakan latihan kesedaran halal');
-    await t.klik('#hlNcrForm button[type=submit]');
-    await t.ada('.toast', /^NCR disimpan$/);
-    sama(await page.$$eval('.stat-row .stat .v', x => x.map(v => v.textContent)), ['75%', '5/27', '1', '1'], 'Statistik selepas NCR');
-    await t.ada('.ah-ncr-row', /NCR 01Major/);
-    await t.ada('.ah-ncr-row', /Tarikh akhir 2026-10-01 · Lewat/);
-    await t.ada('.ah-grp[data-grp="urus"] summary', /5\/7$/);
-    // NCR ditutup
-    await t.pilih('[data-ncr-st="0"]', 'tutup');
-    sama(await page.$$eval('.stat-row .stat .v', x => x.map(v => v.textContent)), ['75%', '5/27', '0', '0'], 'Statistik selepas NCR ditutup');
-    pastikan(!/Lewat/.test(await t.teks('.ah-ncr-row')), 'NCR ditutup masih ditanda lewat');
-    // Tekan semula status yang sama membatalkan jawapan
-    await t.klik('[data-hl="urus0"][data-st="y"]');
-    await t.ada('.stat-row .stat:nth-child(2) .v', /^4\/27$/);
-    await t.ada('.stat-row .stat:first-child .v', /^67%$/);
-    // Maklumat syarikat kekal selepas muat semula
-    await t.isi('#hlCo', 'Kilang Roti Contoh Sdn Bhd'); await t.isi('#hlDate', '2026-10-10');
-    await page.reload();
-    sama(await page.$eval('#hlCo', e => e.value), 'Kilang Roti Contoh Sdn Bhd', 'Nama syarikat');
-    await t.ada('.stat-row .stat:nth-child(2) .v', /^4\/27$/);
-    // Cetak (dialog cetak digantikan)
-    await page.evaluate(() => { window.__cetak = 0; window.print = () => { window.__cetak++; }; });
-    await t.klik('#hlPrint');
-    sama(await page.evaluate(() => window.__cetak), 1, 'Cetak dipanggil');
-    pastikan(!(await page.$('a[href$=".xlsx"]')), 'Senarai ringkas tidak sepatutnya ada pautan Excel');
-    await t.klik('#hlReset');
-    sama(await page.$$eval('.stat-row .stat .v', x => x.map(v => v.textContent)), ['0%', '0/27', '0', '0'], 'Selepas set semula');
-    sama(await page.$eval('#hlCo', e => e.value), '', 'Nama syarikat dipadam');
-    await t.ada('.ah-ncr', /Belum ada NCR/);
-    // NCR manual melalui "Tambah NCR", kemudian dipadam
-    await t.klik('#hlAddNcr');
-    sama(await page.$eval('#ncTemuan', e => e.value), '', 'Borang NCR kosong');
-    await t.isi('#ncTemuan', 'Label bahan mentah tidak lengkap');
-    await t.klik('#hlNcrForm button[type=submit]');
-    await t.ada('.ah-ncr-row', /NCR 01Minor\s+Terbuka/);
-    await tiadaLimpahan(page);
-    await t.klik('[data-ncr-del="0"]');
-    await t.ada('.ah-ncr', /Belum ada NCR/);
-  } },
-
-  { kumpulan: K, nama: 'Audit Halal: skim Kosmetik (231 item), muat turun Excel, PDF kosong dan pautan setiap skim', lebar: 1280, langkah: async (t, page) => {
-    await masa(page);
-    await t.buka('#halal');
-    await t.pilih('#hlSkim', 'kosmetik');
-    await page.waitForFunction(() => document.querySelectorAll('.ah-grp[data-grp]').length === 14);
-    await t.ada('.stat-row .stat:nth-child(2) .v', /^0\/231$/);
-    await t.ada('.ah-grp[data-grp="kosmetik:A"] .ah-item:first-of-type p', /^A1\. /);
-    // Jawapan setiap skim disimpan berasingan
-    await t.klik('[data-hl="kosmetik:A0"][data-st="y"]');
-    await t.ada('.stat-row .stat:first-child .v', /^100%$/);
-    await t.pilih('#hlSkim', 'ringkas');
-    await t.ada('.stat-row .stat:nth-child(2) .v', /^0\/27$/);
-    await t.pilih('#hlSkim', 'kosmetik');
-    await t.ada('.stat-row .stat:nth-child(2) .v', /^1\/231$/);
-    const d = await muatTurun(page, 'a[href="data/audit-halal/senarai-semak-kosmetik.xlsx"]');
-    sama(d.suggestedFilename(), 'senarai-semak-kosmetik.xlsx', 'Nama fail Excel');
-    pastikan(statSync(await d.path()).size > 5000, 'Fail Excel kosong');
-    sama(await page.$eval('a[href="data/audit-halal/senarai-semak-kosmetik.pdf"]', a => a.target), '_blank', 'PDF kosong dibuka dalam tab baharu');
-    // Setiap skim: kiraan item pada pemilih sepadan dengan data, dan fail Excel/PDF wujud
-    const skim = await page.$$eval('#hlSkim option', o => o.map(x => [x.value, x.textContent]).filter(([v]) => v !== 'ringkas'));
-    for (const [k, label] of skim) {
-      const j = JSON.parse(readFileSync(join(ROOT, 'data', 'audit-halal', `${k}.json`), 'utf8')), n = j.bahagian.reduce((a, b) => a + b.item.length, 0);
-      pastikan(label.includes(`(${n} item)`), `Label skim ${k} "${label}" tetapi data ada ${n} item`);
-      const fail = await page.evaluate(async k => Promise.all(['xlsx', 'pdf'].map(async x => { const r = await fetch(`data/audit-halal/senarai-semak-${k}.${x}`); const b = new Uint8Array(await r.arrayBuffer()); return [r.status, String.fromCharCode(...b.slice(0, 4))]; })), k);
-      sama(fail, [[200, 'PK\u0003\u0004'], [200, '%PDF']], `Fail muat turun skim ${k}`);
-    }
-  } },
-
-  { kumpulan: K, nama: 'Audit Halal: skim tersimpan gagal dimuat (luar talian) masih memaparkan halaman; NCR lewat ikut tarikh Malaysia',
-    storan: { bl_halalAudit: { syarikat: 'Kilang Ujian', tarikh: '', jawab: {}, skim: 'kosmetik', ncr: [{ temuan: 'Sijil halal pembekal tamat', kat: 'major', pic: '', due: '2026-10-09', punca: '', tindakan: '', st: 'buka', item: '' }] } },
-    langkah: async (t, page) => {
-      // 7:00 pagi waktu Malaysia (masih 9 Oktober dalam UTC): tarikh akhir 9 Oktober sudah lepas
-      await masa(page, '2026-10-10T07:00:00+08:00');
-      await blok(page, /\/data\/audit-halal\/kosmetik\.json$/);
-      await t.buka('#halal');
-      await t.ada('#hlList', /^Senarai semak tidak dapat dimuatkan\. Semak sambungan internet dan cuba lagi\.$/);
-      sama(await page.$eval('#hlSkim', s => s.value), 'kosmetik', 'Skim tersimpan');
-      sama(await page.$eval('#hlCo', e => e.value), 'Kilang Ujian', 'Nama syarikat');
-      await t.ada('.ah-ncr-row', /Tarikh akhir 2026-10-09 · Lewat\s*$/);
-      await t.pilih('#hlSkim', 'ringkas');
-      await t.ada('.stat-row .stat:nth-child(2) .v', /^0\/27$/);
-      sama(await page.$$eval('.ah-grp[data-grp]', g => g[0].open), true, 'Kumpulan pertama dibuka');
-    } },
 ];
 
 /* Klik dan pilih dengan had masa pendek dan nama pemilih dalam mesej ralat, supaya kegagalan cepat dikesan */
