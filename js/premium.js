@@ -5,7 +5,7 @@ const Premium = (function () {
   const PAY_OPEN = true;
   const PAY_API = PAY_OPEN && Akaun.enabled;
   // Kunci awam untuk mengesahkan lesen web yang ditandatangani pelayan
-  const PUBLIC_JWK = { kty: 'EC', crv: 'P-256', x: 'PopJd-wOskBgsjXRhkdKZwZDEXnwp4JMC3CiOeZNIJs', y: 'BElaqIRYXzSQ595i_PjTkwPSwL6lMCd9Ei2WCyWWdHY' };
+  const PUBLIC_JWK = { kty: 'EC', crv: 'P-256', x: '6s-ZFD7k0HhI6JUvZIH5SXWG9NDFAq45K_ie9ueVB4c', y: 'SYqXN6XGYtwAcagE1aRH-X9LDscQkCnuaA4q8iilrJI' };
   // Percubaan web: 1 hari (pelayan akaun). Kedai app: 3 hari, tempoh percubaan paling singkat yang dibenarkan Google Play.
   const TRIAL_DAYS = 1, STORE_TRIAL_DAYS = 3;
 
