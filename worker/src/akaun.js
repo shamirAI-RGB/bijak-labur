@@ -8,14 +8,17 @@
  * POST /akaun/sesi        { device, label, takeover }  -> { licence, ... } atau 409 peranti lain
  * POST /akaun/percubaan   { device }                   -> { licence }  percubaan 1 hari, sekali bagi setiap akaun
  * POST /akaun/keluar      { device }                   -> { ok }       lepaskan peranti ini
+ * POST /akaun/padam       { device, sah: 'PADAM' }     -> { ok }       padam akaun log masuk, rekod akaun dan data Komuniti
  */
 import { perluSemak, playSedia, segarPlay } from './google-play.js';
+import { appleSedia } from './app-store.js';
+import { padamKomuniti } from './komuniti.js';
 
 export const TRIAL_DAYS = 1;
 // Lesen dalam peranti mesti diperbaharui dalam tempoh ini. Peranti lama yang luar talian
 // kehilangan Premium selewat-lewatnya selepas tempoh ini.
 export const LICENCE_GRACE_DAYS = 7;
-// Langganan Google Play boleh ditarik balik bila-bila masa, dan Tanya AI sentiasa memerlukan talian: lesen lebih singkat
+// Langganan kedai app boleh ditarik balik bila-bila masa, dan Tanya AI sentiasa memerlukan talian: lesen lebih singkat
 const LICENCE_PLAY_DAYS = 1;
 const SWITCH_WINDOW_DAYS = 30;
 const day = 86400;
@@ -177,18 +180,20 @@ export class Akaun {
     return { data: { ok: true, ...this.summary(a, t) } };
   }
 
-  /* Langganan Google Play (google-play.js): a.play[cincang token] = { token, status, tamat, auto, percubaan, akui, semak, gagal } */
+  /* Langganan Google Play (google-play.js) dan App Store (app-store.js, toko: 'apple'):
+     a.play[cincang token] = { toko, token, status, tamat, auto, percubaan, akui, semak, gagal } */
   playSenarai(a, t) {
     return Object.entries(a.play).filter(([, r]) => perluSemak(r, t))
-      .sort((x, y) => y[1].tamat - x[1].tamat).slice(0, 3).map(([h, r]) => ({ h, token: r.token }));
+      .sort((x, y) => y[1].tamat - x[1].tamat).slice(0, 3).map(([h, r]) => ({ h, token: r.token, toko: r.toko }));
   }
 
-  // Ringkasan akaun; device memastikan peranti aktif, h menyertakan rekod token itu (tanpa token)
-  async op_playRingkas({ device, h }) {
+  // Ringkasan akaun; device memastikan peranti aktif, h (atau transaksi App Store) menyertakan rekod itu (tanpa token)
+  async op_playRingkas({ device, h, transaksi }) {
     const t = nowSec(), a = await this.load();
     if (device && (!a.device || a.device.id !== device)) return { status: 409, data: { code: 'device', error: 'Peranti ini tidak aktif untuk akaun anda.' } };
+    if (transaksi) h = (Object.entries(a.play).find(([, r]) => r.toko === 'apple' && r.token === transaksi) || [])[0];
     const r = h && Object.hasOwn(a.play, h) ? a.play[h] : null;
-    const rekod = r && { status: r.status, tamat: r.tamat, auto: r.auto, percubaan: r.percubaan, gagal: !!r.gagal, perlu: perluSemak(r, t), hidup: a.ents.some(e => e.g === h && e.x > t) };
+    const rekod = r && { h, status: r.status, tamat: r.tamat, auto: r.auto, percubaan: r.percubaan, gagal: !!r.gagal, perlu: perluSemak(r, t), hidup: a.ents.some(e => e.g === h && e.x > t) };
     return { data: { ok: true, ...this.summary(a, t), rekod } };
   }
 
@@ -240,6 +245,26 @@ export class Akaun {
     return { data: { ok: true } };
   }
 
+  // App Store: langganan berpindah kepada akaun yang membelinya semula. Pulangkan pemilik lama.
+  async op_playPindah({ uid }) {
+    const p = (await this.storage.get('play')) || {};
+    if (p.uid !== uid) await this.storage.put('play', { uid });
+    return { data: { uid: p.uid || null } };
+  }
+
+  async op_playLupa({ uid }) {
+    const p = await this.storage.get('play');
+    if (p && p.uid === uid) await this.storage.delete('play');
+    return { data: { ok: true } };
+  }
+
+  // Padam rekod akaun; pulangkan kunci langganan supaya ikatannya turut dilepaskan
+  async op_padam() {
+    const a = await this.load();
+    await this.storage.delete('a');
+    return { data: { ok: true, langganan: Object.keys(a.play) } };
+  }
+
   async op_playGanti({ oleh }) {
     const p = (await this.storage.get('play')) || {};
     if (!p.ganti) await this.storage.put('play', { ...p, ganti: oleh });
@@ -287,8 +312,30 @@ export async function authed(req, env) {
 
 export async function licenceFor(env, sign, uid, device, summary) {
   if (!summary.plan || !env.LICENSE_PRIVATE_JWK) return null;
-  const x = Math.min(summary.exp, nowSec() + (String(summary.bill).startsWith('GP-') ? LICENCE_PLAY_DAYS : LICENCE_GRACE_DAYS) * day);
+  const x = Math.min(summary.exp, nowSec() + (/^(GP|AP)-/.test(String(summary.bill)) ? LICENCE_PLAY_DAYS : LICENCE_GRACE_DAYS) * day);
   return sign(env, { v: 2, p: summary.plan, x, e: summary.exp, b: summary.bill, u: uid, d: device });
+}
+
+// Padam akaun log masuk di Firebase dahulu. Firebase hanya membenarkannya selepas log masuk semula (kata laluan) baru-baru ini,
+// jadi token yang dicuri tidak mencukupi, dan rekod percubaan tidak boleh dikosongkan tanpa kehilangan akaun itu sendiri.
+async function padamAkaun(who, env, b) {
+  if (b.sah !== 'PADAM') return { status: 400, data: { error: 'Pemadaman belum disahkan.' } };
+  const LEWAT = { status: 403, data: { code: 'semula', error: 'Masukkan kata laluan anda semula untuk memadam akaun.' } };
+  if (!(who.claims.auth_time > nowSec() - 300)) return LEWAT;
+  if (!env.FIREBASE_API_KEY) return { status: 503, data: { error: 'Pemadaman akaun belum disediakan pada pelayan.' } };
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${encodeURIComponent(env.FIREBASE_API_KEY)}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: who.token })
+  });
+  if (!r.ok) {
+    const d = await r.json().catch(() => ({})), m = String(d.error && d.error.message || '');
+    if (/CREDENTIAL_TOO_OLD|TOKEN_EXPIRED/.test(m)) return LEWAT;
+    // USER_NOT_FOUND: cubaan sebelum ini berjaya di Firebase tetapi terputus di sini; teruskan membersihkan rekod
+    if (!/USER_NOT_FOUND/.test(m)) { console.log('Padam akaun: Firebase', r.status); return { status: 502, data: { error: 'Akaun tidak dapat dipadam buat masa ini. Cuba lagi sebentar.' } }; }
+  }
+  await padamKomuniti(env, who.uid);
+  const a = await callDO(env, `u:${who.uid}`, { op: 'padam' });
+  for (const h of a.data.langganan || []) await callDO(env, `g:${h}`, { op: 'playLupa', uid: who.uid });
+  return { status: 200, data: { ok: true } };
 }
 
 export async function handleAkaun(req, env, path, sign) {
@@ -298,6 +345,7 @@ export async function handleAkaun(req, env, path, sign) {
   const device = cleanDevice(b.device);
   if (!device) return { status: 400, data: { error: 'Peranti tidak sah.' } };
 
+  if (path === '/akaun/padam') return padamAkaun(who, env, b);
   if (path === '/akaun/keluar') return callDO(env, `u:${who.uid}`, { op: 'keluar', device });
 
   if (path === '/akaun/sesi') {
@@ -306,11 +354,11 @@ export async function handleAkaun(req, env, path, sign) {
     // Kata laluan diperiksa dengan Firebase sekali sahaja; selepas itu akaun mengingatinya
     if (r.status === 403 && r.data.code === 'password' && env.FIREBASE_API_KEY && await hasPassword(who.token, env)) r = await ask(true);
     if (r.status !== 200) return r;
-    // Pembaharuan, pembatalan dan bayaran balik Google Play dikesan di sini, apabila app atau laman dibuka
+    // Pembaharuan, pembatalan dan bayaran balik langganan kedai dikesan di sini, apabila app atau laman dibuka
     let baharu = null;
-    if (r.data.playSemak) try { baharu = await segarPlay(env, who.uid); } catch (e) { console.log('Google Play: semakan semula gagal', e && e.name); }
+    if (r.data.playSemak) try { baharu = await segarPlay(env, who.uid); } catch (e) { console.log('Langganan kedai: semakan semula gagal', e && e.name); }
     const { playSemak, ...d } = { ...r.data, ...baharu, rekod: undefined };
-    return { status: 200, data: { ...d, playSedia: playSedia(env), licence: await licenceFor(env, sign, who.uid, device, d) } };
+    return { status: 200, data: { ...d, playSedia: playSedia(env), appleSedia: appleSedia(env), licence: await licenceFor(env, sign, who.uid, device, d) } };
   }
 
   if (path === '/akaun/percubaan') {

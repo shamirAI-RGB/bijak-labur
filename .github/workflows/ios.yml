@@ -19,7 +19,9 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    # macOS 26: Apple menolak muat naik yang tidak dibina dengan SDK iOS 26 (Xcode 26) sejak 28 April 2026.
+    # Intel: kumpulan mesin arm64 kerap penuh, dan binaan dibatalkan sebelum bermula.
+    runs-on: macos-26-intel
     env:
       HAS_ASC: ${{ secrets.APPSTORE_API_KEY_ID != '' }}
     steps:

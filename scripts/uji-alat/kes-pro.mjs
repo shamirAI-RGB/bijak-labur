@@ -154,6 +154,47 @@ export default [
     await t.ada('.toast', /sedang diproses oleh Google Play/);
   } },
 
+  /* ---------- App iPhone: langganan App Store disahkan oleh pelayan, dan pemadaman akaun ---------- */
+  { kumpulan: K, nama: 'App Store: beli, pelayan mengesahkan dengan Apple, lesen dihantar kepada Tanya AI', premium: false, langkah: async (t, page) => {
+    const g = await appPlay(page, { ios: true });
+    await t.buka('#premium');
+    await t.ada('#planGrid', /RM 15\.00\/bulan.*Langgan/s);
+    await page.waitForFunction(() => Akaun.active);
+    await t.klik('[data-buy="lengkap"]');
+    await t.ada('.toast', /Pelan Premium aktif/);
+    await t.ada('#proStatus', /Langganan App Store, sah hingga .* diperbaharui secara automatik.*App Store/s);
+    pasti(!/Google/.test(await page.innerText('#view-premium')), 'App iPhone tidak patut menyebut Google Play');
+    const [[, o]] = await page.evaluate(() => window.__iap.panggil);
+    pasti(o.productIdentifier === 'bl.lengkap.bulanan' && o.appAccountToken === await g.uuidAkaun('uji-u1'), 'Pilihan pembelian: ' + JSON.stringify(o));
+    pasti(await page.evaluate(async () => !!(await Akaun.kepala())['x-lesen']), 'Lesen patut dihantar kepada Tanya AI');
+    pasti(g.minta.includes('/apple/sahkan') && !g.minta.includes('/play/sahkan'), 'Laluan pelayan: ' + g.minta);
+  } },
+  { kumpulan: K, nama: 'App Store: langganan akaun lain ditolak, dan tanpa rahsia pelayan pembelian tidak dibuka', premium: false, langkah: async (t, page) => {
+    const g = await appPlay(page, { ios: true, sudahBeli: ['2000000999'] });
+    g.langgan('2000000999', await g.uuidAkaun('orang-lain'));
+    await t.buka('#premium');
+    await t.ada('#proStatus', /Langganan App Store pada peranti ini milik akaun Ar-Rushd lain/);
+    pasti(await page.evaluate(() => Premium.plan === null), 'Premium tidak patut aktif');
+    await page.evaluate(() => { Akaun.info.appleSedia = false; const b = document.querySelector('[data-buy="lengkap"]'); b.disabled = false; });
+    await t.klik('[data-buy="lengkap"]');
+    await t.ada('.toast', /App Store belum dibuka/);
+    pasti(!(await page.evaluate(() => window.__iap.panggil.filter(x => x[0] === 'purchaseProduct').length)), 'App Store tidak patut dibuka');
+  } },
+  { kumpulan: K, nama: 'Padam akaun: kata laluan salah ditolak, kemudian akaun dipadam dan pengguna dilog keluar', premium: false, langkah: async (t, page) => {
+    const g = await appPlay(page, { ios: true });
+    await t.buka('#premium');
+    await page.waitForFunction(() => Akaun.active);
+    await page.evaluate(() => Akaun.open());
+    await t.klik('[data-ak-pane="padam"]');
+    await t.ada('#akaunDlg', /tidak boleh dibatalkan.*Batalkan langganan itu dalam kedai app/s);
+    await page.fill('#akPw', 'salah'); await t.klik('#akGo');
+    await t.ada('#akErr', /kata laluan salah/i);
+    pasti(!g.dipadam, 'Tidak patut dipadam');
+    await page.fill('#akPw', 'Rahsia123'); await t.klik('#akGo');
+    await t.ada('.toast', /Akaun anda telah dipadam/);
+    pasti(g.dipadam === 1 && g.minta.includes('/akaun/padam'), 'Pelayan patut memadam akaun');
+  } },
+
   /* ---------- 1. Portfolio ---------- */
   { kumpulan: K, nama: 'Portfolio: kripto + saham, nilai RM, peruntukan, sunting harga, buang, kekal selepas muat semula', langkah: async (t, page) => {
     await alat(t, page, 'portfolio');

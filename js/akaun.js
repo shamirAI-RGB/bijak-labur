@@ -90,7 +90,7 @@ const Akaun = (function () {
       const d = await call('/akaun/sesi', { label, takeover });
       const fresh = state !== 'active';
       store.set('akaun_terikat', user.uid);
-      setState('active', { trialUsed: d.trialUsed, plan: d.plan, exp: d.exp, switchesLeft: d.switchesLeft, playSedia: d.playSedia });
+      setState('active', { trialUsed: d.trialUsed, plan: d.plan, exp: d.exp, switchesLeft: d.switchesLeft, playSedia: d.playSedia, appleSedia: d.appleSedia });
       if (takeover) { toast('Akaun kini aktif pada peranti ini. Peranti lain telah dilog keluar.', 4500); close(); }
       else if (fresh && dlg.open) { close(); toast('Log masuk berjaya. Akaun anda aktif pada peranti ini.', 3500); }
     } catch (e) {
@@ -225,7 +225,7 @@ const Akaun = (function () {
   function paneFor() {
     if (!enabled) return 'tutup';
     if (!user) return ['pilih', 'emel', 'telefon', 'kod', 'lupa'].includes(pane) ? pane : 'pilih';
-    return { password: 'katalaluan', conflict: 'peranti', limit: 'had', error: 'ralat', loading: 'memuat' }[state] || 'profil';
+    return { password: 'katalaluan', conflict: 'peranti', limit: 'had', error: 'ralat', loading: 'memuat' }[state] || (pane === 'padam' && state === 'active' ? 'padam' : 'profil');
   }
 
   function renderPane() {
@@ -306,8 +306,15 @@ const Akaun = (function () {
         <dt>Premium</dt><dd>${plan ? esc(Premium.PLANS[plan].name) + (Premium.launch ? ' (percuma semasa pelancaran)' : Premium.trialing ? ' (percubaan)' : '') : 'Tiada'}</dd>
       </dl>
       <p class="muted small">Satu akaun untuk satu peranti. Log keluar dahulu sebelum menggunakan akaun ini pada peranti lain.</p>
-      <div class="actions end"><button type="button" class="btn ghost" data-ak-out>Log keluar</button><a class="btn" href="#premium" data-ak-close>Premium</a></div>`;
+      <div class="actions end"><button type="button" class="btn ghost" data-ak-out>Log keluar</button><a class="btn" href="#premium" data-ak-close>Premium</a></div>
+      <p class="small"><button type="button" class="link-btn danger" data-ak-pane="padam">Padam akaun</button></p>`;
     }
+    else if (p === 'padam') h = `<h2 id="akTitle">Padam akaun</h2>
+      <p>Akaun log masuk, status Premium dan semua data Komuniti anda akan dipadam terus. Tindakan ini tidak boleh dibatalkan.</p>
+      <p class="muted small">Langganan Google Play atau App Store tidak terbatal dengan memadam akaun. Batalkan langganan itu dalam kedai app dahulu supaya anda tidak terus dicaj.</p>
+      <form id="akPadamForm"><div class="field"><label for="akPw">Kata laluan</label><input type="password" id="akPw" autocomplete="current-password" required></div>
+      <p class="err" id="akErr" role="alert"></p>
+      <div class="actions end"><button type="button" class="btn ghost" data-ak-pane="pilih">Batal</button><button type="submit" class="btn danger" id="akGo">Padam akaun saya</button></div></form>`;
     dlg.innerHTML = `<button type="button" class="icon-btn ak-x" data-ak-close aria-label="Tutup">${icon('x')}</button>${h}`;
   }
   function footer() { return '<div class="actions end"><button type="button" class="btn" data-ak-close>Tutup</button></div>'; }
@@ -317,7 +324,8 @@ const Akaun = (function () {
 
   let fbChecked = false;
   function open(p) {
-    if (p) pane = p; renderPane(); if (!dlg.open) dlg.showModal();
+    if (p) pane = p; else if (pane === 'padam') pane = 'pilih';
+    renderPane(); if (!dlg.open) dlg.showModal();
     if (SOCIAL && enabled && !METHODS.facebook && !fbChecked) {
       fbChecked = true;
       detectProvider('facebook.com').then(on => { if (on) { METHODS.facebook = true; if (dlg.open) renderPane(); } });
@@ -364,6 +372,13 @@ const Akaun = (function () {
         busy(true, 'Mengesahkan');
         await confirmation.confirm(v('akCode').trim());
         await afterSignIn();
+      } else if (f.id === 'akPadamForm') {
+        busy(true, 'Memadam');
+        await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, v('akPw')));
+        await user.getIdToken(true);
+        await call('/akaun/padam', { sah: 'PADAM' });
+        await signOut(false);
+        pane = 'pilih'; close(); toast('Akaun anda telah dipadam.', 5000);
       } else if (f.id === 'akSetPwForm') {
         const email = v('akEmail').trim(), pw = v('akPw');
         if (!PW_RULE.test(pw)) return showErr('Kata laluan perlu sekurang-kurangnya 8 aksara, dengan huruf dan nombor.');

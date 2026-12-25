@@ -453,6 +453,13 @@ async function pemilik(req, env) {
   } catch { return false; }
 }
 
+// Dipanggil apabila akaun dipadam (akaun.js)
+export async function padamKomuniti(env, uid) {
+  if (!env.KOMUNITI) return;
+  const r = await stub(env).fetch('https://komuniti/', { method: 'POST', body: JSON.stringify({ op: 'padamSaya', uid, nama: '', data: {} }) });
+  if (!r.ok) console.log('Padam akaun: Komuniti', r.status);
+}
+
 export async function handleKomuniti(req, env, path, authed) {
   if (!env.KOMUNITI) return { status: 503, data: { error: 'Komuniti belum disediakan.' } };
   const g = path.match(/^\/komuniti\/gambar\/(\d+)$/);

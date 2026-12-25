@@ -14,6 +14,7 @@
  * Token pembelian dan token OAuth tidak pernah ditulis dalam log.
  */
 import { authed, callDO, cleanDevice, licenceFor } from './akaun.js';
+import { semakApple } from './app-store.js';
 
 export const PAKEJ = 'com.arrushd.app';
 // Produk langganan yang dijual -> pelan. Pelan lama (Pelajar, Pelabur) tidak pernah dijual dalam app.
@@ -214,11 +215,11 @@ async function semakGoogle(env, uid, token, h) {
   return { data: s.data, play: { status: k.status, tamat: k.tamat, auto: k.auto, percubaan: k.percubaan } };
 }
 
-/** Semak semula langganan Play yang tersimpan pada akaun apabila tiba masanya. Pulangkan ringkasan baharu atau null. */
+/** Semak semula langganan Google Play dan App Store yang tersimpan pada akaun apabila tiba masanya. Pulangkan ringkasan baharu atau null. */
 export async function segarPlay(env, uid) {
   const l = await callDO(env, `u:${uid}`, { op: 'playPerlu' });
   if (!(l.data.senarai || []).length) return null;
-  for (const { h, token } of l.data.senarai) await semakGoogle(env, uid, token, h);
+  for (const { h, token, toko } of l.data.senarai) await (toko === 'apple' ? semakApple : semakGoogle)(env, uid, token, h);
   return (await callDO(env, `u:${uid}`, { op: 'playRingkas' })).data;
 }
 

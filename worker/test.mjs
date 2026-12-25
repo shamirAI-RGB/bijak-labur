@@ -16,7 +16,7 @@ env.AKAUN = {
   idFromName: n => n,
   get: n => ({ fetch: (u, init) => (objects[n] = objects[n] || new Akaun({ storage: memStore() }, env)).fetch(new Request(u, init)) })
 };
-function memStore() { const m = new Map(); return { get: async k => m.has(k) ? structuredClone(m.get(k)) : undefined, put: async (k, v) => { m.set(k, structuredClone(v)); } }; }
+function memStore() { const m = new Map(); return { get: async k => m.has(k) ? structuredClone(m.get(k)) : undefined, put: async (k, v) => { m.set(k, structuredClone(v)); }, delete: async k => m.delete(k) }; }
 
 // Token ID Firebase palsu yang ditandatangani dengan kunci RSA ujian
 const rsa = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
@@ -389,6 +389,110 @@ assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com'
   globalThis.fetch = asalFetch; Date.now = asalNow; console.log = asalLog;
   resetKeyCache();
   console.log('Langganan Google Play lulus');
+}
+
+/* ---------- Langganan App Store (Apple palsu) dan pemadaman akaun ---------- */
+{
+  const { uuidAkaun, tafsirApple, resetJwt, BUNDLE } = await import('./src/app-store.js');
+  const asalFetch = globalThis.fetch, asalNow = Date.now, asalLog = console.log;
+  let lari = 0; Date.now = () => asalNow() + lari * 1000;
+  const saat = () => Math.floor(Date.now() / 1000), JAM = 3600, HARI = 86400;
+  const log = []; console.log = (...a) => log.push(a.join(' '));
+  const kunci = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const garis = x => `-----${x} ${'PRIVATE'} KEY-----`;
+  const P8 = `${garis('BEGIN')}\n${btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('pkcs8', kunci.privateKey))))}\n${garis('END')}\n`;
+  const objek = {}, dipanggil = [];
+  const envA = { ...env, APPLE_IAP_KEY: P8, APPLE_IAP_KEY_ID: 'KID1', APPLE_IAP_ISSUER_ID: 'isu-1', FIREBASE_API_KEY: 'k',
+    KOMUNITI: { idFromName: n => n, get: () => ({ fetch: async (u, i) => { dipanggil.push(JSON.parse(i.body)); return Response.json({ ok: true }); } }) } };
+  envA.AKAUN = { idFromName: n => n, get: n => ({ fetch: (u, i) => (objek[n] = objek[n] || new Akaun({ storage: memStore() }, envA)).fetch(new Request(u, i)) }) };
+
+  const jws = o => `x.${Buffer.from(JSON.stringify(o)).toString('base64url')}.y`;
+  const L = {}, sandbox = new Set();     // transactionId -> langganan
+  let rosak = null, tanya = 0, padamFb = 200; const padam = [];
+  globalThis.fetch = async (u, init) => {
+    u = String(u);
+    if (u.startsWith('https://www.googleapis.com/')) return new Response(JSON.stringify({ keys: [rsaPub] }), { headers: { 'cache-control': 'max-age=600' } });
+    if (u.includes('accounts:delete')) { padam.push(1); return padamFb === 200 ? Response.json({}) : Response.json({ error: { message: padamFb } }, { status: 400 }); }
+    if (u.startsWith('https://identitytoolkit')) return Response.json({ users: [{ providerUserInfo: [{ providerId: 'password' }] }] });
+    const m = u.match(/^https:\/\/api\.storekit(-sandbox)?\.apple\.com\/inApps\/v1\/subscriptions\/(\d+)$/);
+    assert.ok(m, 'URL Apple tidak dijangka ' + u); tanya++;
+    const [h, p, s] = init.headers.authorization.replace('Bearer ', '').split('.');
+    assert.ok(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, kunci.publicKey, unb(s), new TextEncoder().encode(`${h}.${p}`)), 'tandatangan JWT');
+    const c = JSON.parse(new TextDecoder().decode(unb(p))), k = JSON.parse(new TextDecoder().decode(unb(h)));
+    assert.equal(k.alg, 'ES256'); assert.equal(k.kid, 'KID1'); assert.equal(c.iss, 'isu-1'); assert.equal(c.aud, 'appstoreconnect-v1'); assert.equal(c.bid, BUNDLE); assert.ok(c.exp - c.iat <= 3600);
+    if (rosak === 'putus') throw new TypeError('fetch failed');
+    if (rosak) return new Response('{}', { status: rosak });
+    const l = L[m[2]];
+    if (!l || sandbox.has(m[2]) !== !!m[1]) return Response.json({ errorCode: 4040010 }, { status: 404 });
+    return Response.json({ bundleId: l.bundle || BUNDLE, data: [{ lastTransactions: [{ status: l.status, signedTransactionInfo: jws(l.tx), signedRenewalInfo: jws(l.rn) }] }] });
+  };
+  const langgan = async (id, uid, x, lain = {}) => L[id] = { status: 1, rn: { autoRenewStatus: 1 }, ...lain,
+    tx: { bundleId: BUNDLE, productId: 'bl.lengkap.bulanan', originalTransactionId: '1000', transactionId: id, expiresDate: x * 1000, ...(uid ? { appAccountToken: (await uuidAkaun(uid)).toUpperCase() } : {}), ...lain.tx } };
+  const PER = { ali: DEV_A, abu: DEV_B, siti: DEV_C };
+  const minta = async (uid, path, body = {}, e = envA) => {
+    const r = await worker.fetch(new Request(W + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + await idToken(uid) }, body: JSON.stringify({ device: PER[uid], label: 'Uji', ...body }) }), e);
+    return { s: r.status, d: await r.json() };
+  };
+  const sah = (uid, token, e) => minta(uid, '/apple/sahkan', { token }, e), sesi = uid => minta(uid, '/akaun/sesi');
+  for (const u of Object.keys(PER)) assert.equal((await sesi(u)).s, 200);
+  assert.match(await uuidAkaun('ali'), /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+
+  // Tanpa mana-mana rahsia: 503, Apple tidak dihubungi
+  for (const k of ['APPLE_IAP_KEY', 'APPLE_IAP_KEY_ID', 'APPLE_IAP_ISSUER_ID']) assert.equal((await sah('ali', '1', { ...envA, [k]: '' })).d.code, 'belum');
+  assert.equal((await minta('ali', '/akaun/sesi', {}, { ...envA, APPLE_IAP_KEY: '' })).d.appleSedia, false); assert.equal((await sesi('ali')).d.appleSedia, true);
+  assert.equal((await sah('ali', '1', { ...envA, APPLE_IAP_KEY: 'rosak!' })).d.code, 'sementara'); assert.equal(tanya, 0);
+  // Input tidak sah tidak sampai kepada Apple
+  assert.equal((await worker.fetch(new Request(W + '/apple/sahkan', { method: 'POST', body: '{}' }), envA)).status, 401);
+  for (const t of [undefined, 5, '', '../x', '1/2', '1'.repeat(31), '1?a=1']) assert.equal((await sah('ali', t)).s, 400);
+  assert.equal((await minta('ali', '/apple/sahkan', { token: '1', device: DEV_D })).s, 409); assert.equal((await minta('ali', '/apple/lain')).s, 404);
+  assert.equal((await sah('ali', '1', { ...envA, PLAY_LIMIT: { limit: async () => ({ success: false }) } })).s, 429); assert.equal(tanya, 0);
+  assert.equal((await sah('ali', '99')).d.code, 'token'); assert.equal(tanya, 2, 'Pengeluaran kemudian sandbox');
+
+  // Produk atau app lain ditolak
+  await langgan('5', 'ali', saat() + HARI, { tx: { productId: 'constructor' } }); assert.equal((await sah('ali', '5')).d.code, 'produk');
+  (await langgan('6', 'ali', saat() + HARI)).bundle = 'com.lain'; assert.equal((await sah('ali', '6')).d.code, 'produk');
+
+  // Nombor transaksi yang diteka oleh akaun lain, atau tanpa appAccountToken, tidak memberi hak
+  let tamat = saat() + 30 * HARI; await langgan('11', 'ali', tamat);
+  let r = await sah('abu', '11'); assert.equal(r.d.code, 'akaun-lain'); assert.equal((await sesi('abu')).d.plan, null);
+  await langgan('12', null, tamat, { tx: { originalTransactionId: '2000' } }); assert.equal((await sah('abu', '12')).d.code, 'tiada-akaun');
+
+  // Pembelian sah: lesen 1 hari dengan kod bil AP-
+  r = await sah('ali', '11'); assert.equal(r.s, 200, JSON.stringify(r.d)); assert.equal(r.d.plan, 'lengkap'); assert.equal(r.d.exp, tamat); assert.equal(r.d.play.status, 'aktif');
+  let l = licBody(r.d.licence); assert.match(l.b, /^AP-[0-9a-f]{16}$/); assert.ok(l.x <= saat() + HARI + 5); assert.equal(l.u, 'ali');
+  let n = tanya; await sah('ali', '11'); assert.equal((await sesi('ali')).d.plan, 'lengkap'); assert.equal(tanya, n, 'Disimpan');
+  // Pembaharuan dikesan oleh sesi; hak tidak digandakan
+  lari += 30 * HARI + 60; tamat = saat() + 30 * HARI; L['11'].tx.expiresDate = tamat * 1000; L['11'].tx.transactionId = '21'; L['21'] = L['11'];
+  r = await sesi('ali'); assert.equal(r.d.exp, tamat); assert.equal((await objek['u:ali'].load()).ents.filter(e => e.g).length, 1);
+  n = tanya; assert.equal((await sah('ali', '21')).s, 200); assert.equal(tanya, n);
+  // Apple gagal: hak kekal
+  for (const k of [500, 429, 401, 404, 'putus']) { lari += 13 * JAM; rosak = k; assert.equal((await sesi('ali')).d.plan, 'lengkap', String(k)); assert.equal((await sah('ali', '21')).s, 200); }
+  rosak = null; lari += 300;
+  // Dibatalkan, gagal caj, ihsan, dibayar balik
+  const ubah = async (status, x, rn = {}, tx = {}) => { lari += 25 * JAM; Object.assign(L['21'], { status, rn: { autoRenewStatus: 1, ...rn } }); Object.assign(L['21'].tx, { expiresDate: (saat() + x) * 1000, ...tx }); return sah('ali', '21'); };
+  r = await ubah(1, 5 * HARI, { autoRenewStatus: 0 }); assert.equal(r.d.play.status, 'batal'); assert.equal(r.d.plan, 'lengkap');
+  r = await ubah(3, -60); assert.equal(r.d.play.status, 'tahan'); assert.equal(r.d.plan, null); assert.equal(r.d.licence, null);
+  r = await ubah(4, -60, { gracePeriodExpiresDate: (saat() + 40 * HARI) * 1000 }); assert.equal(r.d.play.status, 'ihsan'); assert.equal(r.d.plan, 'lengkap');
+  r = await ubah(1, 20 * HARI, {}, { offerType: 1, offerDiscountType: 'FREE_TRIAL' }); assert.equal(r.d.play.percubaan, true);
+  r = await ubah(5, 20 * HARI, {}, { revocationDate: 1 }); assert.equal(r.d.play.status, 'tamat'); assert.equal(r.d.plan, null);
+  delete L['21'].tx.revocationDate; r = await ubah(1, 20 * HARI); assert.equal(r.d.plan, 'lengkap');
+  // Apple ID yang sama melanggan semula dengan akaun Abu: hak berpindah dan Ali kehilangannya
+  await langgan('31', 'abu', saat() + 30 * HARI); r = await sah('abu', '31'); assert.equal(r.d.plan, 'lengkap'); assert.equal((await sesi('ali')).d.plan, null);
+  // Sandbox (TestFlight, penyemak Apple)
+  sandbox.add('41'); await langgan('41', 'siti', saat() + 300, { tx: { originalTransactionId: '4000' } }); assert.equal((await sah('siti', '41')).d.plan, 'lengkap');
+  assert.equal(tafsirApple({ bundleId: BUNDLE, data: [] }).ralat, 'produk');
+
+  // Padam akaun: perlu pengesahan, log masuk baru-baru ini menurut Firebase, kemudian semua rekod dibuang
+  assert.equal((await minta('abu', '/akaun/padam')).s, 400); assert.equal(padam.length, 0);
+  padamFb = 'CREDENTIAL_TOO_OLD_LOGIN_AGAIN'; r = await minta('abu', '/akaun/padam', { sah: 'PADAM' }); assert.equal(r.s, 403); assert.equal(r.d.code, 'semula'); assert.equal((await sesi('abu')).d.plan, 'lengkap');
+  padamFb = 'LAIN'; assert.equal((await minta('abu', '/akaun/padam', { sah: 'PADAM' })).s, 502); assert.equal(dipanggil.length, 0);
+  padamFb = 200; r = await minta('abu', '/akaun/padam', { sah: 'PADAM' }); assert.equal(r.s, 200);
+  assert.deepEqual(dipanggil.map(x => [x.op, x.uid]), [['padamSaya', 'abu']]);
+  assert.equal(await objek['u:abu'].storage.get('a'), undefined);
+  for (const [k, o] of Object.entries(objek)) if (k.startsWith('g:')) assert.notEqual(((await o.storage.get('play')) || {}).uid, 'abu');
+  assert.ok(!/PRIVATE KEY|Bearer/.test(log.join('\n')));
+  globalThis.fetch = asalFetch; Date.now = asalNow; console.log = asalLog; resetJwt(); resetKeyCache();
+  console.log('Langganan App Store dan pemadaman akaun lulus');
 }
 
 // Suara HD

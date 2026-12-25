@@ -5,7 +5,7 @@
   <key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>ms</string>
 	<key>CFBundleDisplayName</key>
         <string>Ar-Rushd</string>
 	<key>CFBundleExecutable</key>
@@ -24,6 +24,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Lokasi digunakan untuk menentukan zon waktu solat anda, memaparkan kedudukan anda pada peta, dan berkongsi lokasi dengan rakan Komuniti jika anda menghidupkannya.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Kamera digunakan hanya apabila anda memilih untuk mengambil gambar, contohnya untuk hantaran Komuniti.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Gambar yang anda pilih untuk disimpan, contohnya jadual kelas, ditambah ke Foto.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Mikrofon digunakan hanya apabila anda menekan butang arahan suara.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
