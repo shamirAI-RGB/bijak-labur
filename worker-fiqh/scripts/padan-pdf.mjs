@@ -365,7 +365,7 @@ async function cubaItem(c, rec, id, halaman, seen, perluPeta = true) {
       const ocr = cache.ocr[url] ||= {};
       x.siap = await bacaPenuh(file, np, halaman, ocr, ia);
       console.log(`    ${Object.keys(ocr).length}/${np} muka surat dibaca${x.siap ? '' : ' (bersambung pada larian seterusnya)'}`);
-    } catch (e) { console.log(`    gagal: ${e.message}`); }
+    } catch (e) { console.log(`    gagal: ${e.message}`); (c.gagal ||= {})[id] = (c.gagal[id] || 0) + 1; }
     finally {
       await rm(file, { force: true });
       if (diterima.length && !rec.item) Object.assign(rec, { item: id, fail: diterima, judul: String(meta.title || ''), penerbit: String(meta.publisher || '') });
@@ -417,11 +417,13 @@ for (const b of [...KITAB].sort((x, y) => ((TERTIB.indexOf(x.k) + 1 || 99) - (TE
       if (!masa() || Date.now() > hadKitab || bergambar() >= MAX_NASKHAH || naskhah(c).length >= MAX_NASKHAH * 2) break;
       const utama = !c.item, rec = utama ? c : {};
       if (!utama) (c.tambahan ||= []).push(rec);
-      const sebelum = liputan(), sebelumGambar = liputanGambar();
+      const sebelum = liputan(), sebelumGambar = liputanGambar(), sebelumGagal = c.gagal?.[id] || 0;
       await cubaItem(c, rec, id, halaman, seen, sebelum < LIPUTAN);
       if (!rec.item) {
         if (!utama) c.tambahan = c.tambahan.filter(r => r !== rec);
-        if (masa()) c.cuba[id] = 0;
+        // Muat turun yang gagal (cth. pelayan archive.org sibuk) dicuba semula pada larian seterusnya, paling banyak 3 kali
+        const n = c.gagal?.[id] || 0;
+        if (masa() && (n === sebelumGagal || n >= 3)) c.cuba[id] = 0;
         continue;
       }
       await paparan(rec, halaman);
