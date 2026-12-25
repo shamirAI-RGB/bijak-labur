@@ -251,7 +251,7 @@ export function verify(ans, pages, docs = [], cetak = null) {
     const key = (out.ref || out.url) + '|' + out.petikan;
     if (seen.has(key)) continue;
     seen.add(key); sumber.push(out);
-    const sokong = !(out.jenis === 'kitab' && halamanSah && out.disahkan) ? [] : out.mazhab === 'banding' ? mazhabDisebut(out.petikan) : out.mazhab ? [out.mazhab] : [];
+    const sokong = !(out.jenis === 'kitab' && halamanSah && out.disahkan) ? [] : out.mazhab === 'banding' ? mazhabDisebut(out.petikan) : MAZHAB.includes(out.mazhab) ? [out.mazhab] : [];
     bukti.set(out, sokong);
     // "untuk" tidak boleh menisbahkan kitab ini kepada mazhab lain
     if (out.jenis === 'kitab') out.untuk = tapisMazhab(out.untuk, new Set(out.mazhab === 'banding' ? sokong : [out.mazhab]));

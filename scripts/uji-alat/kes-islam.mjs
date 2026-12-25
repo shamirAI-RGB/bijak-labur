@@ -1004,7 +1004,7 @@ const KES = [
     await lompat(page, '#ibadah/fiqh'); await t.ada('.fq-pustaka h3', /^Mazhab Syafi'i\d+ kitab$/);
     // Setiap kitab dipaparkan sekali, di bawah mazhab dalam metadatanya
     const [papar, sah] = await page.evaluate(() => [[...document.querySelectorAll('.fq-pustaka')].flatMap(s => [...s.querySelectorAll('.fq-kitab b')].map(b => `${s.querySelector('.fq-mz').className.split('fq-mz-')[1]}|${b.textContent}`)).sort(),
-      Object.values(FiqhData.KITAB).map(b => `${b.mazhab || (b.banding ? 'banding' : 'syafii')}|${b.name}`).sort()]);
+      Object.values(FiqhData.KITAB).map(b => `${b.lvl === 'Hadis hukum' ? 'hadis' : b.mazhab || (b.banding ? 'banding' : 'syafii')}|${b.name}`).sort()]);
     sama(papar, sah, 'Kitab mengikut mazhab');
     await tiadaLimpahan(page);
   } },

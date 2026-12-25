@@ -19,12 +19,12 @@
   //  3. Jika tiada gambar: teks muka surat itu (halaman Shamela atau muka surat PDF)
   /* Mazhab kitab datang daripada metadata (FiqhData.KITAB atau pelayan), bukan daripada jawapan AI. Warna sentiasa disertai nama. */
   const MAZHAB = { syafii: "Syafi'i", hanafi: 'Hanafi', maliki: 'Maliki', hanbali: 'Hanbali' };
-  const mazhabKitab = b => !b ? '' : b.mazhab ? (Object.hasOwn(MAZHAB, b.mazhab) || b.mazhab === 'banding' ? b.mazhab : '') : b.banding ? 'banding' : 'syafii';
+  const mazhabKitab = b => !b ? '' : b.lvl === 'Hadis hukum' ? 'hadis' : b.mazhab ? (Object.hasOwn(MAZHAB, b.mazhab) || ['banding', 'hadis'].includes(b.mazhab) ? b.mazhab : '') : b.banding ? 'banding' : 'syafii';
   const SHAMELA = Object.fromEntries(Object.values(D.KITAB).map(b => [b.id, b]));
   // Jawapan lama dan halaman bank soalan tidak membawa medan mazhab: ia dicari daripada ID kitab dalam pautan Shamela
   const mazhabSumber = s => s.jenis !== 'kitab' ? '' : typeof s.mazhab === 'string' ? mazhabKitab({ mazhab: s.mazhab || '-' })
     : mazhabKitab(SHAMELA[(String(s.url || '').match(/^https:\/\/shamela\.ws\/book\/(\d+)/) || [])[1]]);
-  const namaMazhab = m => m === 'banding' ? 'Perbandingan mazhab' : m ? `Mazhab ${MAZHAB[m]}` : '';
+  const namaMazhab = m => m === 'banding' ? 'Perbandingan mazhab' : m === 'hadis' ? 'Hadis hukum' : m ? `Mazhab ${MAZHAB[m]}` : '';
   const tandaMazhab = m => m ? `<span class="fq-mz fq-mz-${m}">${esc(namaMazhab(m))}</span>` : '';
   const pageImg = (src, alt) => `<img class="fq-page-img" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
   // Gambar satu muka surat dokumen rasmi di pelayan Tanya AI (bukan PDF penuh)
@@ -101,10 +101,10 @@
   }
   // Kitab dikumpulkan mengikut mazhab; kumpulan tanpa kitab tidak dipaparkan
   function perpustakaan() {
-    return [...Object.keys(MAZHAB), 'banding'].map(m => {
+    return [...Object.keys(MAZHAB), 'banding', 'hadis'].map(m => {
       const L = Object.values(D.KITAB).filter(b => mazhabKitab(b) === m);
       return L.length ? `<section class="fq-pustaka" aria-labelledby="fqPustaka-${m}"><h3 id="fqPustaka-${m}">${tandaMazhab(m)}<span class="fq-pustaka-n">${L.length} kitab</span></h3>
-        ${m === 'banding' ? '<p class="muted small">Kitab yang menghuraikan pendapat pelbagai mazhab. Ia bukan kitab rasmi mana-mana satu mazhab.</p>' : ''}
+        ${m === 'banding' ? '<p class="muted small">Kitab yang menghuraikan pendapat pelbagai mazhab. Ia bukan kitab rasmi mana-mana satu mazhab.</p>' : m === 'hadis' ? '<p class="muted small">Himpunan hadis tentang hukum. Hadis di dalamnya ialah dalil, bukan huraian pandangan mazhab.</p>' : ''}
         <div class="list">${L.map(b => `<a class="fq-kitab" href="${D.shamela(b.id)}" target="_blank" rel="noopener"><span class="fq-kitab-ar" lang="ar" dir="rtl">${b.ar}</span><span class="q-main"><b>${esc(b.name)}</b><small>${esc(b.by)}</small></span><span class="fq-lvl-tag">${b.lvl}</span>${icon('link')}</a>`).join('')}</div></section>` : '';
     }).join('');
   }

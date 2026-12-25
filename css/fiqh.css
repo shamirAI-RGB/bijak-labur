@@ -15,7 +15,7 @@
 }
 :root[data-theme="dark"] { --mz-syafii: #94baf5; --mz-hanafi: #dda0e6; --mz-maliki: #6fcbdb; --mz-hanbali: #d9ab84; --mz-banding: #b3bdca; --mz-ink: #10161c; --ng-merah: #ff9a90; --ng-kuning: #ecc94b; --ng-hijau: #7bd69b; }
 .fq-mz-syafii { --mz: var(--mz-syafii); } .fq-mz-hanafi { --mz: var(--mz-hanafi); } .fq-mz-maliki { --mz: var(--mz-maliki); }
-.fq-mz-hanbali { --mz: var(--mz-hanbali); } .fq-mz-banding { --mz: var(--mz-banding); }
+.fq-mz-hanbali { --mz: var(--mz-hanbali); } .fq-mz-banding, .fq-mz-hadis { --mz: var(--mz-banding); }
 .fq-mz { display: inline-block; width: fit-content; padding: 3px 8px; border-radius: 5px; background: var(--mz); color: var(--mz-ink); font-size: .74rem; font-weight: 650; line-height: 1.3; letter-spacing: 0; text-transform: none; white-space: nowrap; }
 
 /* Rantaian rujukan */

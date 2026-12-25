@@ -19,11 +19,12 @@ export const MODEN = D.MODEN;
 /*
  * Mazhab sesebuah kitab ditentukan oleh metadata kitab (FiqhData.KITAB[k].mazhab) sahaja, tidak sekali-kali oleh model.
  * Kitab tanpa medan mazhab: 'banding' jika banding: true, jika tidak 'syafii' (senarai kitab asal). Nilai yang tidak dikenali
- * memulangkan '' supaya kitab itu tidak dilabel dengan mazhab yang salah.
+ * memulangkan '' supaya kitab itu tidak dilabel dengan mazhab yang salah. Himpunan hadis (Bulugh al-Maram) dilabel 'hadis':
+ * pengarangnya bermazhab Syafi'i, tetapi halamannya memuatkan hadis, jadi ia bukan bukti pandangan mana-mana mazhab.
  */
 export const MAZHAB = ['syafii', 'hanafi', 'maliki', 'hanbali'];
 export const NAMA_MAZHAB = { syafii: "Syafi'i", hanafi: 'Hanafi', maliki: 'Maliki', hanbali: 'Hanbali' };
-export const mazhabKitab = b => !b || b.jenis !== 'kitab' ? '' : b.mazhab ? (MAZHAB.includes(b.mazhab) || b.mazhab === 'banding' ? b.mazhab : '') : b.banding ? 'banding' : 'syafii';
+export const mazhabKitab = b => !b || b.jenis !== 'kitab' ? '' : b.lvl === 'Hadis hukum' ? 'hadis' : b.mazhab ? (MAZHAB.includes(b.mazhab) || b.mazhab === 'banding' ? b.mazhab : '') : b.banding ? 'banding' : 'syafii';
 export const KITAB = Object.entries(D.KITAB).map(([k, b]) => ({ ...b, k, jenis: 'kitab', url: D.shamela(b.id) }));
 // Laman web rasmi Jabatan Mufti negeri dan portal fatwa kebangsaan (FiqhData.MUFTI); setiap laman ialah satu "dokumen"
 // yang muka suratnya ialah bahagian artikel fatwa, irsyad atau soal jawab (scripts/muat-mufti.mjs)
@@ -278,7 +279,7 @@ export async function search(env, query, limit = 6, asal = '') {
   // Mazhab lain: halaman terbaik setiap mazhab, jika kaitannya setanding dengan halaman kitab terbaik
   const mz = x => mazhabKitab(DOC[x.k]), bandingan = [];
   for (const x of kitab) if (['hanafi', 'maliki', 'hanbali'].includes(mz(x)) && x.skor >= kitab[0].skor * 0.4 && !bandingan.some(y => mz(y) === mz(x))) bandingan.push(x);
-  kitab = kitab.filter(x => ['syafii', 'banding'].includes(mz(x)));
+  kitab = kitab.filter(x => ['syafii', 'hadis', 'banding'].includes(mz(x)));
   // Kitab: utamakan kitab yang berbeza (cth. matan, syarah dan kitab moden) sebelum halaman kedua kitab yang sama
   const pelbagai = (list, n) => {
     const ok = list.filter(x => x.skor >= kitab[0].skor * 0.4), dulu = [], kemudian = [], ada = new Set();
@@ -291,7 +292,7 @@ export async function search(env, query, limit = 6, asal = '') {
   const nk = kitab.length ? Math.min(mufti.length ? 3 : 4, Math.ceil(limit / 2)) : 0;
   // Satu tempat sahaja untuk kitab perbandingan selagi ada halaman Syafi'i yang berkaitan
   const banding = pelbagai(kitab.filter(x => mz(x) === 'banding'), nk);
-  const syafii = pelbagai(kitab.filter(x => mz(x) === 'syafii'), nk - (banding.length ? 1 : 0));
+  const syafii = pelbagai(kitab.filter(x => mz(x) !== 'banding'), nk - (banding.length ? 1 : 0));
   const top = [...(moden.length ? pick(moden, limit - Math.min(nk, kitab.length) - mufti.length) : []), ...mufti, ...syafii, ...banding.slice(0, nk - syafii.length)];
   const adaModen = top.some(x => jenisDoc(x.k) === 'dokumen');
   const chunks = new Map(top.map(x => [chunkPath(x.k, x.n), null]));
@@ -434,7 +435,7 @@ export function hadTeks(hits) {
   }
   return PDF_MAX;
 }
-const LABEL_KITAB = b => { const m = mazhabKitab(b); return m === 'banding' ? 'kitab perbandingan mazhab' : m ? `kitab mazhab ${NAMA_MAZHAB[m]}` : 'kitab'; };
+const LABEL_KITAB = b => { const m = mazhabKitab(b); return m === 'banding' ? 'kitab perbandingan mazhab' : m === 'hadis' ? 'kitab hadis hukum' : m ? `kitab mazhab ${NAMA_MAZHAB[m]}` : 'kitab'; };
 export const pagesText = hits => { const had = hadTeks(hits); return hits.map(h => {
   const d = DOC[h.k], teks = h.petik || h.teks.slice(0, had);
   if (d.jenis === 'mufti') return `[${h.id}] (laman rasmi Jabatan Mufti, negeri: ${d.negeri}) ${d.by}: "${h.tajuk}"${h.tarikh ? `, ${h.tarikh}` : ''}. ${h.url}\n${teks}`;

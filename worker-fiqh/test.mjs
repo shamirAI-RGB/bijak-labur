@@ -1534,7 +1534,7 @@ console.log('Semua ujian Tanya AI lulus');
   // Metadata: medan mazhab, sandaran banding/syafii untuk senarai asal, dan nilai yang tidak dikenali tidak dilabel
   assert.deepEqual([{}, { banding: true }, { mazhab: 'hanafi' }, { mazhab: 'banding' }, { mazhab: 'zahiri' }].map(b => mazhabKitab({ jenis: 'kitab', ...b })), ['syafii', 'banding', 'hanafi', 'banding', '']);
   assert.equal(mazhabKitab(DOC.jakim), ''); assert.equal(mazhabKitab(DOC.fathqarib), 'syafii'); assert.equal(mazhabKitab(DOC.bidayah), 'banding');
-  for (const b of KITAB) assert.ok([...MAZHAB, 'banding'].includes(mazhabKitab(b)), b.k);
+  for (const b of KITAB) assert.ok([...MAZHAB, 'banding', 'hadis'].includes(mazhabKitab(b)), b.k);
 
   // Nama mazhab dalam petikan Arab: "مالك" bermaksud juga pemilik, dan nama yang dikecualikan tidak dikira
   assert.deepEqual(mazhabDisebut('وقال أبو حنيفة: لا ينقض الوضوء'), ['hanafi']);
@@ -1636,5 +1636,7 @@ console.log('Semua ujian Tanya AI lulus');
   assert.match(gsent.systemInstruction.parts[0].text, /"mazhab":\[/); assert.ok(!/kitab bertanda|mazhab Syafie \(Arab\)/i.test(gsent.systemInstruction.parts[0].text));
   for (const k of Object.keys(UJI)) delete DOC[k];
   resetAset();
+  assert.equal(mazhabKitab(DOC.bulugh), 'hadis', 'himpunan hadis bukan bukti pandangan mazhab');
+  assert.equal(mazhabKitab({ ...DOC.bulugh, mazhab: 'syafii' }), 'hadis');
   console.log('perbandingan mazhab OK');
 }
