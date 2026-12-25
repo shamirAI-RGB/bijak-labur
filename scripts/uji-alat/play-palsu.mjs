@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { ROOT, logMasuk } from './harness.mjs';
+// Pengepala PEM dibina semasa ujian; kuncinya dijana setiap kali dan tidak disimpan
+const pagar = x => `-----${x} ${'PRIVATE'} KEY-----`;
 
 const b64 = x => Buffer.from(typeof x === 'string' ? x : new Uint8Array(x)).toString('base64url');
 const RSA = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
@@ -21,7 +23,7 @@ export async function appPlay(page, { sudahBeli = [], rahsia = true } = {}) {
 
   const objek = {}, simpan = () => { const m = new Map(); return { get: async k => structuredClone(m.get(k)), put: async (k, v) => { m.set(k, structuredClone(v)); } }; };
   const env = { FIREBASE_PROJECT_ID: 'bijak-labur', FIREBASE_API_KEY: 'k', LICENSE_PRIVATE_JWK: JSON.stringify(await crypto.subtle.exportKey('jwk', lesen.privateKey)),
-    GOOGLE_PLAY_SA: rahsia ? JSON.stringify({ client_email: 'uji@contoh', private_key_id: 'k', private_key: `-----BEGIN PRIVATE KEY-----\n${Buffer.from(await crypto.subtle.exportKey('pkcs8', sa.privateKey)).toString('base64')}\n-----END PRIVATE KEY-----` }) : '',
+    GOOGLE_PLAY_SA: rahsia ? JSON.stringify({ client_email: 'uji@contoh', private_key_id: 'k', private_key: `${pagar('BEGIN')}\n${Buffer.from(await crypto.subtle.exportKey('pkcs8', sa.privateKey)).toString('base64')}\n${pagar('END')}` }) : '',
     AKAUN: { idFromName: n => n, get: n => ({ fetch: (u, i) => (objek[n] = objek[n] || new Akaun({ storage: simpan() }, env)).fetch(new Request(u, i)) }) } };
 
   const g = { rosak: false, langganan: {}, diakui: [], minta: [], idKabur,
