@@ -5,7 +5,7 @@
   // dirinya jika dibingkai oleh laman lain (dan cuba keluar daripada bingkai itu)
   try { if (window.top !== window.self) { document.documentElement.style.display = 'none'; window.top.location.replace(location.href); } }
   catch (e) { document.documentElement.style.display = 'none'; }
-  var V = ['utama', 'pasaran', 'solat', 'ibadah', 'alat', 'jadual', 'emel', 'nota', 'komuniti', 'premium', 'soalan', 'halal', 'pelajar-halal', 'demo'];
+  var V = ['utama', 'pasaran', 'solat', 'ibadah', 'alat', 'jadual', 'emel', 'nota', 'komuniti', 'premium', 'soalan', 'demo'];
   var v = (location.hash || '#utama').slice(1).split('/')[0];
   document.documentElement.setAttribute('data-view', V.indexOf(v) >= 0 ? v : v === 'uitm' ? 'jadual' : 'utama');
 

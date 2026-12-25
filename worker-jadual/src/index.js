@@ -332,7 +332,10 @@ export async function handle(url, ic, fetchImpl = fetch) {
     }
     case '/groups': {
       const campus = param(url, 'campus', RE.campus), faculty = param(url, 'faculty', RE.faculty, false), course = param(url, 'course', RE.course);
-      const ref = (await ic.courses(campus, faculty)).find(c => c.code === course);
+      const list = await ic.courses(campus, faculty);
+      // Halaman penyelenggaraan iCress memberi senarai kosong: hidangkan salinan terakhir, bukan 404 palsu
+      if (!list.length) throw new IcressError('iCress memberi senarai kursus kosong');
+      const ref = list.find(c => c.code === course);
       if (!ref) return [{ error: `Kursus ${course} tiada dalam jadual kampus ini.` }, 0, 404];
       return [await ic.groups(ref.path), TTL.groups];
     }

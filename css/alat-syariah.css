@@ -1,4 +1,4 @@
-/* Buku pesanan kripto, saringan Syariah saham, penjejak haul zakat dan Audit Halal */
+/* Buku pesanan kripto, saringan Syariah saham dan penjejak haul zakat */
 [data-view="halal"] #view-halal { display: block; }
 
 /* Rajah Mermaid (SVG statik, sentiasa di atas latar cerah supaya teks rajah jelas dalam mod gelap) */
@@ -53,42 +53,6 @@
 .zh-out .zk-lines { margin: 10px 0 8px; }
 .zh-bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin: 6px 0; }
 .zh-bar span { display: block; height: 100%; background: var(--brand); }
-
-/* Audit Halal */
-.ah-meta .stat-row { margin: 12px 0; }
-.ah-grp summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; list-style: none; }
-.ah-grp summary::-webkit-details-marker { display: none; }
-.ah-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
-.ah-grp[open] summary { margin-bottom: 8px; }
-.ah-item p { margin: 0; font-size: .9rem; flex: 1; min-width: 0; }
-.ah-item.ah-y p::before, .ah-item.ah-n p::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
-.ah-item.ah-y p::before { background: var(--up); }
-.ah-item.ah-n p::before { background: var(--down); }
-.ah-item.ah-na p { color: var(--muted); }
-.ah-item .seg[data-st="n"].active { background: var(--down); color: #fff; }
-.ah-ncr-row { padding: 12px 14px; border-bottom: 1px solid var(--border); }
-.ah-ncr-row:last-child { border-bottom: 0; }
-.ah-ncr-row p { margin: 4px 0; }
-.ah-ncr-row.tutup { opacity: .65; }
-.ah-ncr-top { display: flex; gap: 8px; align-items: center; }
-.ah-ncr-top select { margin-left: auto; font-size: .8rem; padding: 4px 6px; }
-.ah-ncr-top .q-del { display: block; position: static; opacity: .7; }
-.ah-kat { font-size: .72rem; font-weight: 600; border-radius: 99px; padding: 2px 8px; background: var(--surface-2); }
-.ah-kat.major { background: color-mix(in srgb, var(--down) 16%, transparent); color: var(--down); }
-.ah-late { color: var(--down); }
-.ah-empty { padding: 12px 14px; margin: 0; }
-.ah-ncr-form textarea { width: 100%; }
-@media (max-width: 640px) { .ah-item { flex-direction: column; align-items: stretch; } }
-@media print {
-  .topbar, .tabbar, .site-footer, .ah-meta .actions, #hlAddNcr, .ah-ncr-form, .ah-ncr-top .q-del { display: none !important; }
-  .ah-grp { break-inside: avoid; }
-  .ah-grp:not([open]) > *:not(summary) { display: block; }
-}
-.ah-ref { display: block; margin-top: 2px; font-size: .74rem; color: var(--muted); }
-.ah-lead { margin: 0 0 6px; }
-.ah-rj { padding: 8px 0; border-top: 1px solid var(--border); }
-.ah-rj p { margin: 2px 0; overflow-wrap: anywhere; }
-.ah-meta > .field { margin-bottom: 10px; }
 
 /* Blok alat Premium (termasuk Portfolio patuh Syariah): tajuk alat dan butang "Semua alat" tidak terlindung
    di bawah bar atas yang melekat apabila alat dibuka atau butang pelan ditekan */
