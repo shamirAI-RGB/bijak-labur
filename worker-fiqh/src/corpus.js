@@ -13,7 +13,7 @@ export function buildCorpus() {
   const out = [];
   for (const [k, kb] of Object.entries(D.KITAB)) {
     out.push({ id: `kitab:${k}`, jenis: 'kitab', tajuk: kb.name, ar: kb.ar, url: D.shamela(kb.id), buku: D.shamela(kb.id),
-      teks: `${kb.name} (${kb.ar}) oleh ${kb.by}. Tahap: ${kb.lvl}. Kitab ${MAZHAB[kb.mazhab]} di Al-Maktabah al-Shamela.` });
+      teks: `${kb.name} (${kb.ar}) oleh ${kb.by}. Tahap: ${kb.lvl}. ${kb.lvl === 'Hadis hukum' ? 'Himpunan hadis hukum' : `Kitab ${MAZHAB[kb.mazhab]}`} di Al-Maktabah al-Shamela.` });
   }
   for (const b of D.BAB) {
     for (const [k, p, ch] of b.kitab) {

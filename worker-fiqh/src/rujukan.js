@@ -152,7 +152,7 @@ const asset = async (env, path) => {
  * cache selepasnya gagal ("Too many subrequests"). Aset tidak berubah dalam satu pemasangan, jadi kandungannya disimpan
  * dalam memori isolate (paling banyak ASET_MAKS fail, yang paling lama tidak digunakan dibuang dahulu).
  */
-export const ASET_MAKS = 600;
+export const ASET_MAKS = 250;   // purata fail indeks dijangka 0.28 MB dengan kitab empat mazhab; had memori Worker 128 MB
 let memoAset = new WeakMap();   // env.RUJUKAN -> Map(laluan -> Promise)
 /** Untuk ujian yang menukar kandungan aset dalam proses yang sama */
 export const resetAset = () => { memoAset = new WeakMap(); };
