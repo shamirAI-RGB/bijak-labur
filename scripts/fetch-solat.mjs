@@ -22,6 +22,21 @@ async function get(url, tries = 3) {
   throw new Error('Gagal: ' + url);
 }
 
+/* Kesilapan sejam dalam data sumber pada satu hari sahaja (cth. Asar WLY02, 10 Januari 2027): kedua-dua hari jiran sepadan
+   antara satu sama lain, tetapi hari itu berbeza 55 hingga 65 minit. Nilai diganti dengan purata hari jiran. */
+function betulkanSejam(j) {
+  const S = 86400;
+  (j && j.prayers || []).forEach((p, i, L) => {
+    const a = L[i - 1], b = L[i + 1];
+    if (!a || !b || a.day !== p.day - 1 || b.day !== p.day + 1) return;
+    for (const k of ['fajr', 'syuruk', 'dhuhr', 'asr', 'maghrib', 'isha']) {
+      const x = a[k] + S, y = b[k] - S, beza = Math.abs(p[k] - (x + y) / 2);
+      if (Math.abs(x - y) <= 300 && beza >= 3300 && beza <= 3900) p[k] = Math.round((x + y) / 120) * 60;
+    }
+  });
+  return j;
+}
+
 const zones = await get(`${API}/zones`);
 writeFileSync(`${OUT}/zones.json`, JSON.stringify(zones));
 let ok = 0, fail = 0;
@@ -31,7 +46,7 @@ for (let i = 0; i < jobs.length; i += 4) {
     try {
       const j = await get(`${API}/v2/solat/${z}?year=${y}&month=${m}`);
       if (!j.prayers || !j.prayers.length) throw new Error('kosong');
-      writeFileSync(`${OUT}/${z}-${y}-${String(m).padStart(2, '0')}.json`, JSON.stringify(j));
+      writeFileSync(`${OUT}/${z}-${y}-${String(m).padStart(2, '0')}.json`, JSON.stringify(betulkanSejam(j)));
       ok++;
     } catch (e) { fail++; console.warn(z, y, m, e.message); }
   }));
