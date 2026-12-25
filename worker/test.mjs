@@ -183,6 +183,19 @@ assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com'
 Object.assign(tx[0], { billpaymentAmount: '15.00', billPaymentDate: '01-01-2024 10:00:00' });
 assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com', device: DEV_C })).status, 410);
 
+// Tanpa kunci lesen: tiada bil dicipta, dan status pelayan menyatakannya
+{
+  const { keadaanLesen } = await import('./src/index.js');
+  const asal = globalThis.fetch; let bil = 0; globalThis.fetch = async (u, i) => { if (String(u).includes('toyyibpay')) bil++; return asal(u, i); };
+  const badan = { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + await idToken('ali') }, body: JSON.stringify({ plan: 'lengkap', period: 'm1', name: 'Ali Abu', email: 'ali@mail.com', phone: '0123456789', device: DEV_C }) };
+  const x = await worker.fetch(new Request(W + '/checkout', badan), { ...env, LICENSE_PRIVATE_JWK: '' });
+  assert.equal(x.status, 503); assert.match((await x.json()).error, /Tiada caj/); assert.equal(bil, 0); globalThis.fetch = asal;
+  assert.equal((await (await worker.fetch(new Request(W + '/'), { ...env, LICENSE_PRIVATE_JWK: '' })).json()).lesen, 'tiada');
+  assert.equal(keadaanLesen(env), 'salah'); assert.equal(keadaanLesen({ LICENSE_PRIVATE_JWK: '{' }), 'salah');
+  const awam = (await (await import('node:fs/promises')).readFile(new URL('../js/premium.js', import.meta.url), 'utf8')).match(/PUBLIC_JWK = \{[^}]*x: '([^']+)', y: '([^']+)'/);
+  assert.equal(keadaanLesen({ LICENSE_PRIVATE_JWK: JSON.stringify({ d: 'z', x: awam[1], y: awam[2] }) }), 'ok', 'Kunci awam pelayan dan app mesti sama');
+}
+
 /* ---------- Langganan Google Play (Google palsu) ---------- */
 {
   const { idKabur, tafsir, jedaSemak, resetOauth } = await import('./src/google-play.js');
