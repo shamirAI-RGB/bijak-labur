@@ -90,7 +90,7 @@ const Akaun = (function () {
       const d = await call('/akaun/sesi', { label, takeover });
       const fresh = state !== 'active';
       store.set('akaun_terikat', user.uid);
-      setState('active', { trialUsed: d.trialUsed, plan: d.plan, exp: d.exp, switchesLeft: d.switchesLeft });
+      setState('active', { trialUsed: d.trialUsed, plan: d.plan, exp: d.exp, switchesLeft: d.switchesLeft, playSedia: d.playSedia });
       if (takeover) { toast('Akaun kini aktif pada peranti ini. Peranti lain telah dilog keluar.', 4500); close(); }
       else if (fresh && dlg.open) { close(); toast('Log masuk berjaya. Akaun anda aktif pada peranti ini.', 3500); }
     } catch (e) {

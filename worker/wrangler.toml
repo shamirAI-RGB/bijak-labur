@@ -18,7 +18,7 @@ MAX_DEVICE_SWITCHES = "3"
 PAYMENT_CHANNEL = "2"
 
 # Rahsia (ditetapkan oleh GitHub Actions, jangan tulis di sini):
-# TOYYIBPAY_SECRET, TOYYIBPAY_CATEGORY, LICENSE_PRIVATE_JWK
+# TOYYIBPAY_SECRET, TOYYIBPAY_CATEGORY, LICENSE_PRIVATE_JWK, GOOGLE_PLAY_SA (lihat PANDUAN-GOOGLE-PLAY.md)
 
 # Akaun dan peranti aktif: satu Durable Object (SQLite, pelan percuma) bagi setiap akaun
 [[durable_objects.bindings]]
@@ -63,3 +63,10 @@ name = "CHECKOUT_LIMIT"
 type = "ratelimit"
 namespace_id = "1003"
 simple = { limit = 5, period = 60 }
+
+# Pengesahan langganan Google Play: 20 seminit bagi setiap akaun
+[[unsafe.bindings]]
+name = "PLAY_LIMIT"
+type = "ratelimit"
+namespace_id = "1004"
+simple = { limit = 20, period = 60 }

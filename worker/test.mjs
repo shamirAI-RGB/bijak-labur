@@ -183,6 +183,214 @@ assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com'
 Object.assign(tx[0], { billpaymentAmount: '15.00', billPaymentDate: '01-01-2024 10:00:00' });
 assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com', device: DEV_C })).status, 410);
 
+/* ---------- Langganan Google Play (Google palsu) ---------- */
+{
+  const { idKabur, tafsir, jedaSemak, resetOauth } = await import('./src/google-play.js');
+  const asalFetch = globalThis.fetch, asalNow = Date.now, asalLog = console.log;
+  let lari = 0; Date.now = () => asalNow() + lari * 1000;
+  const saat = () => Math.floor(Date.now() / 1000), iso = s => new Date(s * 1000).toISOString();
+  const JAM = 3600, HARI = 86400;
+  const log = []; console.log = (...a) => log.push(a.join(' '));
+
+  // Akaun perkhidmatan palsu; tandatangan JWT disemak seperti yang dibuat oleh Google
+  const saKey = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const pem = `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('pkcs8', saKey.privateKey)))).replace(/(.{64})/g, '$1\n')}\n-----END PRIVATE KEY-----\n`;
+  const SA = JSON.stringify({ type: 'service_account', client_email: 'uji@contoh.iam.gserviceaccount.com', private_key_id: 'sa1', private_key: pem });
+  const objek = {}, envP = { ...env, GOOGLE_PLAY_SA: SA };
+  envP.AKAUN = { idFromName: n => n, get: n => ({ fetch: (u, i) => (objek[n] = objek[n] || new Akaun({ storage: memStore() }, envP)).fetch(new Request(u, i)) }) };
+
+  const G = {};                     // token -> SubscriptionPurchaseV2
+  let rosak = null, tukar = 0, tanya = 0, akuiGagal = false, tolak401 = 0; const diakui = [];
+  globalThis.fetch = async (u, init) => {
+    if (u.startsWith('https://www.googleapis.com/service_accounts/') || u.startsWith('https://identitytoolkit')) return asalFetchAkaun(u, init);
+    if (u === 'https://oauth2.googleapis.com/token') {
+      tukar++;
+      assert.equal(init.body.get('grant_type'), 'urn:ietf:params:oauth:grant-type:jwt-bearer');
+      const [h, p, s] = init.body.get('assertion').split('.');
+      assert.ok(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', saKey.publicKey, unb(s), new TextEncoder().encode(`${h}.${p}`)), 'tandatangan JWT');
+      const c = JSON.parse(new TextDecoder().decode(unb(p)));
+      assert.equal(c.iss, 'uji@contoh.iam.gserviceaccount.com'); assert.equal(c.aud, u); assert.equal(c.scope, 'https://www.googleapis.com/auth/androidpublisher'); assert.ok(c.exp - c.iat <= 3600);
+      return Response.json({ access_token: 'oauth-' + tukar, expires_in: 3599 });
+    }
+    const m = u.match(/^https:\/\/androidpublisher\.googleapis\.com\/androidpublisher\/v3\/applications\/com\.arrushd\.app\/purchases\/(subscriptionsv2|subscriptions\/bl_lengkap)\/tokens\/([^/:]+)(:acknowledge)?$/);
+    assert.ok(m, 'URL Google tidak dijangka');
+    assert.match(init.headers.authorization, /^Bearer oauth-\d+$/);
+    if (m[3]) {
+      assert.equal(init.method, 'POST'); assert.equal(m[1], 'subscriptions/bl_lengkap');
+      if (akuiGagal) return new Response('', { status: 500 });
+      diakui.push({ tok: m[2], badan: JSON.parse(init.body), adaHak: await adaHak(m[2]) });   // hak mesti sudah direkod
+      G[m[2]].acknowledgementState = 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED'; delete G[m[2]].outOfAppPurchaseContext;
+      return new Response('');
+    }
+    tanya++;
+    if (tolak401 > 0) { tolak401--; return new Response('{}', { status: 401 }); }
+    if (rosak === 'putus') throw new TypeError('fetch failed ' + u);
+    if (rosak) return new Response('{}', { status: rosak });
+    // Token pakej lain atau token rekaan: Google menjawab 404/400
+    return Object.hasOwn(G, m[2]) ? Response.json(G[m[2]]) : new Response('{"error":{"code":400}}', { status: 400 });
+  };
+  // Kunci Firebase dan carian akaun
+  async function asalFetchAkaun(u, init) {
+    if (u.startsWith('https://www.googleapis.com/')) return new Response(JSON.stringify({ keys: [rsaPub] }), { headers: { 'cache-control': 'max-age=600' } });
+    return Response.json({ users: [{ providerUserInfo: [{ providerId: 'password' }] }] });
+  }
+  const cincang = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const adaHak = async tok => { const h = await cincang(tok); for (const [n, o] of Object.entries(objek)) if (n.startsWith('u:') && ((await o.load()).ents || []).some(e => e.g === h)) return true; return false; };
+
+  const callOp = async (n, b) => (await envP.AKAUN.get(n).fetch('https://akaun/', { method: 'POST', body: JSON.stringify(b) })).status;
+  const PER = { ali: DEV_A, abu: DEV_B, siti: DEV_C, dina: DEV_D };
+  const minta = async (uid, path, body, e = envP) => {
+    const r = await worker.fetch(new Request(W + path, { method: 'POST', headers: { origin: 'https://shamirai-rgb.github.io', 'content-type': 'application/json', authorization: 'Bearer ' + await idToken(uid) }, body: JSON.stringify({ device: PER[uid], ...body }) }), e);
+    return { s: r.status, d: await r.json() };
+  };
+  const sah = (uid, token, e) => minta(uid, '/play/sahkan', { token }, e);
+  const sesi = uid => minta(uid, '/akaun/sesi', {});
+  const langgan = async (uid, x, lain = {}) => ({ subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE', acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING',
+    ...(uid ? { externalAccountIdentifiers: { obfuscatedExternalAccountId: await idKabur(uid) } } : {}),
+    lineItems: [{ productId: 'bl_lengkap', expiryTime: iso(x), autoRenewingPlan: { autoRenewEnabled: true }, offerDetails: { basePlanId: 'bulanan' }, offerPhase: { basePrice: {} } }], ...lain });
+  const tok = n => `token-ujian-${n}.AO-J1${'x'.repeat(30)}`;
+  for (const u of Object.keys(PER)) assert.equal((await sesi(u)).s, 200);
+
+  // ID kabur: cincang 64 aksara, tiada uid mentah
+  assert.match(await idKabur('ali'), /^[0-9a-f]{64}$/); assert.notEqual(await idKabur('ali'), await idKabur('abu'));
+
+  // Tanpa rahsia: 503 yang jelas, Google tidak dihubungi, dan sesi terus berfungsi
+  { const r = await sah('ali', tok('a'), { ...envP, GOOGLE_PLAY_SA: '' }); assert.equal(r.s, 503); assert.equal(r.d.code, 'belum'); assert.equal(tanya, 0);
+    assert.equal((await minta('ali', '/akaun/sesi', {}, { ...envP, GOOGLE_PLAY_SA: undefined })).d.playSedia, false);
+    assert.equal((await sesi('ali')).d.playSedia, true); }
+  // Rahsia rosak: gagal sementara, bukan 500
+  { const r = await sah('ali', tok('a'), { ...envP, GOOGLE_PLAY_SA: '{rosak' }); assert.equal(r.s, 503); assert.equal(r.d.code, 'sementara'); }
+
+  // Tanpa log masuk, peranti salah, token rosak, token rekaan
+  assert.equal((await worker.fetch(new Request(W + '/play/sahkan', { method: 'POST', body: '{}' }), envP)).status, 401);
+  assert.equal((await minta('ali', '/play/sahkan', { token: tok('a'), device: DEV_D })).s, 409);
+  for (const t of [undefined, 5, {}, '', 'pendek', '../../../../applications/com.lain/x', tok('a') + '/x', tok('a') + '?a=1', 'a'.repeat(2001)]) assert.equal((await sah('ali', t)).s, 400);
+  assert.equal(tanya, 0);
+  { const r = await sah('ali', tok('rekaan')); assert.equal(r.s, 400); assert.equal(r.d.code, 'token'); assert.equal((await sesi('ali')).d.plan, null); }
+  assert.equal((await minta('ali', '/play/lain', {})).s, 404);
+  // Had kadar
+  assert.equal((await sah('ali', tok('a'), { ...envP, PLAY_LIMIT: { limit: async () => ({ success: false }) } })).s, 429);
+
+  // Produk lain ditolak dan tidak diakui
+  G[tok('lain')] = await langgan('ali', saat() + 30 * HARI); G[tok('lain')].lineItems[0].productId = 'constructor';
+  { const r = await sah('ali', tok('lain')); assert.equal(r.s, 400); assert.equal(r.d.code, 'produk'); assert.equal(diakui.length, 0); }
+
+  // Pembelian baharu: hak, lesen bertandatangan (1 hari), kemudian pengakuan
+  const A = tok('a'); let tamat = saat() + 30 * HARI;
+  G[A] = await langgan('ali', tamat);
+  let r = await sah('ali', A);
+  assert.equal(r.s, 200, JSON.stringify(r.d)); assert.equal(r.d.plan, 'lengkap'); assert.equal(r.d.exp, tamat); assert.equal(r.d.play.status, 'aktif');
+  let l = licBody(r.d.licence); assert.equal(l.u, 'ali'); assert.equal(l.d, DEV_A); assert.equal(l.e, tamat); assert.ok(l.x <= saat() + HARI + 5); assert.match(l.b, /^GP-[0-9a-f]{16}$/);
+  assert.ok(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, publicKey, unb(r.d.licence.split('.')[1]), new TextEncoder().encode(r.d.licence.split('.')[0])));
+  assert.deepEqual(diakui, [{ tok: A, badan: {}, adaHak: true }]);
+  assert.ok(!JSON.stringify(r.d).includes(A), 'Token tidak dipulangkan');
+  // Cache: hantaran berulang dan sesi tidak memanggil Google
+  let n = tanya; await sah('ali', A); r = await sesi('ali'); assert.equal(tanya, n); assert.equal(r.d.plan, 'lengkap'); assert.equal(licBody(r.d.licence).e, tamat);
+  assert.ok(!('playSemak' in r.d) && !JSON.stringify(r.d).includes(A));
+
+  // Akaun lain tidak boleh menggunakan token itu: tanpa panggilan Google selepas diikat, dan ID kabur menghalang tuntutan pertama
+  r = await sah('abu', A); assert.equal(r.s, 403); assert.equal(r.d.code, 'akaun-lain'); assert.equal(tanya, n);
+  G[tok('ali2')] = await langgan('ali', tamat);
+  r = await sah('abu', tok('ali2')); assert.equal(r.d.code, 'akaun-lain'); assert.equal((await sesi('abu')).d.plan, null);
+  // Token tanpa ID kabur: penuntut pertama sahaja
+  G[tok('bebas')] = await langgan(null, tamat);
+  assert.equal((await sah('dina', tok('bebas'))).s, 200); assert.equal((await sah('abu', tok('bebas'))).d.code, 'akaun-lain');
+
+  // Dua akaun menuntut serentak: objek token sendiri (bukan semakan awal) memutuskan pemiliknya
+  { const o = await callOp('g:serentak', { op: 'playMilik', uid: 'ali' }), p = await callOp('g:serentak', { op: 'playMilik', uid: 'abu' }); assert.equal(o, 200); assert.equal(p, 403); }
+
+  // Pembaharuan: tarikh tamat dilanjutkan melalui /akaun/sesi tanpa token daripada app
+  lari += 30 * HARI + 60; tamat = saat() + 30 * HARI; G[A].lineItems[0].expiryTime = iso(tamat);
+  r = await sesi('ali'); assert.equal(r.d.plan, 'lengkap'); assert.equal(r.d.exp, tamat);
+  assert.equal((await objek['u:ali'].load()).ents.filter(e => e.g).length, 1, 'Pembaharuan tidak menggandakan hak');
+  assert.equal(diakui.filter(x => x.tok === A).length, 1, 'Pembaharuan tidak diakui semula');
+
+  // Google gagal: hak yang sah kekal (5xx, had kadar, kebenaran, talian putus), dan Google tidak diserbu
+  for (const k of [500, 429, 403, 'putus']) {
+    lari += 13 * JAM; rosak = k; n = tanya;
+    r = await sesi('ali'); assert.equal(r.d.plan, 'lengkap', String(k)); assert.ok(tanya > n);
+    n = tanya; r = await sah('ali', A); assert.equal(r.s, 200); assert.ok(r.d.licence); assert.equal(tanya, n, 'Jeda selepas kegagalan');
+  }
+  // Tarikh pembaharuan tiba semasa Google rosak: ihsan sehari, kemudian tamat jika masih tidak dapat disahkan
+  rosak = 503; lari += tamat - saat() + 60;
+  r = await sesi('ali'); assert.equal(r.d.plan, 'lengkap'); assert.ok(r.d.exp <= tamat + HARI);
+  lari += HARI; r = await sesi('ali'); assert.equal(r.d.plan, null); assert.equal(r.d.licence, null);
+  r = await sah('ali', A); assert.equal(r.d.code, 'sementara');
+  // Google pulih: hak kembali
+  rosak = null; lari += 200; tamat = saat() + 20 * HARI; G[A].lineItems[0].expiryTime = iso(tamat);
+  r = await sesi('ali'); assert.equal(r.d.exp, tamat);
+  // Token yang sudah disahkan tidak dibuang kerana 404 (tetapan salah), dan token OAuth ditolak ditukar sekali
+  rosak = 404; lari += 13 * JAM; assert.equal((await sesi('ali')).d.plan, 'lengkap'); rosak = null;
+  lari += 200; tolak401 = 1; n = tukar; r = await sah('ali', A); assert.equal(r.s, 200); assert.equal(tukar, n + 1);
+
+  // Tempoh ihsan: hak kekal; ditahan dan dijeda: tiada hak; pulih: hak kembali dengan token yang sama
+  const ubah = async (state, x, jeda = 13 * JAM) => { lari += jeda; G[A].subscriptionState = 'SUBSCRIPTION_STATE_' + state; G[A].lineItems[0].expiryTime = iso(saat() + x); return sah('ali', A); };
+  r = await ubah('IN_GRACE_PERIOD', 2 * HARI); assert.equal(r.d.play.status, 'ihsan'); assert.equal(r.d.plan, 'lengkap');
+  r = await ubah('ON_HOLD', -60); assert.equal(r.s, 200); assert.equal(r.d.play.status, 'tahan'); assert.equal(r.d.plan, null); assert.equal(r.d.licence, null);
+  r = await ubah('ACTIVE', 30 * HARI, 700); assert.equal(r.d.plan, 'lengkap');
+  r = await ubah('PAUSED', -60); assert.equal(r.d.play.status, 'jeda'); assert.equal(r.d.plan, null);
+  r = await ubah('ACTIVE', 30 * HARI, 700); assert.equal(r.d.plan, 'lengkap');
+  // Dibatalkan tetapi belum tamat: hak sehingga tarikh tamat, kemudian tiada
+  r = await ubah('CANCELED', 5 * HARI); assert.equal(r.d.play.status, 'batal'); assert.equal(r.d.plan, 'lengkap'); assert.equal(r.d.exp, saat() + 5 * HARI);
+  r = await ubah('CANCELED', -60, 5 * HARI); assert.equal(r.d.plan, null); assert.equal(r.d.play.status, 'tamat');
+  r = await ubah('ACTIVE', 30 * HARI, 25 * JAM); assert.equal(r.d.plan, 'lengkap');
+  // Keadaan yang tidak dikenali tidak memberi atau menarik balik hak
+  r = await ubah('BAHARU', 90 * HARI); assert.equal(r.s, 200); assert.notEqual(r.d.exp, saat() + 90 * HARI); assert.equal(r.d.plan, 'lengkap');
+  // Bayaran balik dan penarikan balik: EXPIRED walaupun tempoh asal belum tamat; dikesan oleh sesi
+  lari += 13 * JAM; G[A].subscriptionState = 'SUBSCRIPTION_STATE_EXPIRED';
+  r = await sesi('ali'); assert.equal(r.d.plan, null); assert.equal(r.d.licence, null);
+  r = await sah('ali', A); assert.equal(r.d.play.status, 'tamat'); assert.equal(r.d.licence, null);
+
+  // Tertunda: tiada hak, tidak diikat dan tidak diakui; selesai: hak diberi
+  const S = tok('siti');
+  G[S] = await langgan('siti', saat() + 30 * HARI, { subscriptionState: 'SUBSCRIPTION_STATE_PENDING' }); n = diakui.length;
+  r = await sah('siti', S); assert.equal(r.s, 200); assert.equal(r.d.play.status, 'tertunda'); assert.equal(r.d.licence, null); assert.equal(diakui.length, n);
+  G[S].subscriptionState = 'SUBSCRIPTION_STATE_PENDING_PURCHASE_CANCELED'; assert.equal(tafsir(G[S]).hak, 0);
+  G[S].subscriptionState = 'SUBSCRIPTION_STATE_ACTIVE'; G[S].lineItems[0].offerPhase = { freeTrial: {} };
+  // Pengakuan gagal: hak tetap diberi dan pengakuan dicuba semula selepas 5 minit
+  akuiGagal = true; r = await sah('siti', S); assert.equal(r.d.plan, 'lengkap'); assert.equal(r.d.play.percubaan, true); assert.equal(diakui.length, n);
+  akuiGagal = false; await sesi('siti'); assert.equal(diakui.length, n);
+  lari += 301; await sesi('siti'); assert.equal(diakui.length, n + 1);
+
+  // Langgan semula / naik taraf: token lama diganti; akaun yang sama kekal dengan satu hak
+  const S2 = tok('siti2'); G[S2] = await langgan('siti', saat() + 40 * HARI, { linkedPurchaseToken: S });
+  r = await sah('siti', S2); assert.equal(r.d.exp, saat() + 40 * HARI); assert.deepEqual((await objek['u:siti'].load()).ents.filter(e => e.g).length, 1);
+  n = tanya; r = await sah('siti', S); assert.equal(r.s, 200); assert.equal(r.d.play.status, 'tamat'); assert.equal(r.d.plan, 'lengkap'); assert.equal(tanya, n);
+  // Abu melanggan semula dengan akaun Google yang sama: token baharu ada ID Abu, jadi hak Siti ditamatkan
+  const B = tok('abu'); G[B] = await langgan('abu', saat() + 40 * HARI, { linkedPurchaseToken: S2 });
+  r = await sah('abu', B); assert.equal(r.d.plan, 'lengkap'); assert.equal((await sesi('siti')).d.plan, null);
+  assert.equal((await sah('siti', S2)).d.licence, null);
+  // Token pengganti tanpa ID kabur mengikut pemilik token lama
+  G[tok('abu2')] = await langgan(null, saat() + 40 * HARI, { linkedPurchaseToken: B });
+  assert.equal((await sah('siti', tok('abu2'))).d.code, 'akaun-lain'); assert.equal((await sah('abu', tok('abu2'))).s, 200);
+  // Token lama yang belum pernah dihantar tidak boleh dituntut selepas diganti
+  G[tok('baru')] = await langgan('dina', saat() + 40 * HARI, { linkedPurchaseToken: tok('belum') }); G[tok('belum')] = await langgan(null, saat() + 40 * HARI);
+  await sah('dina', tok('baru')); r = await sah('siti', tok('belum')); assert.equal(r.d.play.status, 'tamat'); assert.equal(r.d.licence, null);
+  // Langgan semula dari Google Play Store selepas tamat: ID akaun daripada langganan lama, dan dihantar semasa pengakuan
+  const luar = { outOfAppPurchaseContext: { expiredExternalAccountIdentifiers: { obfuscatedExternalAccountId: await idKabur('siti') }, expiredPurchaseToken: S2 } };
+  G[tok('luar')] = await langgan(null, saat() + 40 * HARI, luar);
+  assert.equal((await sah('abu', tok('luar'))).d.code, 'akaun-lain');
+  r = await sah('siti', tok('luar')); assert.equal(r.d.plan, 'lengkap');
+  assert.deepEqual(diakui.at(-1).badan, { externalAccountIds: { obfuscatedAccountId: await idKabur('siti') } });
+
+  // 410: token lama hilang daripada Google, hak dibuang
+  rosak = 410; lari += 13 * JAM; r = await sesi('siti'); assert.equal(r.d.plan, null); rosak = null;
+
+  // Tafsiran: tempoh ihsan senyap Google (ACTIVE, tarikh baru berlalu) dan token yang diganti
+  { const d = await langgan('ali', saat() - 100); assert.equal(tafsir(d).hak, saat() + JAM);
+    assert.equal(tafsir(await langgan('ali', saat() - 3 * HARI)).hak, 0);
+    assert.equal(tafsir({ ...d, lineItems: [{ ...d.lineItems[0], expiryTime: iso(saat() + HARI) }], subscriptionState: 'SUBSCRIPTION_STATE_CANCELED', canceledStateContext: { replacementCancellation: {} } }).hak, 0);
+    assert.equal(tafsir({ subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE' }).ralat, 'produk');
+    assert.ok(jedaSemak({ status: 'aktif', akui: true, tamat: saat() + 20 * HARI }) > jedaSemak({ status: 'aktif', akui: true, tamat: saat() + 60 })); }
+
+  // Token OAuth dicache, dan tiada token pembelian, token OAuth atau kunci dalam log
+  resetOauth(); n = tukar; lari += 13 * JAM; await sah('abu', tok('abu2')); await sah('dina', tok('baru')); assert.equal(tukar, n + 1);
+  assert.ok(log.length > 5); assert.ok(!/token-ujian|oauth-\d|PRIVATE KEY/.test(log.join('\n')), log.join('\n'));
+  globalThis.fetch = asalFetch; Date.now = asalNow; console.log = asalLog;
+  resetKeyCache();
+  console.log('Langganan Google Play lulus');
+}
+
 // Suara HD
 let ssml = null;
 globalThis.fetch = async (u, init) => { assert.match(u, /^https:\/\/southeastasia\.tts\.speech\.microsoft\.com\//); ssml = init.body; return new Response(new Uint8Array([1, 2, 3])); };
