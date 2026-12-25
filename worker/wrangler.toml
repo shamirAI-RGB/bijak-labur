@@ -18,7 +18,8 @@ MAX_DEVICE_SWITCHES = "3"
 PAYMENT_CHANNEL = "2"
 
 # Rahsia (ditetapkan oleh GitHub Actions, jangan tulis di sini):
-# TOYYIBPAY_SECRET, TOYYIBPAY_CATEGORY, LICENSE_PRIVATE_JWK, GOOGLE_PLAY_SA (lihat PANDUAN-GOOGLE-PLAY.md)
+# TOYYIBPAY_SECRET, TOYYIBPAY_CATEGORY, LICENSE_PRIVATE_JWK, GOOGLE_PLAY_SA (lihat PANDUAN-GOOGLE-PLAY.md),
+# APPLE_IAP_KEY, APPLE_IAP_KEY_ID, APPLE_IAP_ISSUER_ID (lihat PANDUAN-APP-STORE.md)
 
 # Akaun dan peranti aktif: satu Durable Object (SQLite, pelan percuma) bagi setiap akaun
 [[durable_objects.bindings]]
@@ -64,7 +65,7 @@ type = "ratelimit"
 namespace_id = "1003"
 simple = { limit = 5, period = 60 }
 
-# Pengesahan langganan Google Play: 20 seminit bagi setiap akaun
+# Pengesahan langganan Google Play dan App Store: 20 seminit bagi setiap akaun
 [[unsafe.bindings]]
 name = "PLAY_LIMIT"
 type = "ratelimit"

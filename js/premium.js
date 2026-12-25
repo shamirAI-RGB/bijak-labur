@@ -34,15 +34,17 @@ const Premium = (function () {
   const BASE_PLAN = { m1: 'bulanan', y1: 'tahunan' };
   const TRIAL_OFFER = 'percuma-3-hari';
   const isNative = !!Native;
-  // Android: hak datang daripada lesen pelayan (langganan disahkan dengan Google), bukan daripada kata kedai pada peranti
-  const ANDROID = PLATFORM === 'android';
+  // App: hak datang daripada lesen pelayan (langganan disahkan dengan Google atau Apple), bukan daripada kata kedai pada peranti
+  const IOS = PLATFORM === 'ios';
+  const KEDAI = IOS ? { nama: 'App Store', syarikat: 'Apple', laluan: '/apple/sahkan', kod: 'AP-', sedia: 'appleSedia' }
+    : { nama: 'Google Play', syarikat: 'Google', laluan: '/play/sahkan', kod: 'GP-', sedia: 'playSedia' };
 
   let lic = null;            // lesen akaun { p, x, e, b, u, d } untuk peranti ini
   let storePlans = [];       // langganan app aktif, cth. ['lengkap']
   let storeTrial = false;
-  let playToken = [];        // Android: token pembelian aktif menurut Google Play
-  let playInfo = null;       // Android: { status, tamat, auto, percubaan } daripada pelayan
-  let playMasalah = null;    // Android: { kod, mesej, semula } apabila kedai kata melanggan tetapi pelayan belum mengesahkannya
+  let playToken = [];        // pembelian aktif menurut kedai: token Google Play atau transactionId App Store
+  let playInfo = null;       // { status, tamat, auto, percubaan } daripada pelayan
+  let playMasalah = null;    // { kod, mesej, semula } apabila kedai kata melanggan tetapi pelayan belum mengesahkannya
   let products = {};         // products[plan][period] = { priceString, trial, ... }
   // Percuma semasa pelancaran: selagi bayaran belum dibuka (web: ToyyibPay, app: produk kedai),
   // semua alat Premium dibuka untuk semua orang tanpa akaun. Tukar ke false untuk mengunci semula.
@@ -71,8 +73,8 @@ const Premium = (function () {
   const validLic = () => lic && lic.x > now() && Akaun.active ? lic : null;
   const isTrialLic = () => !!(validLic() && lic.b === 'PERCUBAAN');
 
-  // Lesen yang datang daripada langganan Google Play (kod bil GP-...)
-  const lesenPlay = () => validLic() && String(lic.b).startsWith('GP-') ? lic : null;
+  // Lesen yang datang daripada langganan kedai (kod bil GP-... atau AP-...)
+  const lesenPlay = () => validLic() && /^(GP|AP)-/.test(String(lic.b)) ? lic : null;
 
   const api = {
     available: true,
@@ -81,14 +83,9 @@ const Premium = (function () {
     get plan() {
       if (launchFree()) return 'lengkap';
       if (!Akaun.active) return null;   // tetamu: tiada Premium
-      if (isNative && !ANDROID) {
-        // Langganan kedai, atau lesen web yang dibeli pada akaun yang sama
-        const sp = storePlans.includes('lengkap') || (storePlans.includes('pelajar') && storePlans.includes('pelabur')) ? 'lengkap' : storePlans[0] || null;
-        return sp || (validLic() ? lic.p : null);
-      }
       return validLic() ? lic.p : null;
     },
-    get trialing() { return launchFree() ? false : ANDROID ? !!(lesenPlay() && storeTrial) || isTrialLic() : isNative ? Akaun.active && storeTrial : isTrialLic(); },
+    get trialing() { return launchFree() ? false : isNative && lesenPlay() ? storeTrial : isTrialLic(); },
     has(feature) { const p = this.plan; return !!p && (p === 'lengkap' || p === feature); },
     require(feature) {
       if (this.has(feature)) return true;
@@ -114,11 +111,11 @@ const Premium = (function () {
     let sub;
     if (lesenPlay()) {
       const t = dateMs(lic.e || lic.x);
-      sub = playInfo && !playInfo.auto ? `Langganan Google Play telah dibatalkan dan sah hingga ${t}.`
-        : storeTrial ? 'Dalam tempoh percubaan percuma. Urus atau batal dalam tetapan langganan Google Play.'
-        : `Langganan Google Play, sah hingga ${t}${playInfo ? ' dan diperbaharui secara automatik' : ''}. Urus atau batal dalam Google Play.`;
-    } else if (isNative && (ANDROID || !storePlans.length)) sub = `Dibeli melalui laman web, sah hingga ${dateMs(lic.e || lic.x)}.`;
-    else if (isNative) sub = storeTrial ? 'Dalam tempoh percubaan percuma. Urus atau batal dalam tetapan langganan.' : 'Langganan aktif. Urus atau batal dalam tetapan langganan.';
+      const n = String(lic.b).startsWith('AP-') ? 'App Store' : 'Google Play';
+      sub = playInfo && !playInfo.auto ? `Langganan ${n} telah dibatalkan dan sah hingga ${t}.`
+        : storeTrial ? `Dalam tempoh percubaan percuma. Urus atau batal dalam tetapan langganan ${n}.`
+        : `Langganan ${n}, sah hingga ${t}${playInfo ? ' dan diperbaharui secara automatik' : ''}. Urus atau batal dalam ${n}.`;
+    } else if (isNative && !isTrialLic()) sub = `Dibeli melalui laman web, sah hingga ${dateMs(lic.e || lic.x)}.`;
     else if (api.trialing) {
       const left = (lic.e || lic.x) - now(), d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600);
       sub = `Percubaan percuma: tinggal ${d ? d + ' hari ' : ''}${h} jam. Langgan di bawah untuk terus bertanya tanpa had.`;
@@ -187,7 +184,7 @@ const Premium = (function () {
 
     $('#planGrid').innerHTML = FOR_SALE.map(k => [k, PLANS[k]]).map(([k, pl]) => {
       const cur = p === k && !api.trialing, pr = isNative && products[k] && products[k][period];
-      const milik = ANDROID && storePlans.includes(k);   // sudah dilanggan pada Google Play: jangan tawarkan pembelian kedua
+      const milik = isNative && storePlans.includes(k);   // sudah dilanggan pada kedai: jangan tawarkan pembelian kedua
       const label = milik ? (lesenPlay() ? 'Langganan aktif' : playMasalah && playMasalah.kod === 'akaun-lain' ? 'Dilanggan oleh akaun lain' : 'Menunggu pengesahan') : isNative ? (cur ? 'Langganan aktif' : pr && pr.trial ? `Cuba percuma ${STORE_TRIAL_DAYS} hari` : 'Langgan') : !PAY_API ? 'Bayaran dibuka tidak lama lagi' : !Akaun.active ? 'Log masuk untuk membeli' : (cur ? 'Sambung' : 'Langgan ' + pl.name);
       return `<article class="plan ${k === 'lengkap' ? 'featured' : ''}">
         <header><h3>${pl.name}</h3>${k === 'lengkap' ? '<span class="plan-tag">Tanya AI Fiqh</span>' : ''}</header>
@@ -239,6 +236,9 @@ const Premium = (function () {
     } catch (e) { console.warn('Produk kedai tidak dapat dimuatkan', e); }
   }
 
+  const PRODUK_KEDAI = IOS ? IOS_ID('lengkap', 'm1') : ANDROID_ID('lengkap');
+  const tokenBeli = t => IOS ? String(t.transactionId || '') : t.purchaseToken;
+
   async function refreshEntitlements() {
     if (!IAP) return;
     try {
@@ -247,22 +247,26 @@ const Premium = (function () {
         ? (t.isActive === true || (t.expirationDate && Date.parse(t.expirationDate) > Date.now())) && !t.revocationDate
         : String(t.purchaseState) === '1');
       storePlans = [...new Set(active.map(t => (String(t.productIdentifier).match(/(pelajar|pelabur|lengkap)/) || [])[1]).filter(Boolean))];
-      if (ANDROID) playToken = active.filter(t => t.productIdentifier === ANDROID_ID('lengkap') && t.purchaseToken).map(t => t.purchaseToken);
-      else storeTrial = active.some(t => t.isTrialPeriod);
+      playToken = active.filter(t => t.productIdentifier === PRODUK_KEDAI).map(tokenBeli).filter(Boolean);
     } catch (e) { console.warn('Langganan tidak dapat disemak', e); }
   }
 
-  /* ---------- Android: sahkan langganan dengan pelayan ----------
-     Token pembelian dihantar ke /play/sahkan; pelayan bertanya kepada Google, mengikat langganan pada akaun ini dan
+  /* ---------- Sahkan langganan dengan pelayan ----------
+     Token pembelian dihantar ke /play/sahkan (Android) atau /apple/sahkan (iOS); pelayan bertanya kepada kedai, mengikat langganan pada akaun ini dan
      memulangkan lesen yang digunakan oleh Tanya AI. Pembaharuan disemak oleh pelayan apabila app dibuka. */
-  // ID akaun kabur untuk Google Play, sama seperti idKabur() dalam worker/src/google-play.js. Jangan hantar e-mel.
-  const idKabur = async uid => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`arrushd-play:${uid}`))), b => b.toString(16).padStart(2, '0')).join('');
-  const JEDA_CUBA = [15, 60, 300];   // saat antara cubaan automatik apabila pelayan atau Google gagal seketika
+  // ID akaun kabur, sama seperti idKabur() dalam worker/src/google-play.js dan uuidAkaun() dalam worker/src/app-store.js. Jangan hantar e-mel.
+  async function idKabur(uid) {
+    const b = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${IOS ? 'arrushd-apple' : 'arrushd-play'}:${uid}`)));
+    if (IOS) { b[6] = (b[6] & 0x0f) | 0x80; b[8] = (b[8] & 0x3f) | 0x80; }
+    const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+    return IOS ? h.slice(0, 32).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5') : h;   // Apple mewajibkan UUID
+  }
+  const JEDA_CUBA = [15, 60, 300];   // saat antara cubaan automatik apabila pelayan atau kedai gagal seketika
   let playAkhir = null, playJalan = null, playCuba = 0, playMasa = 0;
 
   // Pulangkan true jika pelayan ditanya
   function sahkanPlay(paksa = false) {
-    if (!ANDROID) return Promise.resolve(false);
+    if (!isNative) return Promise.resolve(false);
     if (!Akaun.active || !playToken.length) { playMasalah = null; return Promise.resolve(false); }
     if (playJalan) return paksa ? playJalan.then(() => sahkanPlay(true)) : playJalan;
     const kunci = [Akaun.user.uid, ...playToken].join('|');
@@ -277,17 +281,17 @@ const Premium = (function () {
     let masalah = null, info = null;
     for (const token of senarai) {
       try {
-        const d = await Akaun.call('/play/sahkan', { token });
+        const d = await Akaun.call(KEDAI.laluan, { token });
         if (['aktif', 'ihsan', 'batal'].includes(d.play.status)) { info = d.play; break; }
-        masalah = masalah || { kod: d.play.status, semula: true, mesej: d.play.status === 'tertunda' ? 'Pembayaran anda masih diproses oleh Google Play. Premium dibuka selepas pembayaran selesai.'
-          : d.play.status === 'tahan' ? 'Google Play tidak dapat mengecaj pembayaran anda. Kemas kini kaedah pembayaran dalam Google Play untuk meneruskan Premium.'
+        masalah = masalah || { kod: d.play.status, semula: true, mesej: d.play.status === 'tertunda' ? `Pembayaran anda masih diproses oleh ${KEDAI.nama}. Premium dibuka selepas pembayaran selesai.`
+          : d.play.status === 'tahan' ? `${KEDAI.nama} tidak dapat mengecaj pembayaran anda. Kemas kini kaedah pembayaran dalam ${KEDAI.nama} untuk meneruskan Premium.`
           : d.play.status === 'jeda' ? 'Langganan anda sedang dijeda dalam Google Play. Sambung semula langganan untuk menggunakan Premium.'
-          : 'Google Play memaklumkan bahawa langganan ini telah tamat.' };
+          : `${KEDAI.nama} memaklumkan bahawa langganan ini telah tamat.` };
       } catch (e) {
         const kod = (e.data && e.data.code) || (e.status ? 'ralat' : 'talian');
-        masalah = kod === 'akaun-lain' ? { kod, mesej: 'Langganan Google Play pada peranti ini milik akaun Ar-Rushd lain. Log masuk dengan akaun yang membelinya.', semula: false }
-          : { kod, semula: true, auto: !e.status || e.status === 429 || e.status >= 500, mesej: kod === 'belum' || kod === 'token' || kod === 'produk' || kod === 'device' || kod === 'tamat' ? e.message
-            : 'Google Play menunjukkan anda melanggan, tetapi pelayan kami belum dapat mengesahkannya. Kami akan mencuba lagi; anda tidak perlu membeli semula.' };
+        masalah = kod === 'akaun-lain' ? { kod, mesej: `Langganan ${KEDAI.nama} pada peranti ini milik akaun Ar-Rushd lain. Log masuk dengan akaun yang membelinya.`, semula: false }
+          : { kod, semula: true, auto: !e.status || e.status === 429 || e.status >= 500, mesej: kod === 'belum' || kod === 'tiada-akaun' || kod === 'token' || kod === 'produk' || kod === 'device' || kod === 'tamat' ? e.message
+            : `${KEDAI.nama} menunjukkan anda melanggan, tetapi pelayan kami belum dapat mengesahkannya. Kami akan mencuba lagi; anda tidak perlu membeli semula.` };
       }
     }
     if (!Akaun.user || Akaun.user.uid !== uid) return true;   // akaun ditukar semasa menunggu
@@ -304,32 +308,31 @@ const Premium = (function () {
 
   async function buyNative(plan) {
     if (!Akaun.active) { Akaun.open(); return; }
-    // Tanpa kunci Google pada pelayan, langganan tidak dapat disahkan: jangan benarkan pengguna membayar dahulu
-    if (ANDROID && Akaun.info.playSedia === false) { toast('Langganan melalui Google Play belum dibuka. Sila cuba lagi kemudian.', 4500); return; }
+    // Tanpa kunci kedai pada pelayan, langganan tidak dapat disahkan: jangan benarkan pengguna membayar dahulu
+    if (Akaun.info[KEDAI.sedia] === false) { toast(`Langganan melalui ${KEDAI.nama} belum dibuka. Sila cuba lagi kemudian.`, 4500); return; }
     const pr = products[plan] && products[plan][period]; if (!pr) return;
     const btn = $(`[data-buy="${plan}"]`); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Membuka';
     try {
-      if (PLATFORM === 'ios') await IAP.purchaseProduct({ productIdentifier: pr.id, productType: 'subs' });
-      else {
-        // Pelayan mengakui pembelian selepas merekodkannya (autoAcknowledgePurchases: false)
-        const beli = await IAP.purchaseProduct({ productIdentifier: pr.id, planIdentifier: pr.basePlan, offerToken: pr.offerToken || pr.baseToken, productType: 'subs',
-          appAccountToken: await idKabur(Akaun.user.uid), autoAcknowledgePurchases: false });
-        await refreshEntitlements();
-        if (beli && beli.purchaseToken && !playToken.includes(beli.purchaseToken)) { playToken.unshift(beli.purchaseToken); if (!storePlans.includes(plan)) storePlans.push(plan); }
-        playCuba = 0;
-        await sahkanPlay(true);
-        announce();
-        if (playMasalah && !lesenPlay()) { toast(playMasalah.mesej, 6000); return; }
-      }
-      if (!ANDROID) { await refreshEntitlements(); announce(); }
+      // Android: pelayan mengakui pembelian selepas merekodkannya (autoAcknowledgePurchases: false).
+      // iOS: StoreKit mengekalkan hak dalam currentEntitlements walaupun transaksi sudah ditamatkan.
+      const appAccountToken = await idKabur(Akaun.user.uid);
+      const beli = await IAP.purchaseProduct(IOS ? { productIdentifier: pr.id, productType: 'subs', appAccountToken }
+        : { productIdentifier: pr.id, planIdentifier: pr.basePlan, offerToken: pr.offerToken || pr.baseToken, productType: 'subs', appAccountToken, autoAcknowledgePurchases: false });
+      await refreshEntitlements();
+      const tok = beli && tokenBeli(beli);
+      if (tok && !playToken.includes(tok)) { playToken.unshift(tok); if (!storePlans.includes(plan)) storePlans.push(plan); }
+      playCuba = 0;
+      await sahkanPlay(true);
+      announce();
+      if (playMasalah && !lesenPlay()) { toast(playMasalah.mesej, 6000); return; }
       if (api.plan) toast(`Pelan ${PLANS[api.plan].name} aktif. Terima kasih!`, 4000);
     } catch (e) {
       const m = String(e && (e.message || e.code));
-      if (ANDROID && /pending/i.test(m)) toast('Pembayaran anda sedang diproses oleh Google Play. Premium dibuka selepas pembayaran selesai.', 6000);
+      if (/pending/i.test(m)) toast(`Pembayaran anda sedang diproses oleh ${KEDAI.nama}. Premium dibuka selepas pembayaran selesai.`, 6000);
       else if (!/cancel/i.test(m)) {
-        // Mungkin sudah melanggan (cth. dibeli dari Google Play Store): semak semula sebelum menyatakan pembelian gagal
-        if (ANDROID) { await refreshEntitlements(); await sahkanPlay(true); announce(); }
-        if (!ANDROID || !storePlans.includes(plan)) toast('Pembelian tidak selesai. Tiada caj dikenakan.', 4000);
+        // Mungkin sudah melanggan (cth. dibeli dari kedai app): semak semula sebelum menyatakan pembelian gagal
+        await refreshEntitlements(); await sahkanPlay(true); announce();
+        if (!storePlans.includes(plan)) toast('Pembelian tidak selesai. Tiada caj dikenakan.', 4000);
       }
       render();
     }
@@ -429,15 +432,11 @@ const Premium = (function () {
     // Peraturan kedai app: tiada sebutan bayaran luar dalam app
     $$('[data-web-only]').forEach(el => el.remove());
     $('#storeRestore').addEventListener('click', async () => {
-      if (ANDROID) {
-        // restorePurchases() plugin mengakui setiap pembelian sebelum pelayan merekodkannya; getPurchases sudah memadai di Android
-        if (!Akaun.active) { Akaun.open(); return; }
-        await refreshEntitlements(); playCuba = 0; await sahkanPlay(true); announce();
-        if (playMasalah && !lesenPlay()) { toast(playMasalah.mesej, 6000); return; }
-      } else {
-        try { await IAP.restorePurchases(); } catch {}
-        await refreshEntitlements(); announce();
-      }
+      if (!Akaun.active) { Akaun.open(); return; }
+      // Android: restorePurchases() plugin mengakui setiap pembelian sebelum pelayan merekodkannya; getPurchases sudah memadai
+      if (IOS) try { await IAP.restorePurchases(); } catch {}
+      await refreshEntitlements(); playCuba = 0; await sahkanPlay(true); announce();
+      if (playMasalah && !lesenPlay()) { toast(playMasalah.mesej, 6000); return; }
       toast(api.plan ? `Pelan ${PLANS[api.plan].name} dipulihkan.` : 'Tiada langganan aktif ditemui untuk akaun ini.', 4000);
     });
     $('#proStatus').addEventListener('click', async e => {
@@ -461,7 +460,7 @@ const Premium = (function () {
   // Lesen datang daripada pelayan akaun; sahkan semula setiap kali akaun berubah
   async function loadLicence() { lic = Akaun.licence ? await verify(Akaun.licence) : null; }
   document.addEventListener('akaunchange', () => {
-    if (!Akaun.user) { playMasalah = playInfo = playAkhir = null; clearTimeout(playMasa); if (ANDROID) storeTrial = false; }
+    if (!Akaun.user) { playMasalah = playInfo = playAkhir = null; clearTimeout(playMasa); storeTrial = false; }
     loadLicence().then(announce).then(() => segarPlay());
   });
 

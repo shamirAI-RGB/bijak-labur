@@ -77,9 +77,10 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGNQTX6NFTE
 // Tanya AI memerlukan log masuk: halaman yang menggunakan logMasuk() mendapat token bagi akaun ini (diset semula setiap halaman)
 export const TANYA = { token: '', kosongkan() {} };
 export const FIREBASE_PALSU = token => `window.firebase = (() => {
-  const user = { uid: 'uji-u1', displayName: 'Ali Bin Abu', email: 'ali@contoh.my', phoneNumber: '', providerData: [{ providerId: 'password' }], getIdToken: async () => '${token}' };
+  const user = { uid: 'uji-u1', displayName: 'Ali Bin Abu', email: 'ali@contoh.my', phoneNumber: '', providerData: [{ providerId: 'password' }], getIdToken: async () => '${token}',
+    reauthenticateWithCredential: async c => { if (c.pw !== 'Rahsia123') throw Object.assign(new Error('salah'), { code: 'auth/wrong-password' }); } };
   const auth = { languageCode: '', currentUser: user, getRedirectResult: async () => null, onAuthStateChanged(cb) { setTimeout(() => cb(user), 0); return () => {}; }, signOut: async () => {} };
-  return { initializeApp() {}, auth: Object.assign(() => auth, { GoogleAuthProvider: class {}, FacebookAuthProvider: class {}, EmailAuthProvider: { credential() {} } }) };
+  return { initializeApp() {}, auth: Object.assign(() => auth, { GoogleAuthProvider: class {}, FacebookAuthProvider: class {}, EmailAuthProvider: { credential: (email, pw) => ({ email, pw }) } }) };
 })();`;
 export async function logMasuk(page, token = 'token-uji') {
   await page.route('**/js/vendor/firebase-app-compat.js', r => r.fulfill({ contentType: 'text/javascript', body: FIREBASE_PALSU(token) }));

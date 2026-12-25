@@ -39,9 +39,12 @@ jobs:
           AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
           AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
           GOOGLE_PLAY_SA: ${{ secrets.GOOGLE_PLAY_SA }}
+          APPLE_IAP_KEY: ${{ secrets.APPLE_IAP_KEY }}
+          APPLE_IAP_KEY_ID: ${{ secrets.APPLE_IAP_KEY_ID }}
+          APPLE_IAP_ISSUER_ID: ${{ secrets.APPLE_IAP_ISSUER_ID }}
         run: |
           npx --yes wrangler@3 deploy
-          for n in TOYYIBPAY_SECRET TOYYIBPAY_CATEGORY LICENSE_PRIVATE_JWK AZURE_SPEECH_KEY AZURE_SPEECH_REGION GOOGLE_PLAY_SA; do
+          for n in TOYYIBPAY_SECRET TOYYIBPAY_CATEGORY LICENSE_PRIVATE_JWK AZURE_SPEECH_KEY AZURE_SPEECH_REGION GOOGLE_PLAY_SA APPLE_IAP_KEY APPLE_IAP_KEY_ID APPLE_IAP_ISSUER_ID; do
             v="${!n}"
             if [ -n "$v" ]; then printf '%s' "$v" | npx --yes wrangler@3 secret put "$n"; fi
           done
