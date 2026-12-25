@@ -5,7 +5,7 @@ import { akaunUji, PROJEK } from './uji-akaun.mjs';
 import { HAD_AKAUN, sahLesen } from './src/kuota.js';
 import { BY_ID, CORPUS_TEXT } from './src/corpus.js';
 import { resetAset, ASET_MAKS, MAKS_BALDI } from './src/rujukan.js';
-import { MODEN, KITAB, MUFTI, DOC, buildIndex, muftiDocs, potong, bahagianPdf, search, expand, pageUrl, pagesText, tokens, cetakan, cetakPdf, assetTag } from './src/rujukan.js';
+import { MAZHAB, mazhabKitab, petikSekitar, hadTeks, TEKS_MAKS, PETIK_MAKS, ASET_SOALAN, MODEN, KITAB, MUFTI, DOC, buildIndex, muftiDocs, potong, bahagianPdf, search, expand, pageUrl, pagesText, tokens, cetakan, cetakPdf, assetTag } from './src/rujukan.js';
 import { robots, kandungan, tarikhHtml, tajukHtml, pautanHtml, artikelOk, tajukUmum, tajukFail, tajukTeks, tanpaNamaLaman, KUNCI, ABAI } from './scripts/muat-mufti.mjs';
 import { clean, semakBody, systemFor } from './src/semak.js';
 import { clean as cleanK, kaloriBody, check as checkK } from './src/kalori.js';
@@ -461,7 +461,7 @@ greply = () => gem({ status: 'jawab', ringkasan: 'Mesti sama timbangan dan tunai
   { id: 'kitab:fathqarib:143', petikan: 'ولا يجوز بيع الذهب بالذهب إلا متماثلا نقدا', maksud: 'Tidak harus menjual emas dengan emas kecuali sama dan tunai.' }
 ] });
 d = await (await call({ q: 'Hukum jual beli emas dengan emas' }, 'https://bijaklabur.my', { ...genv, ...kenv })).json();
-assert.ok(gsent.contents[0].parts.some(p => p.text.includes('[kitab:fathqarib:143] (kitab, mazhab Syafie) Fath al-Qarib') && p.text.includes('Halaman Shamela 143')));
+assert.ok(gsent.contents[0].parts.some(p => p.text.includes('[kitab:fathqarib:143] (kitab mazhab Syafi\'i) Fath al-Qarib') && p.text.includes('Halaman Shamela 143')));
 assert.deepEqual([d.sumber[0].jenis, d.sumber[0].url, d.sumber[0].shamela, d.sumber[0].jilid, d.sumber[0].halaman, d.sumber[0].disahkan],
   ['kitab', 'https://shamela.ws/book/35120/143', '143', '1', '181', true]);
 
@@ -533,7 +533,7 @@ assert.deepEqual(v.sumber.map(x => [x.shamela, x.gambar_url]), [['142', 'https:/
   delete globalThis.caches;
   assert.equal(puts.length, 2, 'jawapan disimpan dalam cache');
   // Penyedia juga dalam kunci: jawapan Gemini lama tidak dipaparkan selepas pemilik beralih ke DeepSeek
-  assert.ok(puts[0].includes('/tanya-cache-5?') && puts[0].endsWith('&r=peta1&i=peta1&p=gemini') && puts[1].endsWith('&r=peta2&i=peta2&p=gemini'), puts.join(' '));
+  assert.ok(puts[0].includes('/tanya-cache-6?') && puts[0].endsWith('&r=peta1&i=peta1&p=gemini') && puts[1].endsWith('&r=peta2&i=peta2&p=gemini'), puts.join(' '));
   assert.equal(await assetTag(genv), '');
   assert.equal(await assetTag(kenv), '');
 }
@@ -1526,4 +1526,115 @@ console.log('Semua ujian Tanya AI lulus');
   assert.deepEqual([d.halaman, d.topik.nama, d.topik.halaman[0].bab, d.topik.halaman[0].url, 'petikan' in d.topik.halaman[0]], [[], 'Solat witir', 'الوتر', 'https://shamela.ws/book/6369/213', false]);
   resetAset();
   console.log('bab kitab OK');
+}
+
+// Perbandingan mazhab: mazhab daripada metadata kitab sahaja; tiada petikan yang sah bermaksud tiada pandangan
+{
+  const { mazhabDisebut, tapisMazhab } = await import('./src/app.js');
+  // Metadata: medan mazhab, sandaran banding/syafii untuk senarai asal, dan nilai yang tidak dikenali tidak dilabel
+  assert.deepEqual([{}, { banding: true }, { mazhab: 'hanafi' }, { mazhab: 'banding' }, { mazhab: 'zahiri' }].map(b => mazhabKitab({ jenis: 'kitab', ...b })), ['syafii', 'banding', 'hanafi', 'banding', '']);
+  assert.equal(mazhabKitab(DOC.jakim), ''); assert.equal(mazhabKitab(DOC.fathqarib), 'syafii'); assert.equal(mazhabKitab(DOC.bidayah), 'banding');
+  for (const b of KITAB) assert.ok([...MAZHAB, 'banding'].includes(mazhabKitab(b)), b.k);
+
+  // Nama mazhab dalam petikan Arab: "مالك" bermaksud juga pemilik, dan nama yang dikecualikan tidak dikira
+  assert.deepEqual(mazhabDisebut('وقال أبو حنيفة: لا ينقض الوضوء'), ['hanafi']);
+  assert.deepEqual(mazhabDisebut('وَذَهَبَ الْمَالِكِيَّةُ وَالْحَنَابِلَةُ إلى ذلك'), ['maliki', 'hanbali']);
+  assert.deepEqual(mazhabDisebut('وبه قال مالك والشافعي وأحمد'), ['syafii', 'maliki', 'hanbali']);
+  assert.deepEqual(mazhabDisebut('لا يجوز بيع مال إلا بإذن مالك المال'), []);
+  assert.deepEqual(mazhabDisebut('وقال الجمهور غير الحنفية: يجوز ذلك'), []);
+  assert.deepEqual(mazhabDisebut('وقال الشافعية خلافا للمالكية: لا يجوز'), ['syafii']);
+
+  // Kitab contoh (metadata sahaja; teks rekaan untuk ujian)
+  const UJI = { ujihanafi: 'hanafi', ujimaliki: 'maliki', ujihanbali: 'hanbali' };
+  for (const [k, m] of Object.entries(UJI)) DOC[k] = { k, jenis: 'kitab', mazhab: m, name: 'Kitab Uji ' + m, ar: 'كتاب', by: 'Pengarang Uji', id: 990000 + MAZHAB.indexOf(m), url: 'https://shamela.ws/book/990000' };
+  const T = {
+    fathqarib: 'فصل في نواقض الوضوء. ولمس الرجل المرأة الأجنبية ينقض الوضوء من غير حائل. [الجزء: ١ ¦ الصفحة: ٤٠]',
+    ujihanafi: 'باب نواقض الوضوء. ومس المرأة لا ينقض الوضوء عندنا مطلقا سواء كان بشهوة أو بغيرها.',
+    ujimaliki: 'باب نواقض الوضوء. ولمس المرأة ينقض الوضوء إن قصد اللذة أو وجدها.',
+    ujihanbali: 'باب نواقض الوضوء. ومس المرأة بشهوة ينقض الوضوء على الصحيح من المذهب.',
+    bidayah: 'اختلف العلماء في لمس المرأة. وقال أبو حنيفة: لا يجب الوضوء من لمس النساء. وذهب جماعة إلى غير ذلك في المسألة.'
+  };
+  const dok = (...ks) => ks.map(k => ({ id: `kitab:${k}:7`, k, n: 7, skor: 1, teks: T[k], cetak: null }));
+  const src = (k, petikan, x = {}) => ({ id: `kitab:${k}:7`, petikan, maksud: 'Terjemahan ujian.', ...x });
+  const S = { sy: src('fathqarib', 'ولمس الرجل المرأة الأجنبية ينقض الوضوء'), ha: src('ujihanafi', 'ومس المرأة لا ينقض الوضوء عندنا مطلقا'), ma: src('ujimaliki', 'ولمس المرأة ينقض الوضوء إن قصد اللذة'), hb: src('ujihanbali', 'ومس المرأة بشهوة ينقض الوضوء') };
+  const semua = dok(...Object.keys(T)), jaw = x => verify({ status: 'jawab', ringkasan: 'Batal wuduk menurut mazhab Syafie.', huraian: ['Sentuhan kulit tanpa lapik membatalkan wuduk.'], ...x }, new Map(), semua);
+  const pd = v => v.mazhab.map(x => [x.mazhab, x.pandangan, x.asas]);
+
+  // Empat mazhab dengan petikan sah: susunan tetap walaupun model menyusunnya secara lain
+  let v = jaw({ sumber: [S.hb, S.ha, S.sy, S.ma], mazhab: [
+    { mazhab: 'hanbali', pandangan: 'Batal jika dengan syahwat.', sumber: ['kitab:ujihanbali:7'] }, { mazhab: 'Hanafi', pandangan: 'Tidak batal.', sumber: ['kitab:ujihanafi:7'] },
+    { mazhab: 'maliki', pandangan: 'Batal jika bertujuan mencari kelazatan.', sumber: ['kitab:ujimaliki:7'] }, { mazhab: 'syafii', pandangan: 'Batal.', sumber: ['kitab:fathqarib:7'] }] });
+  assert.deepEqual(pd(v), [['syafii', 'Batal.', 'kitab'], ['hanafi', 'Tidak batal.', 'kitab'], ['maliki', 'Batal jika bertujuan mencari kelazatan.', 'kitab'], ['hanbali', 'Batal jika dengan syahwat.', 'kitab']]);
+  assert.deepEqual(v.mazhab.map(x => v.sumber[x.sumber[0]].mazhab), MAZHAB); assert.equal(v.nota_mazhab, undefined);
+
+  // Model berbohong: kitab Syafi'i didakwa sebagai Hanafi, medan mazhab rekaan pada sumber, dan pandangan tanpa sumber
+  v = jaw({ sumber: [{ ...S.sy, mazhab: 'hanafi', tajuk: 'Kitab Hanafi' }], mazhab: [
+    { mazhab: 'hanafi', pandangan: 'Tidak batal.', sumber: ['kitab:fathqarib:7'] }, { mazhab: 'maliki', pandangan: 'Batal jika syahwat.', sumber: [] },
+    { mazhab: 'hanbali', pandangan: 'Batal.', sumber: ['kitab:ujihanbali:7'] }, { mazhab: 'constructor', pandangan: 'x', sumber: ['kitab:fathqarib:7'] }, null, { mazhab: 'syafii' }] });
+  assert.equal(v.sumber[0].mazhab, 'syafii'); assert.equal(v.sumber[0].tajuk, DOC.fathqarib.name);
+  // Muka surat Syafi'i yang dipetik tetap dipaparkan di bahagian Syafi'i, tanpa pandangan rekaan
+  assert.deepEqual(v.mazhab, [{ mazhab: 'syafii', pandangan: '', asas: 'kitab', sumber: [0] }, ...['hanafi', 'maliki', 'hanbali'].map(m => ({ mazhab: m, pandangan: '', asas: '', sumber: [] }))]);
+  // Petikan yang tiada dalam muka surat, dan petikan Arab tanpa terjemahan: pandangan dibuang
+  for (const s of [src('ujihanafi', 'نص مخترع لا يوجد في الكتاب أبدا'), { ...S.ha, maksud: '' }]) {
+    v = jaw({ sumber: [S.sy, s], mazhab: [{ mazhab: 'hanafi', pandangan: 'Tidak batal.', sumber: ['kitab:ujihanafi:7'] }] });
+    assert.deepEqual([v.mazhab[1].pandangan, v.mazhab[1].sumber], ['', []]);
+  }
+  // Kad korpus (bab kitab tanpa teks muka surat) bukan bukti pandangan mazhab
+  const kad = BY_ID.get('kitab:fathqarib:142');
+  v = verify({ status: 'jawab', ringkasan: 'r', huraian: ['h'], sumber: [{ id: kad.id, petikan: kad.teks.slice(0, 60), maksud: 'x' }], mazhab: [{ mazhab: 'syafii', pandangan: 'Rekaan.', sumber: [kad.id] }] }, new Map());
+  assert.ok(v.sumber[0].disahkan); assert.deepEqual(v.mazhab[0].sumber, []); assert.equal(v.mazhab[0].pandangan, '');
+
+  // Kitab perbandingan: hanya mazhab yang disebut dalam petikan, dan dilabel sebagai kitab perbandingan
+  const bd = src('bidayah', 'وقال أبو حنيفة: لا يجب الوضوء من لمس النساء'), bd2 = src('bidayah', 'وذهب جماعة إلى غير ذلك في المسألة');
+  v = jaw({ sumber: [S.sy, bd], mazhab: [{ mazhab: 'hanafi', pandangan: 'Tidak wajib berwuduk.', sumber: [bd.id] }, { mazhab: 'maliki', pandangan: 'Batal.', sumber: [bd.id] }] });
+  assert.deepEqual(pd(v).slice(1), [['hanafi', 'Tidak wajib berwuduk.', 'banding'], ['maliki', '', ''], ['hanbali', '', '']]);
+  assert.equal(v.sumber[1].mazhab, 'banding');
+  v = jaw({ sumber: [S.sy, bd2], mazhab: [{ mazhab: 'hanafi', pandangan: 'Tidak wajib.', sumber: [bd2.id] }] });
+  assert.equal(v.mazhab[1].pandangan, '');
+
+  // Ingatan model dalam medan lain turut dibuang; pandangan sesuatu mazhab tidak boleh membawa dakwaan mazhab lain
+  v = jaw({ ringkasan: 'Batal menurut mazhab Syafie. Mazhab Hanafi berkata tidak batal.', huraian: ['Imam Malik mensyaratkan syahwat.', 'Hadis riwayat Imam Ahmad menyebutnya. Keempat-empat mazhab sepakat.'], khilaf: 'Mazhab Hambali berbeza pendapat.', nasihat: 'Rujuk mufti.',
+    sumber: [{ ...S.sy, untuk: 'Pandangan mazhab Hanafi' }], mazhab: [{ mazhab: 'syafii', pandangan: 'Batal. Abu Hanifah berkata tidak batal.', sumber: [S.sy.id] }] });
+  assert.deepEqual([v.ringkasan, v.huraian, v.khilaf, v.nasihat, v.sumber[0].untuk, v.mazhab[0].pandangan], ['Batal menurut mazhab Syafie.', ['Hadis riwayat Imam Ahmad menyebutnya.'], '', 'Rujuk mufti.', '', 'Batal.']);
+  assert.equal(tapisMazhab('Mazhab Hanafi mengharuskannya.', new Set(['hanafi'])), 'Mazhab Hanafi mengharuskannya.');
+  // Ringkasan yang hanya mengandungi dakwaan tanpa bukti
+  assert.equal(jaw({ ringkasan: 'Mazhab Maliki mengharuskannya.', huraian: [], sumber: [{ id: 'quran:4:43' }] }).status, 'tidak_pasti');
+  assert.match(jaw({ ringkasan: 'Mazhab Maliki mengharuskannya.', sumber: [S.sy] }).ringkasan, /^Lihat huraian/);
+  // Hanya kitab mazhab lain: nota yang jelas bahawa tiada rujukan Syafi'i atau fatwa Malaysia
+  assert.match(jaw({ ringkasan: 'Tidak batal.', sumber: [S.ha] }).nota_mazhab, /Tiada rujukan mazhab Syafi'i atau fatwa Malaysia.*kitab mazhab Hanafi\./);
+  assert.equal(verify({ status: 'tidak_pasti', mazhab: [{ mazhab: 'hanafi', pandangan: 'x' }], sumber: [] }, new Map()).mazhab, undefined);
+
+  // Carian: satu halaman tambahan bagi setiap mazhab lain tanpa menolak Syafi'i, fatwa atau dokumen
+  const isi = (t, n = 20) => [t, ...Array(n).fill('كلام آخر لا علاقة له '.repeat(20))];
+  const D = { fathqarib: isi(T.fathqarib), kifayah: isi(T.fathqarib + ' شرح'), mughni: isi(T.fathqarib + ' بيان'), bidayah: isi(T.bidayah), zuhaili: isi(T.bidayah + ' نواقض الوضوء لمس المرأة'), jakim: ['Hukum wuduk dan menyentuh isteri menurut Muzakarah.'] };
+  const L = { ujihanafi: isi('كلام '.repeat(150) + T.ujihanafi + ' ' + T.ujihanafi + ' نص'.repeat(150)), ujimaliki: [...isi(T.ujimaliki, 3), T.ujimaliki], ujihanbali: isi(T.ujihanbali) };
+  const envBagi = docs => { const f = buildIndex(docs), e = { n: 0, RUJUKAN: { fetch: async q => { e.n++; const p = new URL(q.url).pathname.slice(1); return f.has(p) ? new Response(f.get(p)) : new Response('', { status: 404 }); } } }; return e; };
+  const soal = 'wuduk isteri نواقض الوضوء لمس مس المرأة ينقض', cari = async docs => { const e = envBagi(docs); return [await search(e, soal, 8), e.n]; };
+  const [lama] = await cari(D), [baru, n] = await cari({ ...D, ...L });
+  const ids = h => h.filter(x => !UJI[x.k]).map(x => x.id).sort();
+  assert.deepEqual(ids(baru), ids(lama), 'halaman utama tidak berubah');
+  assert.equal(lama.filter(h => mazhabKitab(DOC[h.k]) === 'banding').length, 1); assert.ok(lama.filter(h => mazhabKitab(DOC[h.k]) === 'syafii').length >= 3);
+  assert.deepEqual(baru.filter(h => UJI[h.k]).map(h => h.k).sort(), Object.keys(UJI).sort());
+  assert.ok(n <= ASET_SOALAN + 1, String(n));
+  const hh = baru.find(h => h.k === 'ujihanafi');
+  assert.ok(hh.petik.length <= PETIK_MAKS && hh.petik.includes('لا ينقض الوضوء عندنا') && hh.teks.includes(hh.petik) && hh.teks.length > 1300);
+  assert.equal(petikSekitar('pendek', []), 'pendek');
+  const blok = pagesText(baru);
+  assert.ok(blok.includes('(kitab mazhab Hanafi) Kitab Uji hanafi') && blok.includes("(kitab mazhab Syafi'i) Fath al-Qarib") && blok.includes('(kitab perbandingan mazhab)') && !blok.includes(hh.teks));
+  // Saiz teks kekal dalam had walaupun setiap muka surat panjang
+  const besar = [...Array(8)].map(() => ({ k: 'jakim', n: 1, id: 'x', teks: 'x'.repeat(5000) }));
+  const tiga = [...Array(3)].map(() => ({ k: 'ujihanafi', n: 1, id: 'y', teks: 'z'.repeat(5000), petik: 'y'.repeat(PETIK_MAKS) }));
+  assert.ok(8 * hadTeks([...besar, ...tiga]) + 3 * PETIK_MAKS <= TEKS_MAKS);
+  assert.equal(hadTeks([{ teks: 'x'.repeat(9000) }]), 3500);
+
+  // Hujung ke hujung: arahan model, label blok dan jawapan
+  const e = envBagi({ ...D, ...L });
+  greply = () => gem({ status: 'jawab', ringkasan: 'Batal.', huraian: ['h'], sumber: [{ ...S.sy, id: 'kitab:fathqarib:1' }, { ...S.ha, id: 'kitab:ujihanafi:1' }], mazhab: [{ mazhab: 'hanafi', pandangan: 'Tidak batal.', sumber: ['kitab:ujihanafi:1'] }, { mazhab: 'maliki', pandangan: 'Rekaan.', sumber: ['kitab:ujihanafi:1'] }] });
+  globalThis.fetch = async (u, init) => { gurl = String(u); gsent = JSON.parse(init.body); return greply(); };
+  const d = await (await call({ q: 'نواقض الوضوء لمس المرأة ينقض' }, 'https://bijaklabur.my', { ...genv, ...e })).json();
+  assert.deepEqual(d.mazhab.map(x => [x.pandangan, x.sumber]), [['', [0]], ['Tidak batal.', [1]], ['', []], ['', []]]);
+  assert.match(gsent.systemInstruction.parts[0].text, /"mazhab":\[/); assert.ok(!/kitab bertanda|mazhab Syafie \(Arab\)/i.test(gsent.systemInstruction.parts[0].text));
+  for (const k of Object.keys(UJI)) delete DOC[k];
+  resetAset();
+  console.log('perbandingan mazhab OK');
 }

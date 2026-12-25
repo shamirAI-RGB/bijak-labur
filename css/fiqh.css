@@ -3,6 +3,21 @@
 .hk-wajib { --hk: #0f8a5f; } .hk-fk { --hk: #2f7d6b; } .hk-sunat { --hk: #1192d6; } .hk-harus { --hk: #6a5cff; }
 .hk-makruh { --hk: #c67a00; } .hk-haram { --hk: #c8402f; } .hk-info { --hk: #66718f; }
 
+/* Warna mazhab: satu warna tetap bagi setiap mazhab di semua tempat, sentiasa bersama nama mazhab dan sebagai isian padu.
+   Rona merah, kuning dan hijau sengaja tidak digunakan: ia dikhaskan untuk label negara (--ng-*), yang belum digunakan. Label negara
+   hendaklah berupa garis luar dengan titik warna (bukan isian padu) dan nama negara, supaya tidak disangka mazhab. */
+:root {
+  --mz-syafii: #1f4f96; --mz-hanafi: #7b2d86; --mz-maliki: #0a6676; --mz-hanbali: #7a4a24; --mz-banding: #525c69; --mz-ink: #fff;
+  --ng-merah: #b3261e; --ng-kuning: #7a5b00; --ng-hijau: #1d7340;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --mz-syafii: #94baf5; --mz-hanafi: #dda0e6; --mz-maliki: #6fcbdb; --mz-hanbali: #d9ab84; --mz-banding: #b3bdca; --mz-ink: #10161c; --ng-merah: #ff9a90; --ng-kuning: #ecc94b; --ng-hijau: #7bd69b; }
+}
+:root[data-theme="dark"] { --mz-syafii: #94baf5; --mz-hanafi: #dda0e6; --mz-maliki: #6fcbdb; --mz-hanbali: #d9ab84; --mz-banding: #b3bdca; --mz-ink: #10161c; --ng-merah: #ff9a90; --ng-kuning: #ecc94b; --ng-hijau: #7bd69b; }
+.fq-mz-syafii { --mz: var(--mz-syafii); } .fq-mz-hanafi { --mz: var(--mz-hanafi); } .fq-mz-maliki { --mz: var(--mz-maliki); }
+.fq-mz-hanbali { --mz: var(--mz-hanbali); } .fq-mz-banding { --mz: var(--mz-banding); }
+.fq-mz { display: inline-block; width: fit-content; padding: 3px 8px; border-radius: 5px; background: var(--mz); color: var(--mz-ink); font-size: .74rem; font-weight: 650; line-height: 1.3; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+
 /* Rantaian rujukan */
 .fq-chain { display: flex; align-items: stretch; gap: 6px; margin: 16px 0; padding: 0; }
 .fq-node { flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--c); border-radius: 12px; padding: 10px 8px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -128,7 +143,7 @@
 .fq-ai-khilaf { border-left: 3px solid #1192d6; padding: 6px 12px; margin: 10px 0; background: color-mix(in srgb, #1192d6 7%, var(--surface)); border-radius: 0 10px 10px 0; }
 .fq-ai-khilaf p { margin: 4px 0 0; }
 .fq-ai-src { border-left: 4px solid var(--c); }
-.fq-ai-kind { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--c); }
+.fq-ai-kind { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: color-mix(in srgb, var(--c) 45%, var(--text)); }
 .fq-ai-src blockquote { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); }
 .fq-ai-src blockquote.fq-ar { text-align: right; }
 .fq-cetak { margin: 6px 0; }
@@ -139,6 +154,46 @@
 .fq-page-teks { max-height: 280px; overflow: auto; margin: 8px 0 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: .86rem; line-height: 1.7; white-space: pre-line; }
 .fq-page-teks.ar { font-size: 1.05rem; line-height: 2; text-align: right; }
 .fq-grade .ic { width: 12px; height: 12px; vertical-align: -2px; margin-right: 3px; }
+.fq-ai-kepala { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.fq-cetak summary > .ic, .fq-cetak summary > .fq-mz { flex: none; } .fq-cetak summary > span:last-child { min-width: 0; }
+
+/* Perbandingan mazhab: empat bahagian. Telefon: leret; tablet: dua lajur; desktop: empat lajur sebaris */
+.fq-banding { margin: 22px 0; }
+.fq-banding > .fq-sec { margin: 0 0 4px; font-size: 1.15rem; }
+.fq-banding-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0 10px; }
+.fq-banding-btn { min-width: 0; min-height: 48px; padding: 6px 4px; border: 1px solid var(--border); border-top: 4px solid var(--mz); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; text-align: center; cursor: pointer; }
+.fq-banding-btn b { display: block; font-size: .84rem; color: var(--mz); }
+.fq-banding-btn small { display: block; font-size: .7rem; line-height: 1.25; color: var(--muted); }
+.fq-banding-btn:focus-visible, .fq-banding-kad:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.fq-banding-kad { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: 86%; gap: 12px; margin: 0 0 12px; padding: 0 0 8px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
+.fq-banding-b { min-width: 0; scroll-snap-align: start; padding: 0 14px 14px; border: 1px solid var(--border); border-top: 4px solid var(--mz); border-radius: 10px; background: var(--surface); overflow-wrap: anywhere; }
+.fq-banding-b.kosong { border-style: dashed; border-top-style: solid; background: none; }
+.fq-banding-b h4 { margin: 12px 0 8px; }
+.fq-banding-b h4 .fq-mz { font-size: .86rem; padding: 4px 10px; }
+.fq-banding-p { margin: 0 0 12px; line-height: 1.6; }
+.fq-banding-l { display: block; font-size: .74rem; font-weight: 600; color: var(--muted); }
+.fq-banding-k + .fq-banding-k { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.fq-banding-n { margin: 0 0 4px; }
+.fq-banding-n b, .fq-banding-n small { display: block; } .fq-banding-n b { font-size: .92rem; line-height: 1.4; } .fq-banding-n small { font-size: .8rem; color: var(--muted); }
+.fq-banding-k blockquote { margin: 8px 0; padding: 6px 10px; border-radius: 8px; background: var(--surface-2); }
+.fq-banding-k .link-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 0; text-decoration: none; }
+.fq-banding-k .link-btn .ic { width: 13px; height: 13px; }
+@media (min-width: 640px) {
+  .fq-banding-nav { display: none; }
+  .fq-banding-kad { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; padding: 0; margin-top: 12px; }
+}
+/* Subgrid: pandangan dan muka surat kitab keempat-empat mazhab bermula pada aras yang sama */
+@media (min-width: 1000px) {
+  .fq-banding-kad { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .fq-banding-b { display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 0; align-content: start; }
+}
+
+/* Perpustakaan kitab mengikut mazhab */
+.fq-pustaka { margin-bottom: 18px; }
+.fq-pustaka h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+.fq-pustaka h3 .fq-mz { font-size: .86rem; padding: 4px 10px; }
+.fq-pustaka-n { font-size: .8rem; font-weight: 500; color: var(--muted); }
+.fq-kitab .fq-mz { margin-top: 4px; }
 /* Rujukan APA 7 (Tanya AI): inden gantung seperti senarai rujukan APA */
 .fq-apa { margin-top: 10px; padding: 8px 12px 6px; border-radius: 10px; background: var(--surface-2); font-size: .84rem; line-height: 1.55; }
 .fq-apa-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; }

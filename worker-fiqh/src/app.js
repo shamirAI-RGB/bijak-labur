@@ -1,7 +1,7 @@
 /*
  * Ar-Rushd: pelayan Tanya AI Fiqh (Cloudflare Worker)
  *
- * POST /tanya  { q }  -> { status, ringkasan, huraian[], khilaf, nasihat, sumber[] }
+ * POST /tanya  { q }  -> { status, ringkasan, huraian[], mazhab[4], khilaf, nasihat, sumber[] }
  * GET  /             -> { ok, ai }
  *
  * AI (Claude jika ANTHROPIC_API_KEY ditetapkan, jika tidak model percuma OpenRouter (lihat TANYA di bawah), dan jika tiada
@@ -18,7 +18,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { BY_ID, CORPUS_TEXT } from './corpus.js';
 import { laluanBank } from './soalan.js';
-import { DOC, KITAB, MUFTI, search, expand, pagesText, pageUrl, cetakan, cetakPdf, muatCetakan, assetTag, gambarAset } from './rujukan.js';
+import { DOC, KITAB, MUFTI, MAZHAB, NAMA_MAZHAB, mazhabKitab, search, expand, pagesText, pageUrl, cetakan, cetakPdf, muatCetakan, assetTag, gambarAset } from './rujukan.js';
 import { GEMINI_MODEL, GEMINI_FALLBACKS, geminiModels, geminiGenerate, geminiText, aiSedia, routerGenerate } from './gemini.js';
 import { senaraiAktif, combo, PENYEDIA_GAMBAR, penyediaGenerate, penghalaGenerate } from './penghala.js';
 import { semak, MIN_CHARS, MAX_CHARS } from './semak.js';
@@ -51,10 +51,10 @@ Peraturan integriti (wajib):
    a. Id daripada korpus rujukan Ar-Rushd yang diberi (cth. "fatwa:mkiForex", "hadis:m1598", "kitab:fathqarib:142", "masalah:muamalat/riba").
    b. Ayat Al-Quran dengan id "quran:SURAH:AYAT" (cth. "quran:2:275"). Teks ayat dimuat oleh app daripada sumber asal, jadi jangan petik teks ayat.
    c. Halaman yang anda buka dengan web_fetch atau temui dengan web_search dalam domain yang dibenarkan, dengan URL tepat seperti yang dipulangkan alat. Untuk kitab, buka halaman Shamela (https://shamela.ws/book/ID/HALAMAN) supaya pengguna boleh membuka muka surat yang sama.
-   d. Muka surat dokumen rasmi moden yang diberi dalam blok "Dokumen rujukan rasmi moden", dengan id "pdf:KOD:MUKASURAT" tepat seperti tertera (cth. "pdf:jakim:57"). Petik ayat tepat daripada teks muka surat itu supaya pengguna boleh membuka muka surat PDF yang sama. Dokumen ini ialah keputusan rasmi (Muzakarah Fatwa Kebangsaan, Majlis Penasihat Syariah SC dan BNM, Akademi Fiqh Islam Antarabangsa); utamakannya untuk isu semasa seperti kewangan, pelaburan, perubatan dan teknologi. Blok yang sama juga mengandungi teks halaman kitab muktabar dari Shamela dengan id "kitab:KOD:HALAMAN" (cth. "kitab:fathqarib:142"); petik teks Arab tepat daripadanya dan berikan maksudnya dalam Bahasa Melayu. Kitab bertanda "perbandingan mazhab" (cth. Bidayah al-Mujtahid, Al-Fiqh al-Islami wa Adillatuh) menghuraikan pendapat pelbagai mazhab: gunakannya untuk menerangkan khilaf, tetapi nyatakan pendapat muktamad mazhab Syafie daripada kitab Syafie jika ada. Jika muka surat yang diberi tidak berkaitan dengan soalan, jangan gunakannya.
+   d. Muka surat dokumen rasmi moden yang diberi dalam blok "Dokumen rujukan rasmi moden", dengan id "pdf:KOD:MUKASURAT" tepat seperti tertera (cth. "pdf:jakim:57"). Petik ayat tepat daripada teks muka surat itu supaya pengguna boleh membuka muka surat PDF yang sama. Dokumen ini ialah keputusan rasmi (Muzakarah Fatwa Kebangsaan, Majlis Penasihat Syariah SC dan BNM, Akademi Fiqh Islam Antarabangsa); utamakannya untuk isu semasa seperti kewangan, pelaburan, perubatan dan teknologi. Blok yang sama juga mengandungi teks halaman kitab muktabar dari Shamela dengan id "kitab:KOD:HALAMAN" (cth. "kitab:fathqarib:142"); petik teks Arab tepat daripadanya dan berikan maksudnya dalam Bahasa Melayu. Setiap kitab dilabel dengan mazhabnya; jangan nisbahkan kitab kepada mazhab lain. "Kitab perbandingan mazhab" (cth. Bidayah al-Mujtahid, Al-Fiqh al-Islami wa Adillatuh) bukan kitab mana-mana mazhab: ia hanya menyokong pendapat mazhab yang disebut namanya dalam petikan. Jika muka surat yang diberi tidak berkaitan dengan soalan, jangan gunakannya.
    e. Artikel daripada laman web rasmi Jabatan Mufti negeri dan portal fatwa kebangsaan e-SMAF yang diberi dalam blok yang sama, dengan id "mufti:NEGERI:N" tepat seperti tertera (cth. "mufti:wp:12"). Ini fatwa, irsyad dan soal jawab hukum terkini; utamakannya untuk isu yang baru timbul. Petik ayat tepat daripada teks artikel itu. Dalam huraian, sebut negeri dan jabatan yang mengeluarkannya (cth. "Menurut Pejabat Mufti Wilayah Persekutuan"), kerana fatwa negeri hanya terpakai di negeri itu dan negeri lain mungkin berbeza pendapat. Jika dua negeri berbeza, nyatakan kedua-duanya dalam "khilaf".
 3. "petikan" mesti disalin tepat huruf demi huruf daripada teks halaman yang anda buka atau daripada teks korpus. Jangan ubah, ringkaskan atau tambah baris (harakat). Jika anda tidak membuka halaman itu, biarkan "petikan" kosong. Petikan diperiksa secara automatik; petikan yang tidak sepadan akan dibuang.
-4. Utamakan mazhab Syafie dan keputusan rasmi Malaysia (Muzakarah Fatwa Kebangsaan, Jabatan Mufti negeri, MPS Suruhanjaya Sekuriti). Jika ulama berbeza pendapat, nyatakan khilaf dengan adil beserta sumber setiap pendapat.
+4. Jawapan utama ("ringkasan" dan "huraian") mengikut mazhab Syafie dan keputusan rasmi Malaysia (Muzakarah Fatwa Kebangsaan, Jabatan Mufti negeri, MPS Suruhanjaya Sekuriti). Pandangan setiap mazhab ditulis dalam "mazhab" sahaja, bukan dalam medan lain: satu pandangan ringkas bagi setiap mazhab (syafii, hanafi, maliki, hanbali) yang muka surat kitabnya diberi dan menjawab soalan ini. "sumber" pandangan itu ialah id yang turut ada dalam senarai "sumber" dengan petikan tepat. Jika tiada muka surat bagi sesuatu mazhab, tinggalkan mazhab itu; jangan isi daripada ingatan. Pelayan menyemak mazhab kitab dan membuang pandangan tanpa petikan yang sah. "khilaf" hanya untuk perbezaan antara fatwa atau ulama.
 5. Jika tiada sumber yang benar-benar menjawab soalan, pulangkan status "tidak_pasti" dan cadangkan pengguna merujuk Jabatan Mufti negeri atau guru bertauliah. Lebih baik berkata tidak pasti daripada meneka.
 6. Soalan yang bukan tentang fiqh, ibadah, muamalat atau hukum Islam: status "luar_skop".
 7. Untuk kes peribadi yang serius (talak, faraid yang rumit, nazar, pertikaian), berikan maklumat umum dan nyatakan dengan jelas bahawa kes itu perlu dirujuk kepada mahkamah syariah atau pejabat mufti.
@@ -65,7 +65,7 @@ Peraturan integriti (wajib):
 Cara bekerja: semak korpus dahulu. Jika perlu huraian kitab, gunakan web_search (cth. nama kitab dan kata kunci dalam bahasa Arab di shamela.ws) dan web_fetch untuk membuka muka surat yang tepat, kemudian petik ayat kitab itu. Paling banyak satu carian dan dua muka surat sahaja, supaya jawapan cepat; jika korpus sudah menjawab, jangan cari lagi.
 
 Jawapan akhir: HANYA satu objek JSON (tiada teks lain, tiada markdown) dengan bentuk:
-{"status":"jawab"|"tidak_pasti"|"luar_skop","ringkasan":"1-2 ayat jawapan dalam Bahasa Melayu","huraian":["perenggan pendek", "..."],"khilaf":"perbezaan pendapat jika ada, atau kosong","nasihat":"cadangan rujukan lanjut jika perlu, atau kosong","sumber":[{"id":"id korpus, quran:S:A, pdf:KOD:MUKASURAT, kitab:KOD:HALAMAN atau mufti:NEGERI:N, atau kosong","url":"URL halaman yang dibuka, atau kosong","jenis":"kitab"|"quran"|"hadis"|"fatwa"|"lain","tajuk":"nama kitab/dokumen","jilid":"juz jika tertera pada halaman, atau kosong","halaman":"nombor halaman cetakan jika tertera, atau kosong","petikan":"teks tepat dari sumber, atau kosong","maksud":"terjemahan atau maksud petikan dalam Bahasa Melayu, atau kosong","untuk":"kenyataan dalam huraian yang disokong sumber ini"}]}`;
+{"status":"jawab"|"tidak_pasti"|"luar_skop","ringkasan":"1-2 ayat jawapan dalam Bahasa Melayu","huraian":["perenggan pendek", "..."],"mazhab":[{"mazhab":"syafii"|"hanafi"|"maliki"|"hanbali","pandangan":"1-2 ayat","sumber":["id kitab yang dipetik"]}],"khilaf":"perbezaan antara fatwa atau ulama jika ada, atau kosong","nasihat":"cadangan rujukan lanjut jika perlu, atau kosong","sumber":[{"id":"id korpus, quran:S:A, pdf:KOD:MUKASURAT, kitab:KOD:HALAMAN atau mufti:NEGERI:N, atau kosong","url":"URL halaman yang dibuka, atau kosong","jenis":"kitab"|"quran"|"hadis"|"fatwa"|"lain","tajuk":"nama kitab/dokumen","jilid":"juz jika tertera pada halaman, atau kosong","halaman":"nombor halaman cetakan jika tertera, atau kosong","petikan":"teks tepat dari sumber, atau kosong","maksud":"terjemahan atau maksud petikan dalam Bahasa Melayu, atau kosong","untuk":"kenyataan dalam huraian yang disokong sumber ini"}]}`;
 
 const json = (data, status, headers) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...headers } });
 
@@ -144,6 +144,38 @@ export const TEKS_HALAMAN = 4000;
 export const NOTA_PDF = 'Sesetengah halaman kitab di atas belum mempunyai gambar muka surat cetakan yang disahkan. Teks digital halaman itu daripada Shamela dipaparkan sebagai ganti.';
 const quoteIn = (q, text) => { const nq = norm(q); return nq.length >= 12 && norm(text).includes(nq); };
 
+/* ---------- Mazhab ----------
+ * Mazhab sumber datang daripada metadata kitab (mazhabKitab dalam rujukan.js), bukan daripada model. Pandangan sesuatu mazhab hanya
+ * dipaparkan jika ia memetik dengan tepat muka surat kitab mazhab itu, atau kitab perbandingan yang menyebut nama mazhab itu dalam
+ * petikan. Kod ini menyemak kewujudan petikan dan nama mazhabnya; ia tidak dapat menilai sama ada huraian model tepat maknanya,
+ * jadi petikan, terjemahan dan muka surat sentiasa dipaparkan bersama supaya pembaca boleh menyemak.
+ */
+const KUNCI_MAZHAB = { syafii: 'syafii', syafie: 'syafii', shafii: 'syafii', shafie: 'syafii', hanafi: 'hanafi', maliki: 'maliki', hanbali: 'hanbali', hambali: 'hanbali' };
+const kunciMazhab = v => { const k = String(v || '').toLowerCase().replace(/mazhab|[^a-z]/g, ''); return Object.hasOwn(KUNCI_MAZHAB, k) ? KUNCI_MAZHAB[k] : ''; };
+// Nama mazhab dalam teks Arab yang telah melalui norm(). "مالك" bermaksud juga "pemilik" dan "أحمد" nama biasa, jadi kedua-duanya
+// hanya dikira apabila didahului perkataan yang menisbahkan pendapat atau digandingkan dengan nama imam lain.
+const NISBAH = '(?:^| )(?:و|ف)?(?:قال|عند|مذهب|ذهب|عن|راي|قول|الامام|الشافعي|حنيفة|مالك|احمد) (?:الامام )?و?';
+const NAMA_ARAB = {
+  syafii: /شافعي/, hanafi: /حنفي[ةه]|الحنفي|احناف|اب[ويا] حنيف[ةه]/,
+  maliki: new RegExp(`مالكي|${NISBAH}مالك(?= |$)|(?:^| )و?مالك (?:والشافعي|واب[ويا] حنيف|واحمد|واصحاب)`),
+  hanbali: new RegExp(`حنابل[ةه]|حنبلي|احمد بن حنبل|${NISBAH}احمد(?= |$)|(?:^| )و?احمد (?:والشافعي|واب[ويا] حنيف|ومالك|واصحاب)`)
+};
+/** Mazhab yang dinyatakan dengan jelas dalam petikan kitab perbandingan; nama yang dikecualikan ("غير الحنفية", "خلافا للمالكية") tidak dikira */
+export function mazhabDisebut(petikan) {
+  const t = norm(petikan).replace(/(?:^| )و?(?:غير|سوي|عدا|خلافا|الا|دون) (?:ل|عند )?\S+/g, ' ');
+  return MAZHAB.filter(m => NAMA_ARAB[m].test(t));
+}
+const NAMA_MELAYU = {
+  syafii: /\bs[yh]afi['’`]?(?:i|e|iyah|iyyah)\b/i, hanafi: /\bhana(?:fi|fiah|fiyah|fiyyah)\b|\babu hanifah?\b/i,
+  maliki: /\bmaliki(?:ah|yah|yyah)?\b|(?<!riwayat |(?:diriwayatkan|direkodkan|dikeluarkan) oleh )\bimam malik\b/i,
+  hanbali: /\bha[nm]bali(?:yah)?\b|\bhanabilah\b|\bahmad (?:bin|ibn) hanbal\b|(?<!riwayat |(?:diriwayatkan|direkodkan|dikeluarkan) oleh )\bimam ahmad\b/i
+};
+const SEMUA_MAZHAB = /\b(?:ke-?)?empat(?:-empat)?(?: imam)? mazhab\b|\b(?:semua|seluruh|kesemua) mazhab\b|\bimam (?:yang )?(?:ke)?empat\b/i;
+/** Buang ayat yang menyebut mazhab yang tiada dalam set sah (iaitu tanpa petikan yang menyokongnya) */
+export const tapisMazhab = (teks, sah) => String(teks || '').split(/(?<=[.!?;])\s+/)
+  .filter(a => MAZHAB.every(m => sah.has(m) || !(NAMA_MELAYU[m].test(a) || SEMUA_MAZHAB.test(a)))).join(' ');
+export const NOTA_MAZHAB = m => `Tiada rujukan mazhab Syafi'i atau fatwa Malaysia yang dapat disahkan untuk soalan ini. Jawapan ini hanya bersandarkan kitab mazhab ${m.map(k => NAMA_MAZHAB[k]).join(', ')}. Rujuk Jabatan Mufti negeri anda untuk hukum yang diamalkan di Malaysia.`;
+
 /*
  * Sahkan setiap sumber. Hanya yang lulus dipulangkan kepada pengguna.
  * cetak = rujukan/cetakan.json: jika diberi, sumber kitab dilampirkan gambar muka surat cetakan yang disahkan (archive.org,
@@ -153,15 +185,18 @@ const BULAN_MS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 
 export const tarikhMs = t => { const m = String(t || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m && BULAN_MS[+m[2] - 1] ? `${+m[3]} ${BULAN_MS[+m[2] - 1]} ${m[1]}` : ''; };
 const KITAB_SHAMELA = new Map(KITAB.map(b => [String(b.id), b.k]));
 export function verify(ans, pages, docs = [], cetak = null) {
+  // bukti: sumber -> mazhab yang disokongnya (petikan sepadan dengan teks muka surat); ikut: id atau URL -> sumber yang lulus
+  const bukti = new Map(), ikut = new Map();
   const sumber = [], seen = new Set(), pdf = new Map(docs.map(d => [d.id, d]));
   for (const s of (Array.isArray(ans.sumber) ? ans.sumber : []).slice(0, 12)) {
     if (!s || typeof s !== 'object') continue;
     const id = str(s.id, 80), petikan = str(s.petikan, 1200), base = { maksud: str(s.maksud, 800), untuk: str(s.untuk, 300) };
-    let out = null;
+    let out = null, halamanSah = false;
     const q = id.match(/^quran:(\d{1,3}):(\d{1,3})$/);
     if (pdf.has(id)) {
       // Muka surat PDF yang benar-benar diberi kepada model dalam jawapan ini; petikan disemak dengan teks muka surat itu
       const d = pdf.get(id), ok = !!(petikan && quoteIn(petikan, d.teks)), doc = DOC[d.k];
+      halamanSah = ok;
       // Teks muka surat itu sahaja dipulangkan (bukan dokumen penuh), supaya app boleh memaparkannya jika tiada gambar muka surat
       const halaman = str(d.teks, TEKS_HALAMAN);
       out = doc.jenis === 'mufti'
@@ -180,7 +215,7 @@ export function verify(ans, pages, docs = [], cetak = null) {
         // Petikan kitab daripada halaman Shamela yang dibuka dalam jawapan ini
         // (mesti kitab yang sama), supaya muka surat yang dipaparkan ialah muka surat petikan itu
         const u = normUrl(s.url), page = u && u.startsWith(c.buku + '/') && pages.get(u);
-        if (page && quoteIn(petikan, page)) Object.assign(out, { url: u, shamela: u.split('/').pop(), petikan, disahkan: true });
+        if (page && quoteIn(petikan, page)) halamanSah = !!Object.assign(out, { url: u, shamela: u.split('/').pop(), petikan, disahkan: true });
       }
     } else {
       const u = normUrl(s.url);
@@ -189,8 +224,16 @@ export function verify(ans, pages, docs = [], cetak = null) {
         out = { ...base, jenis: ['kitab', 'hadis', 'fatwa'].includes(s.jenis) ? s.jenis : 'lain', tajuk: str(s.tajuk, 160) || new URL(u).hostname, url: u,
           jilid: ok ? str(s.jilid, 10) : '', halaman: ok ? str(s.halaman, 10) : '', petikan: ok ? petikan : '', disahkan: ok, dibuka: !!page };
         const sh = u.match(/^https:\/\/shamela\.ws\/book\/(\d+)\/(\d+)/);
-        if (sh) Object.assign(out, { jenis: 'kitab', shamela: sh[2] });
+        halamanSah = ok;
+        // Nama kitab dalam senarai diambil daripada metadata, bukan daripada model
+        const kt = sh && DOC[KITAB_SHAMELA.get(sh[1])];
+        if (sh) Object.assign(out, { jenis: 'kitab', shamela: sh[2], ...(kt ? { tajuk: kt.name, ar: kt.ar, oleh: kt.by } : {}) });
       }
+    }
+    if (out && out.jenis === 'kitab') {
+      const sh = String(out.url || '').match(/^https:\/\/shamela\.ws\/book\/(\d+)/);
+      const k = (out.id || '').match(/^kitab:([^:]+)/)?.[1] || (sh && KITAB_SHAMELA.get(sh[1]));
+      out.mazhab = k && Object.hasOwn(DOC, k) ? mazhabKitab(DOC[k]) : '';
     }
     if (out && cetak && out.jenis === 'kitab') {
       // Kitab: kenal pasti kitab dan halaman Shamela, kemudian lampirkan gambar muka surat cetakannya jika ada;
@@ -208,17 +251,59 @@ export function verify(ans, pages, docs = [], cetak = null) {
     const key = (out.ref || out.url) + '|' + out.petikan;
     if (seen.has(key)) continue;
     seen.add(key); sumber.push(out);
+    const sokong = !(out.jenis === 'kitab' && halamanSah && out.disahkan) ? [] : out.mazhab === 'banding' ? mazhabDisebut(out.petikan) : out.mazhab ? [out.mazhab] : [];
+    bukti.set(out, sokong);
+    // "untuk" tidak boleh menisbahkan kitab ini kepada mazhab lain
+    if (out.jenis === 'kitab') out.untuk = tapisMazhab(out.untuk, new Set(out.mazhab === 'banding' ? sokong : [out.mazhab]));
+    for (const u of [id, normUrl(s.url)]) if (u) ikut.set(u, [...(ikut.get(u) || []), out]);
   }
+  /* Perbandingan mazhab: sentiasa empat bahagian mengikut susunan MAZHAB. sumber = indeks dalam senarai sumber; kosong bermaksud
+     tiada muka surat yang disahkan. Muka surat yang dipetik tanpa pandangan daripada model tetap dipaparkan dengan terjemahannya. */
+  const dakwa = (Array.isArray(ans.mazhab) ? ans.mazhab : []).slice(0, 12).filter(x => x && typeof x === 'object');
+  const perbandingan = MAZHAB.map(m => {
+    const susun = L => [...new Set(L)].filter(o => bukti.get(o)?.includes(m)).sort((a, b) => (b.mazhab === m) - (a.mazhab === m)).slice(0, 2);
+    let pandangan = '', rujuk = [];
+    for (const x of dakwa) {
+      if (pandangan || kunciMazhab(x.mazhab) !== m) continue;
+      const L = susun((Array.isArray(x.sumber) ? x.sumber : [x.sumber]).slice(0, 6).flatMap(u => ikut.get(str(u, 300)) || ikut.get(normUrl(u)) || []));
+      const teks = L.length ? tapisMazhab(str(x.pandangan, 700), new Set([m])) : '';
+      if (teks) { pandangan = teks; rujuk = L; }
+    }
+    if (!rujuk.length) rujuk = susun(sumber).slice(0, 1);
+    return { mazhab: m, pandangan, asas: rujuk.length ? (rujuk[0].mazhab === m ? 'kitab' : 'banding') : '', sumber: rujuk.map(o => sumber.indexOf(o)) };
+  });
+  // Teks bebas: ayat yang menyebut pandangan sesuatu mazhab dibuang jika tiada petikan yang menyokong mazhab itu. Kitab dan masalah
+  // Ar-Rushd (mazhab Syafi'i) serta fatwa Malaysia menyokong sebutan mazhab Syafi'i; petikan fatwa menyokong mazhab yang disebutnya.
+  const sah = new Set([...bukti.values()].flat());
+  for (const o of sumber) {
+    if (o.mazhab === 'syafii' || ['fatwa', 'dokumen', 'bijaklabur'].includes(o.jenis)) sah.add('syafii');
+    if (o.disahkan && ['fatwa', 'dokumen'].includes(o.jenis)) for (const m of MAZHAB) if (NAMA_MELAYU[m].test(o.petikan)) sah.add(m);
+  }
+  const bersih = (v, n) => tapisMazhab(str(v, n), sah);
+  const huraian = (Array.isArray(ans.huraian) ? ans.huraian : []).map(p => bersih(p, 1500)).filter(Boolean).slice(0, 8);
+  let ringkasan = bersih(ans.ringkasan, 600);
   let status = ['jawab', 'tidak_pasti', 'luar_skop'].includes(ans.status) ? ans.status : 'tidak_pasti';
+  if (status === 'jawab' && !ringkasan && str(ans.ringkasan, 600)) {
+    // Ringkasan hanya mengandungi dakwaan mazhab tanpa petikan
+    if (huraian.length) ringkasan = 'Lihat huraian dan muka surat sumber di bawah.';
+    else if (perbandingan.some(x => x.sumber.length)) ringkasan = 'Lihat muka surat kitab setiap mazhab dalam perbandingan di bawah.';
+    else status = 'tidak_pasti';
+  }
   if (status === 'jawab' && !sumber.length) status = 'tidak_pasti';
   const res = {
     status,
-    ringkasan: str(ans.ringkasan, 600),
-    huraian: (Array.isArray(ans.huraian) ? ans.huraian : []).map(p => str(p, 1500)).filter(Boolean).slice(0, 8),
-    khilaf: str(ans.khilaf, 1200),
-    nasihat: str(ans.nasihat, 600),
+    ringkasan,
+    huraian,
+    khilaf: bersih(ans.khilaf, 1200),
+    nasihat: bersih(ans.nasihat, 600),
     sumber
   };
+  if (status === 'jawab') {
+    res.mazhab = perbandingan;
+    // Jawapan utama mesti bersandarkan Syafi'i, fatwa atau dalil; jika tiada, nyatakan dengan jelas
+    const LAIN = ['hanafi', 'maliki', 'hanbali'];
+    if (sumber.every(o => LAIN.includes(o.mazhab))) res.nota_mazhab = NOTA_MAZHAB(LAIN.filter(m => sumber.some(o => o.mazhab === m)));
+  }
   // Kitab yang dirujuk tanpa gambar muka surat cetakan yang disahkan: nyatakan dengan jelas
   if (sumber.some(x => x.jenis === 'kitab' && !x.gambar_url)) res.nota_pdf = NOTA_PDF;
   if (status !== 'jawab') {
@@ -343,9 +428,9 @@ export async function ask(env, question, client, docs = [], { web = true } = {})
   return verify(ans, collectRetrieved(blocks), docs, await muatCetakan(env));
 }
 
-/* Istilah carian untuk soalan dari mana-mana bab fiqh: istilah Arab yang digunakan dalam kitab Syafie, serta istilah Inggeris dan Melayu
+/* Istilah carian untuk soalan dari mana-mana bab fiqh: istilah Arab yang digunakan dalam kitab fiqh, serta istilah Inggeris dan Melayu
    untuk dokumen moden. Hanya untuk mencari muka surat; jawapan tetap mesti dipetik daripada teks muka surat itu. */
-const KATA_KUNCI = `Anda membantu carian teks penuh kitab fiqh mazhab Syafie (Arab) dan dokumen fatwa/kewangan Islam (Melayu dan Inggeris).
+const KATA_KUNCI = `Anda membantu carian teks penuh kitab fiqh mazhab Syafi'i, Hanafi, Maliki dan Hanbali (Arab) dan dokumen fatwa/kewangan Islam (Melayu dan Inggeris).
 Untuk soalan pengguna, berikan istilah carian sahaja (bukan jawapan): nama bab kitab dan istilah teknikal fiqh dalam bahasa Arab tanpa baris
 seperti yang lazim dalam Minhaj al-Talibin, Fath al-Qarib dan al-Fiqh al-Manhaji, serta istilah Inggeris dan Melayu yang setara.
 JSON: {"ar":["..."],"en":["..."],"ms":["..."]}, paling banyak 8 istilah setiap bahasa.`;
@@ -415,7 +500,7 @@ async function tanya(req, env, url, h) {
   // supaya jawapan yang disimpan sebelum pemasangan baharu tidak dipaparkan lagi. Penyedia model juga dalam kunci,
   // supaya jawapan model lama tidak dipaparkan selepas pemilik menukar penyedia (cth. Gemini ke OpenRouter).
   const [tCetak, tIndeks] = await Promise.all([assetTag(env), assetTag(env, 'rujukan/meta.json')]);
-  const key = new Request(`${url.origin}/tanya-cache-5?q=${encodeURIComponent(norm(q))}&r=${tCetak}&i=${tIndeks}&p=${provider(env)}`);
+  const key = new Request(`${url.origin}/tanya-cache-6?q=${encodeURIComponent(norm(q))}&r=${tCetak}&i=${tIndeks}&p=${provider(env)}`);
   // Cache hanya pemecut: jika ia gagal, soalan tetap dijawab
   let hit = null;
   try { hit = cache && await cache.match(key); } catch (e) { console.log('cache tanya', String(e && e.message || e).slice(0, 200)); }

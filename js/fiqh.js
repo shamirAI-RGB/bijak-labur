@@ -1,4 +1,4 @@
-/* Ar-Rushd: Fiqh. Setiap masalah dipautkan kepada Al-Quran, hadis, kitab muktabar mazhab Syafie dan fatwa rasmi.
+/* Ar-Rushd: Fiqh. Setiap masalah dipautkan kepada Al-Quran, hadis, kitab muktabar (dilabel dengan mazhabnya) dan fatwa rasmi.
    Teks ayat dan hadis dimuat terus daripada sumber, bukan ditulis semula, supaya rujukan tidak tersasar. */
 (function () {
   const D = FiqhData;
@@ -17,11 +17,20 @@
   //  1. Kitab: gambar satu muka surat cetakan dari archive.org (jika telah dipadankan dengan OCR)
   //  2. Dokumen rasmi: gambar satu muka surat yang dijana oleh pelayan Tanya AI
   //  3. Jika tiada gambar: teks muka surat itu (halaman Shamela atau muka surat PDF)
+  /* Mazhab kitab datang daripada metadata (FiqhData.KITAB atau pelayan), bukan daripada jawapan AI. Warna sentiasa disertai nama. */
+  const MAZHAB = { syafii: "Syafi'i", hanafi: 'Hanafi', maliki: 'Maliki', hanbali: 'Hanbali' };
+  const mazhabKitab = b => !b ? '' : b.mazhab ? (Object.hasOwn(MAZHAB, b.mazhab) || b.mazhab === 'banding' ? b.mazhab : '') : b.banding ? 'banding' : 'syafii';
+  const SHAMELA = Object.fromEntries(Object.values(D.KITAB).map(b => [b.id, b]));
+  // Jawapan lama dan halaman bank soalan tidak membawa medan mazhab: ia dicari daripada ID kitab dalam pautan Shamela
+  const mazhabSumber = s => s.jenis !== 'kitab' ? '' : typeof s.mazhab === 'string' ? mazhabKitab({ mazhab: s.mazhab || '-' })
+    : mazhabKitab(SHAMELA[(String(s.url || '').match(/^https:\/\/shamela\.ws\/book\/(\d+)/) || [])[1]]);
+  const namaMazhab = m => m === 'banding' ? 'Perbandingan mazhab' : m ? `Mazhab ${MAZHAB[m]}` : '';
+  const tandaMazhab = m => m ? `<span class="fq-mz fq-mz-${m}">${esc(namaMazhab(m))}</span>` : '';
   const pageImg = (src, alt) => `<img class="fq-page-img" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
   // Gambar satu muka surat dokumen rasmi di pelayan Tanya AI (bukan PDF penuh)
   const gambarDok = s => s.jenis !== 'kitab' && /^\/halaman\/[a-z]{2,12}\/\d{1,4}\.jpg$/.test(s.gambar || '') ? AI_API + s.gambar : '';
-  const cetakPage = s => {
-    const kitab = s.jenis === 'kitab', mufti = !!s.negeri;
+  const cetakPage = (s, { lipat = false, tanda = true } = {}) => {
+    const mz = mazhabSumber(s), kitab = s.jenis === 'kitab', mufti = !!s.negeri;
     const img = kitab && /^https:\/\/(iiif\.)?archive\.org\//.test(s.gambar_url || '') ? s.gambar_url
       : gambarDok(s);
     const label = kitab ? (img ? `Muka surat ${esc(s.pdf)} dalam cetakan` : `Teks digital Shamela, halaman ${esc(s.shamela)} (gambar cetakan belum tersedia)`)
@@ -30,8 +39,8 @@
     if (!img && !teks) return s.pdf_url ? `<p class="small">${ext(s.pdf_url, `Buka PDF cetakan, muka surat ${esc(s.pdf)}`)}</p>` : '';
     const links = [kitab && img && ext(s.lihat_url, 'Buka di archive.org'), !mufti && ext(s.pdf_url || (!kitab && s.url), 'PDF penuh')].filter(Boolean).join('');
     // Artikel Mufti boleh panjang: teksnya dilipat, petikan tepat tetap dipaparkan di bawah
-    return `<details class="fq-cetak"${mufti ? '' : ' open'}><summary>${icon('book')}${label}</summary>
-      ${img ? pageImg(img, `${label}, ${s.tajuk}`) : teks}
+    return `<details class="fq-cetak"${mufti || lipat ? '' : ' open'}><summary>${icon('book')}${tanda ? tandaMazhab(mz) : ''}<span>${label}</span></summary>
+      ${img ? pageImg(img, [label, s.tajuk, namaMazhab(mz)].filter(Boolean).join(', ')) : teks}
       ${links ? `<p class="small fq-links">${links}</p>` : ''}</details>`;
   };
 
@@ -47,7 +56,7 @@
 
   /* ---------- Visual ---------- */
   function chainVisual() {
-    const nodes = [['Al-Quran', 'Kalam Allah', '#1f9d63'], ['Hadis', 'Sunnah Nabi SAW', '#7b5cf0'], ['Kitab muktabar', 'Huraian ulama Syafie', '#f2704d'], ['Fatwa Malaysia', 'Keputusan rasmi semasa', '#1192d6']];
+    const nodes = [['Al-Quran', 'Kalam Allah', '#1f9d63'], ['Hadis', 'Sunnah Nabi SAW', '#7b5cf0'], ['Kitab muktabar', 'Huraian ulama mazhab', '#f2704d'], ['Fatwa Malaysia', 'Keputusan rasmi semasa', '#1192d6']];
     return `<figure class="fq-chain" aria-label="Rantaian rujukan">${nodes.map(([t, s, c], i) => `<div class="fq-node" style="--c:${c}"><span class="fq-dot num">${i + 1}</span><b>${t}</b><small>${s}</small></div>`).join('<span class="fq-arrow" aria-hidden="true"></span>')}</figure>`;
   }
   function pyramid() {
@@ -81,7 +90,7 @@
         <div id="fqAyat"></div>
         <div class="fq-out" id="fqOut">${outLinks('')}</div></div>
       <h2 class="grid-title">Perpustakaan kitab muktabar</h2>
-      <div class="list">${Object.keys(D.KITAB).map(k => { const b = D.KITAB[k]; return `<a class="fq-kitab" href="${D.shamela(b.id)}" target="_blank" rel="noopener"><span class="fq-kitab-ar" lang="ar" dir="rtl">${b.ar}</span><span class="q-main"><b>${esc(b.name)}</b><small>${esc(b.by)}</small></span><span class="fq-lvl-tag">${b.lvl}</span>${icon('link')}</a>`; }).join('')}</div>
+      ${perpustakaan()}
       <h2 class="grid-title">Rujukan rasmi moden</h2>
       <p class="muted small">Himpunan keputusan rasmi untuk isu semasa seperti kewangan Islam, pelaburan, perubatan dan teknologi. Tanya AI mencari dalam teks dokumen ini dan memaut terus ke muka surat PDF yang dipetik.</p>
       <div class="list">${D.MODEN.map(m => `<a class="fq-kitab" href="${esc(m.url)}" target="_blank" rel="noopener"><span class="fq-kitab-ar fq-pdf">PDF</span><span class="q-main"><b>${esc(m.name)}</b><small>${esc(m.by)}, ${m.tahun} · ${esc(m.skop)}</small></span><span class="fq-lvl-tag">${m.bahasa === 'ms' ? 'BM' : 'EN'}</span>${icon('link')}</a>`).join('')}</div>
@@ -90,6 +99,16 @@
       <div class="list">${(D.MUFTI || []).map(m => `<a class="fq-kitab" href="${esc(m.laman[0])}" target="_blank" rel="noopener"><span class="fq-kitab-ar fq-pdf">Fatwa</span><span class="q-main"><b>${esc(m.by)}</b><small>${esc(m.negeri)}</small></span>${icon('link')}</a>`).join('')}</div>
       <p class="note">${icon('alert')}<span>Bahagian ini untuk belajar dan bukan fatwa. Untuk kes peribadi, rujuk Jabatan Mufti negeri anda atau guru yang bertauliah.</span></p>`;
   }
+  // Kitab dikumpulkan mengikut mazhab; kumpulan tanpa kitab tidak dipaparkan
+  function perpustakaan() {
+    return [...Object.keys(MAZHAB), 'banding'].map(m => {
+      const L = Object.values(D.KITAB).filter(b => mazhabKitab(b) === m);
+      return L.length ? `<section class="fq-pustaka" aria-labelledby="fqPustaka-${m}"><h3 id="fqPustaka-${m}">${tandaMazhab(m)}<span class="fq-pustaka-n">${L.length} kitab</span></h3>
+        ${m === 'banding' ? '<p class="muted small">Kitab yang menghuraikan pendapat pelbagai mazhab. Ia bukan kitab rasmi mana-mana satu mazhab.</p>' : ''}
+        <div class="list">${L.map(b => `<a class="fq-kitab" href="${D.shamela(b.id)}" target="_blank" rel="noopener"><span class="fq-kitab-ar" lang="ar" dir="rtl">${b.ar}</span><span class="q-main"><b>${esc(b.name)}</b><small>${esc(b.by)}</small></span><span class="fq-lvl-tag">${b.lvl}</span>${icon('link')}</a>`).join('')}</div></section>` : '';
+    }).join('');
+  }
+  const mazhabAda = () => { const L = Object.keys(MAZHAB).filter(m => Object.values(D.KITAB).some(b => mazhabKitab(b) === m)).map(m => MAZHAB[m]); return `mazhab ${L.length > 1 ? `${L.slice(0, -1).join(', ')} dan ${L.at(-1)}` : L[0]}`; };
   function outLinks(q) {
     return D.CARI.map(([n, s, u]) => `<a class="fq-out-link" href="${esc(u(q || ''))}" target="_blank" rel="noopener"><b>${n}</b><small>${s}</small>${icon('link')}</a>`).join('');
   }
@@ -133,7 +152,7 @@
       ${kitabList(b)}`;
   }
   function kitabList(b) {
-    return `<div class="list">${b.kitab.map(([k, p, ch]) => { const kb = D.KITAB[k]; return `<a class="fq-kitab" href="${D.shamela(kb.id, p)}" target="_blank" rel="noopener"><span class="fq-kitab-ar" lang="ar" dir="rtl">${ch}</span><span class="q-main"><b>${esc(kb.name)}</b><small>${esc(kb.by)} · Shamela, hlm. ${p}</small></span>${icon('link')}</a>`; }).join('')}</div>`;
+    return `<div class="list">${b.kitab.map(([k, p, ch]) => { const kb = D.KITAB[k]; return `<a class="fq-kitab" href="${D.shamela(kb.id, p)}" target="_blank" rel="noopener"><span class="fq-kitab-ar" lang="ar" dir="rtl">${ch}</span><span class="q-main"><b>${esc(kb.name)}</b><small>${esc(kb.by)} · Shamela, hlm. ${p}</small>${tandaMazhab(mazhabKitab(kb))}</span>${icon('link')}</a>`; }).join('')}</div>`;
   }
 
   /* ---------- Masalah ---------- */
@@ -162,7 +181,7 @@
     return `<ol class="fq-refs">
           ${(m.q || []).length ? `<li style="--c:#1f9d63"><h4>Al-Quran</h4>${m.q.map(r => `<div class="fq-src" data-ayah="${r}"><p class="muted small">Memuatkan ayat ${r}</p></div>`).join('')}</li>` : ''}
           ${(m.h || []).length ? `<li style="--c:#7b5cf0"><h4>Hadis</h4>${m.h.map(k => hadithShell(k)).join('')}</li>` : ''}
-          <li style="--c:#f2704d"><h4>Kitab muktabar mazhab Syafie</h4>${kitabList(BAB[m.bab])}</li>
+          <li style="--c:#f2704d"><h4>Kitab muktabar</h4>${kitabList(BAB[m.bab])}</li>
           ${f.length ? `<li style="--c:#1192d6"><h4>Fatwa dan keputusan rasmi</h4>${f.map(fatwaCard).join('')}</li>` : ''}
         </ol>`;
   }
@@ -210,7 +229,7 @@
       <div class="fq-crumb"><a href="#ibadah/fiqh">Fiqh</a>${icon('chev')}<span>Tanya AI</span></div>
       <div class="fq-hero" style="--c:#c9853a"><span lang="ar" dir="rtl">اسأل</span><div><h2>Tanya AI berasaskan rujukan</h2><p>Setiap jawapan mesti bersandarkan sumber yang boleh anda buka sendiri.</p></div></div>
       <ol class="fq-flow fq-ai-rules">
-        <li><span class="num">1</span>AI hanya boleh memetik ${Object.keys(D.KITAB).length} kitab muktabar (Shamela; mazhab Syafie dan perbandingan mazhab), Al-Quran, hadis, fatwa rasmi Malaysia, ${D.MODEN.length} dokumen keputusan rasmi moden untuk isu semasa, dan fatwa serta irsyad terkini daripada laman web rasmi Jabatan Mufti setiap negeri dan portal e-SMAF.</li>
+        <li><span class="num">1</span>AI hanya boleh memetik ${Object.keys(D.KITAB).length} kitab muktabar (Shamela; ${mazhabAda()}, serta kitab perbandingan mazhab), Al-Quran, hadis, fatwa rasmi Malaysia, ${D.MODEN.length} dokumen keputusan rasmi moden untuk isu semasa, dan fatwa serta irsyad terkini daripada laman web rasmi Jabatan Mufti setiap negeri dan portal e-SMAF.</li>
         <li><span class="num">2</span>Setiap petikan disemak dengan teks halaman sumber. Petikan yang tidak sepadan dibuang. Petikan kitab dipaparkan bersama gambar muka surat cetakannya, atau teks digital halaman itu daripada Shamela jika gambarnya belum tersedia.</li>
         <li><span class="num">3</span>Jika tiada sumber yang sah, AI menjawab "tidak pasti" dan meminta anda merujuk mufti.</li>
       </ol>
@@ -373,10 +392,12 @@
       <div class="row-between"><p class="small muted fq-ai-q">${esc(q)}</p>${head}</div>
       <p class="fq-sum">${esc(d.ringkasan || '')}</p>
       ${(d.huraian || []).map(p => `<p>${esc(p)}</p>`).join('')}
+      ${d.nota_mazhab ? `<p class="note">${icon('alert')}<span>${esc(d.nota_mazhab)}</span></p>` : ''}
+      ${perbandingan(d, src)}
       ${d.khilaf ? `<div class="fq-ai-khilaf"><b>Perbezaan pendapat</b><p>${esc(d.khilaf)}</p></div>` : ''}
       ${d.nasihat ? `<p class="note">${icon('alert')}<span>${esc(d.nasihat)}</span></p>` : ''}
       ${d.nota_pdf ? `<p class="note">${icon('alert')}<span>${esc(d.nota_pdf)}</span></p>` : ''}
-      ${src.length ? `<h3 class="fq-sec">Rujukan</h3><div>${src.map((s, i) => sourceCard(s, apa.setiap[i], i)).join('')}</div>` : ''}
+      ${src.length ? senaraiSumber(d, src, apa) : ''}
       ${apa.senarai.length ? `<section class="fq-apa-list" aria-labelledby="fqApaH">
         <div class="row-between wrap"><h3 class="fq-sec" id="fqApaH">Senarai rujukan (APA 7)</h3><button class="btn sm ghost" data-fq-apa-semua>${icon('copy')}Salin semua</button></div>
         <div dir="ltr" lang="en">${apa.senarai.map(r => `<p class="fq-apa-ref">${r.html}</p>`).join('')}</div>
@@ -388,6 +409,44 @@
     fillSources(seq);
   }
 
+  /* Perbandingan mazhab: empat bahagian dengan susunan tetap. Pelayan memulangkan indeks sumber yang petikannya telah disahkan;
+     di sini mazhab sumber itu disemak sekali lagi supaya muka surat tidak dipaparkan di bawah mazhab yang salah. */
+  const bahagianMazhab = (d, src) => Array.isArray(d.mazhab) ? Object.keys(MAZHAB).map(m => {
+    const x = d.mazhab.find(y => y && y.mazhab === m) || {};
+    const L = (Array.isArray(x.sumber) ? x.sumber : []).map(i => src[i]).filter(s => s && s.petikan && [m, 'banding'].includes(mazhabSumber(s)));
+    return { m, L, pandangan: L.length ? String(x.pandangan || '') : '' };
+  }) : [];
+  const mukaKitab = s => [s.halaman && `${s.jilid ? `juz ${s.jilid}, ` : ''}hlm. ${s.halaman}`, s.shamela && `Shamela ${s.shamela}`].filter(Boolean).join(' · ');
+  function perbandingan(d, src) {
+    const B = bahagianMazhab(d, src); if (!B.length) return '';
+    return `<section class="fq-banding" aria-labelledby="fqBandingH">
+      <h3 class="fq-sec" id="fqBandingH">Perbandingan mazhab</h3>
+      <p class="muted small">Setiap pandangan dipaparkan bersama muka surat kitab yang menjadi sandarannya. Mazhab kitab ditentukan oleh senarai kitab Ar-Rushd, bukan oleh AI.</p>
+      <div class="fq-banding-nav" role="group" aria-label="Pergi ke mazhab">${B.map(({ m, L }) => `<button type="button" class="fq-banding-btn fq-mz-${m}" data-fq-mz="${m}"><b>${esc(MAZHAB[m])}</b><small>${L.length ? 'Ada muka surat' : 'Belum ada'}</small></button>`).join('')}</div>
+      <ul class="fq-banding-kad" tabindex="0" aria-labelledby="fqBandingH">${B.map(({ m, L, pandangan }) => `<li class="fq-banding-b fq-mz-${m}${L.length ? '' : ' kosong'}" id="fqMz-${m}">
+        <h4>${tandaMazhab(m)}</h4>
+        ${L.length ? `<p class="fq-banding-p">${pandangan ? esc(pandangan) : `<span class="fq-banding-l">Terjemahan petikan</span>${esc(L[0].maksud || '')}`}</p>
+        <div class="fq-banding-s">${L.map(s => kitabBanding(s, m, pandangan)).join('')}</div>` : `<p class="fq-banding-p muted">Belum ada muka surat kitab mazhab ${esc(MAZHAB[m])} yang dijumpai dan disahkan untuk soalan ini.</p>`}
+      </li>`).join('')}</ul>
+      <p class="note">${icon('alert')}<span>Jawapan utama di atas mengikut mazhab Syafi'i dan keputusan fatwa rasmi Malaysia. Perbandingan ini untuk memahami perbezaan pendapat, bukan untuk memilih pendapat yang paling mudah. Sebelum mengamalkan pendapat mazhab lain, rujuk Jabatan Mufti negeri anda.</span></p>
+    </section>`;
+  }
+  const kitabBanding = (s, m, pandangan) => `<div class="fq-banding-k">
+      <p class="fq-banding-n"><b>${esc(s.tajuk)}</b><small>${esc(mukaKitab(s))}</small></p>
+      ${mazhabSumber(s) === m ? '' : `<p class="small muted">Pendapat mazhab ${esc(MAZHAB[m])} seperti yang dinyatakan dalam kitab perbandingan, bukan daripada kitab mazhab itu sendiri.</p>`}
+      ${cetakPage(s, { tanda: false })}
+      <blockquote class="${isAr(s.petikan) ? 'ar fq-ar' : 'fq-tr'}"${isAr(s.petikan) ? ' lang="ar" dir="rtl"' : ''}>${esc(s.petikan)}</blockquote>
+      ${pandangan && s.maksud ? `<p class="fq-tr">${esc(s.maksud)}</p>` : ''}
+      ${ext(s.url, 'Buka di Shamela')}
+    </div>`;
+  // Senarai rujukan: dalil, kitab Syafi'i dan fatwa dahulu, kemudian kitab mazhab lain mengikut susunan mazhab
+  function senaraiSumber(d, src, apa) {
+    const LAIN = ['hanafi', 'maliki', 'hanbali'], atas = new Set(bahagianMazhab(d, src).flatMap(b => b.L));
+    const kad = L => L.map(({ s, i }) => sourceCard(s, apa.setiap[i], i, atas.has(s))).join('');
+    const semua = src.map((s, i) => ({ s, i, t: LAIN.indexOf(mazhabSumber(s)) })), utama = semua.filter(x => x.t < 0), lain = semua.filter(x => x.t >= 0).sort((a, b) => a.t - b.t);
+    return `${utama.length ? `<h3 class="fq-sec">Rujukan</h3><div>${kad(utama)}</div>` : ''}${lain.length ? `<h3 class="fq-sec">Rujukan mazhab lain</h3><div>${kad(lain)}</div>` : ''}`;
+  }
+
   // Rujukan APA 7 satu sumber dan petikan dalam teks (kurungan dan naratif)
   const apaBlok = (r, i) => r ? `<div class="fq-apa">
       <div class="fq-apa-head"><span>Rujukan APA 7</span><span class="fq-apa-btns"><button class="link-btn" data-fq-apa="${i}">${icon('copy')}Salin rujukan</button><button class="link-btn" data-fq-apa-teks="${i}">${icon('copy')}Salin petikan dalam teks</button></span></div>
@@ -395,7 +454,8 @@
       <p class="fq-apa-teks"><span>Dalam teks</span><span dir="ltr" lang="en">${r.dalam.html.kurung}</span> atau <span dir="ltr" lang="en">${r.dalam.html.naratif}</span></p>
       ${r.pdf ? '<p class="small muted">Nombor muka surat di atas ialah muka surat PDF. Jika nombor yang tercetak pada halaman itu berbeza, gunakan nombor yang tercetak.</p>' : ''}
     </div>` : '';
-  function sourceCard(s, r, i) {
+  // lipat: muka surat ini sudah dipaparkan dalam perbandingan mazhab, jadi gambarnya dilipat dan tidak dimuat dua kali
+  function sourceCard(s, r, i, lipat) {
     const [jenis, c] = JENIS[s.jenis] || JENIS.lain;
     // Artikel laman Jabatan Mufti: negeri yang mengeluarkannya, jabatan dan tarikh terbit
     const label = s.negeri ? `${jenis} · ${esc(s.negeri)}` : jenis;
@@ -406,10 +466,10 @@
     const hk = s.id && s.id.startsWith('hadis:') && D.H[s.id.slice(6)] ? s.id.slice(6) : '';
     const live = hk ? `<p class="fq-isi"><span>Isi ringkas</span>${esc(D.H[hk].isi)}</p><div class="fq-live"><p class="muted small">Memuatkan teks hadis</p></div>` : '';
     return `<div class="fq-src fq-ai-src" style="--c:${c}"${hk ? ` data-hadith="${hk}"` : ''}>
-      <div class="row-between"><span class="fq-ai-kind">${label}</span>${ext(gambarDok(s) || s.url, s.jenis === 'kitab' || s.pdf ? 'Buka muka surat' : s.negeri ? 'Buka laman Mufti' : 'Buka sumber')}</div>
+      <div class="row-between"><span class="fq-ai-kepala"><span class="fq-ai-kind">${label}</span>${tandaMazhab(mazhabSumber(s))}</span>${ext(gambarDok(s) || s.url, s.jenis === 'kitab' || s.pdf ? 'Buka muka surat' : s.negeri ? 'Buka laman Mufti' : 'Buka sumber')}</div>
       <b>${esc(s.tajuk)}</b>${page || printed ? `<p class="small muted">${[page, printed].filter(Boolean).join(' · ')}</p>` : ''}
       ${s.penerbit || s.edisi ? `<p class="small muted">Cetakan: ${esc([s.penerbit, s.edisi && (s.penerbit ? 'cetakan ' + s.edisi : s.edisi), s.tahun].filter(Boolean).join(', '))}</p>` : ''}
-      ${cetakPage(s)}
+      ${cetakPage(s, { lipat, tanda: false })}
       ${s.petikan ? `<blockquote class="${isAr(s.petikan) ? 'ar fq-ar' : 'fq-tr'}"${isAr(s.petikan) ? ' lang="ar" dir="rtl"' : ''}>${esc(s.petikan)}</blockquote>` : ''}
       ${s.maksud ? `<p class="fq-tr">${esc(s.maksud)}</p>` : ''}
       ${s.untuk ? `<p class="small muted">Menyokong: ${esc(s.untuk)}</p>` : ''}
@@ -419,9 +479,13 @@
     </div>`;
   }
 
+  function mazhabTeks(d) {
+    const B = bahagianMazhab(d, d.sumber || []);
+    return B.length ? ['', 'Perbandingan mazhab:', ...B.map(({ m, L, pandangan }) => `- ${namaMazhab(m)}: ${L.length ? `${pandangan || L[0].maksud} (${L.map(s => [s.tajuk, mazhabSumber(s) === m ? '' : 'kitab perbandingan', mukaKitab(s)].filter(Boolean).join(', ')).join('; ')})` : 'belum ada muka surat kitab yang disahkan'}`), ''] : [];
+  }
   function aiCite({ d, q, apa }) {
-    const out = [`Soalan: ${q}`, '', d.ringkasan || '', ...(d.huraian || []), d.khilaf ? 'Perbezaan pendapat: ' + d.khilaf : '', '', 'Rujukan:'];
-    (d.sumber || []).forEach(s => out.push(`- ${s.tajuk}${s.negeri && s.oleh ? `, ${s.oleh}` : ''}${s.shamela ? `, Shamela hlm. ${s.shamela}` : ''}${s.penerbit || s.edisi ? `, cetakan ${[s.penerbit, s.edisi, s.tahun].filter(Boolean).join(', ')}` : ''}${s.pdf ? `, PDF hlm. ${s.pdf}${s.pdf_url ? ` (${s.pdf_url})` : ''}` : ''}${s.halaman ? `, hlm. ${s.halaman}` : ''} (${s.url})${s.petikan ? `\n  "${s.petikan}"` : ''}`));
+    const out = [`Soalan: ${q}`, '', d.ringkasan || '', ...(d.huraian || []), ...mazhabTeks(d), d.nota_mazhab || '', d.khilaf ? 'Perbezaan pendapat: ' + d.khilaf : '', '', 'Rujukan:'];
+    (d.sumber || []).forEach(s => out.push(`- ${s.tajuk}${mazhabSumber(s) ? ` (${namaMazhab(mazhabSumber(s))})` : ''}${s.negeri && s.oleh ? `, ${s.oleh}` : ''}${s.shamela ? `, Shamela hlm. ${s.shamela}` : ''}${s.penerbit || s.edisi ? `, cetakan ${[s.penerbit, s.edisi, s.tahun].filter(Boolean).join(', ')}` : ''}${s.pdf ? `, PDF hlm. ${s.pdf}${s.pdf_url ? ` (${s.pdf_url})` : ''}` : ''}${s.halaman ? `, hlm. ${s.halaman}` : ''} (${s.url})${s.petikan ? `\n  "${s.petikan}"` : ''}`));
     if (d.nota_pdf) out.push('', d.nota_pdf);
     if (apa && apa.senarai.length) out.push('', 'Senarai rujukan (APA 7):', ...apa.senarai.map(r => r.teks));
     out.push('', 'Dijana oleh Tanya AI Ar-Rushd. Bukan fatwa; semak sumber asal.');
@@ -474,6 +538,8 @@
     if (e.target.closest('[data-fq-ask]')) return ask();
     const bk = e.target.closest('[data-fq-bab]'), sl = e.target.closest('[data-fq-soal]'), lj = e.target.closest('[data-fq-lanjut]');
     if (bk) return senaraiSoalan(bk.dataset.fqBab);
+    const mz = e.target.closest('[data-fq-mz]'), bhg = mz && document.getElementById(`fqMz-${mz.dataset.fqMz}`);
+    if (bhg) { const L = bhg.parentElement; L.scrollTo({ left: L.scrollLeft + bhg.getBoundingClientRect().left - L.getBoundingClientRect().left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
     const lg = e.target.closest('[data-fq-lagi]');
     if (lg) { senaraiSoalan(lg.dataset.fqLagi, true); const b = $$('#fqSenarai .fq-soal')[8]; if (b) b.focus(); return; }
     if (sl) return jawabSedia(FiqhSoalan.S[+sl.dataset.fqSoal], true);
