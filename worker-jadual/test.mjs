@@ -217,6 +217,12 @@ assert.deepEqual(masa('10 - 1 PM'), [600, 780]); assert.equal(masa(' PM'), null)
   mod = 'ok'; kerja = []; await minta('/session'); await Promise.all(kerja);
   peti.delete('https://jadual.siswacap.my/session'); mod = 'kosong'; r = await minta('/session');
   assert.equal(r.status, 200); assert.equal((await r.json()).code, '20264'); assert.ok(r.headers.get('x-jadual-lama'));
+  // Begitu juga /groups: senarai kursus kosong bukan 404 "kursus tiada"
+  const g = '/groups?campus=B&course=CSC584';
+  mod = 'ok'; kerja = []; r = await minta(g); assert.equal(r.status, 200); const kump = await r.json(); await Promise.all(kerja);
+  for (const k of [...peti.keys()]) if (!k.includes('_lama')) peti.delete(k);
+  mod = 'kosong'; r = await minta(g);
+  assert.equal(r.status, 200); assert.deepEqual(await r.json(), kump); assert.ok(r.headers.get('x-jadual-lama'));
   // Cache yang gagal menulis tidak merosakkan jawapan
   mod = 'ok'; r = await worker.fetch(new Request(kunci), env, null, { fetch: f, cache: { match: async () => undefined, put: async () => { throw new Error('penuh'); } } });
   assert.equal(r.status, 200);

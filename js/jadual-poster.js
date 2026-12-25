@@ -89,14 +89,19 @@
         x.save(); rr(x, g, bx, by, bw, bh, 6.5 * k); path(x, bx, by, bw, bh, 6.5 * k); x.clip();
         const p = Math.min(6 * k, bw * .08), tw = bw - p * 2, dasar = by + bh - 3.5 * k;
         let fs = o.kod * k; x.font = F(750, fs); const lw = x.measureText(s.it.course).width; if (lw > tw) fs = Math.max(fs * .4, fs * tw / lw * .98);
+        fs = Math.min(fs, bh * .78);   // kelas 30 minit dalam minggu yang panjang
         x.textAlign = 'left'; x.fillStyle = '#ffffff'; x.font = F(750, fs);
         let ty = by + Math.min(4.5 * k, bh * .16) + fs * .8; x.fillText(fit(x, s.it.course, tw), bx + p, ty);
         const kecil = o.kecil * k;
         const baris = (t, max, w8) => { x.font = F(w8, kecil); for (const l of wrap(x, t, tw, max)) { if (ty + kecil * 1.24 > dasar) return; ty += kecil * 1.24; x.fillText(l, bx + p, ty); } };
         x.fillStyle = 'rgba(255,255,255,.94)';
         ty += kecil * .1;
-        if (o.masa) baris(`${J.fmtShort(s.s)} – ${J.fmtShort(s.e)}`, 1, 550);
-        if (o.bilik && s.room) baris(s.room, 2, 650);
+        // Kelas sejam: jika masa dan bilik tidak muat dalam dua baris, satukan; jika satu baris pun tidak muat, bilik di sebelah kod
+        const masa = o.masa ? `${J.fmtShort(s.s)} – ${J.fmtShort(s.e)}` : '', bilik = o.bilik && s.room ? s.room : '', muat = n => ty + kecil * 1.24 * n <= dasar;
+        if (masa && bilik && !muat(2)) {
+          if (muat(1)) baris(`${bilik}, ${masa}`, 1, 600);
+          else { x.font = F(750, fs); const kw = x.measureText(s.it.course).width + 10 * k; x.font = F(600, Math.min(kecil, fs)); if (tw - kw > 20 * k) x.fillText(fit(x, bilik, tw - kw), bx + p + kw, ty - kecil * .1); }
+        } else { if (masa) baris(masa, 1, 550); if (bilik) baris(bilik, 2, 650); }
         if (o.nama && s.it.name) baris(J.nice(s.it.name), 2, 450);
         x.restore();
         if (J.clash && J.clash.has(s.asal)) { path(x, bx + k * .6, by + k * .6, bw - k * 1.2, bh - k * 1.2, 6 * k); x.strokeStyle = '#ffd9a0'; x.lineWidth = 1.2 * k; x.setLineDash([3 * k, 2.4 * k]); x.stroke(); x.setLineDash([]); }
