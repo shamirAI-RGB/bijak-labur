@@ -511,7 +511,8 @@ const KES = [
     await t.ada('#notifSub', /^Notifikasi apabila masuk waktu$/);
     await tungguAzan(page, a => a.some(x => x.path === '/batal'), 'batal');
     sama(globalThis.__azan.find(x => x.path === '/batal').badan.endpoint.startsWith('https://fcm.googleapis.com/'), true, 'Badan /batal');
-    sama(await page.evaluate(() => window.__panggil.includes('unsubscribe')), true, 'Pelayar dinyahlanggan');
+    // Pelayar dinyahlanggan selepas pelayan menjawab /batal, jadi ia boleh tiba sesaat kemudian
+    await page.waitForFunction(() => window.__panggil.includes('unsubscribe'), null, { timeout: 8000, polling: 50 }).catch(() => { throw new Error('Pelayar tidak dinyahlanggan selepas /batal'); });
     pastikan(await page.$eval('#notifUji', e => e.classList.contains('hidden')), 'Butang uji sepatutnya tersembunyi');
   } },
 
@@ -1180,7 +1181,8 @@ const KES = [
 const sedia = (t, page) => ({ ...t,
   // Elemen dibawa ke tengah skrin dahulu: bar tab bawah boleh menutup butang di hujung skrin dan melambatkan klik
   klik: async sel => {
-    try { const el = await page.waitForSelector(sel, { timeout: 8000 }); await el.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await el.click({ timeout: 8000 }); }
+    // Locator (bukan pemegang elemen) mencari semula butang jika panel dilukis semula semasa halaman bertukar
+    try { const el = page.locator(sel).first(); await el.waitFor({ timeout: 8000 }); await el.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }), null, { timeout: 8000 }); await el.click({ timeout: 8000 }); }
     catch (e) { throw new Error(`klik ${sel}: ${e.message.split('\n')[0]}`); }
   },
   pilih: (sel, v) => page.selectOption(sel, v, { timeout: 8000 }).catch(e => { throw new Error(`pilih ${sel}: ${e.message.split('\n')[0]}`); }) });
