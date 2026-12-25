@@ -23,23 +23,16 @@ const FiqhBank = (function () {
   }
   const muat = () => janji || (janji = minta('/soalan').then(d => {
     S = (d.senarai || []).filter(x => Array.isArray(x)).map(([id, q, k, bab, jenis, t, kata, konteks, kitab]) => ({ id, q, k, bab, jenis, t, kata, konteks: konteks || '', kitab: kitab === 1 ? 'memetik kitab' : kitab === 2 ? 'ada bab kitab' : '' }));
-    // Indeks songsang: kata -> [[nombor soalan, berat], ...]; kata dalam tajuk lebih berat daripada kata dalam soalan
-    indeks = new Map();
-    S.forEach((s, i) => {
-      const q = new Set(FiqhSoalan.kata(s.q));
-      q.forEach(w => { if (!indeks.has(w)) indeks.set(w, []); indeks.get(w).push([i, 1.15]); });
-      FiqhSoalan.kata(`${s.kata} ${s.konteks}`).forEach(w => { if (q.has(w)) return; if (!indeks.has(w)) indeks.set(w, []); indeks.get(w).push([i, 0.85]); });
-    });
+    // Padanan dikongsi dengan ujian (FiqhPadan dalam js/fiqh-soalan.js): kata dalam tajuk lebih berat daripada kata dalam soalan
+    indeks = FiqhPadan.indeks(S);
     return S;
   }).catch(e => { janji = null; throw e; }));
 
-  function cari(teks, ambang = 0.5) {
-    if (!S) return [];
-    const w = FiqhSoalan.kata(teks); if (!w.length) return [];
-    const berat = x => Math.log(1 + S.length / ((indeks.get(x) || []).length || 0.5)), jumlah = w.reduce((n, x) => n + berat(x), 0), skor = new Map();
-    w.forEach(x => (indeks.get(x) || []).forEach(([i, b]) => skor.set(i, (skor.get(i) || 0) + b * berat(x))));
-    return [...skor].map(([i, n]) => [i, n / jumlah]).filter(x => x[1] >= ambang).sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(x => S[x[0]]);
-  }
+  const cari = (teks, ambang = 0.35) => S ? indeks.cari(teks).filter(x => x.n >= ambang).map(x => S[x.i]) : [];
+  // Cadangan semasa menaip: soalan yang bercanggah pada perkataan penentu (cth. sengaja dan lupa) tidak dicadangkan
+  const cadangan = (teks, ambang = 0.55) => S ? indeks.cari(teks).filter(x => x.n >= ambang && !x.canggah).map(x => S[x.i]) : [];
+  // Tawaran selepas butang Tanya: hanya jika semua kata soalan ada dalam tajuk dan tiada perkataan yang mengubah hukum berbeza
+  const tawaran = teks => S ? indeks.cari(teks).filter(x => x.kuat).map(x => S[x.i]) : [];
   const baris = s => `<a class="fq-row fq-soal fq-bank-baris" href="#ibadah/fiqh/soalan/${esc(s.id)}"><span class="q-main"><b>${esc(s.q)}</b>${s.konteks ? `<span class="fq-bank-konteks">${esc(s.konteks)}</span>` : ''}<small>${esc([JENIS[s.jenis] || JENIS.hukum, negeri(s.k), s.kitab].filter(Boolean).join(', '))}</small></span>${icon('chev', 'ic chev')}</a>`;
 
   /* ---------- Halaman senarai ---------- */
@@ -123,5 +116,5 @@ const FiqhBank = (function () {
     if (e.target.closest('[data-fb-salin]') && buka) { try { await navigator.clipboard.writeText(teksSalin(buka)); toast('Jawapan disalin'); } catch { toast('Tidak dapat menyalin'); } }
   });
 
-  return { senarai, satu, muat, cari, baris, tutup: () => { seq++; } };
+  return { senarai, satu, muat, cari, cadangan, tawaran, baris, tutup: () => { seq++; } };
 })();

@@ -1417,6 +1417,59 @@ console.log('Semua ujian Tanya AI lulus');
   console.log('bank soalan OK');
 }
 
+// Bank soalan: padanan soalan pelajar dengan soalan mufti (FiqhPadan, js/fiqh-soalan.js), diukur dengan soalan berlabel (uji-bank.json)
+{
+  const { DATA, barisUji, muatBank, mutasi, padan, setBagi, ukur } = await import('./uji-bank.mjs');
+  const { bankSoalan } = await import('./src/soalan.js');
+  assert.ok(DATA.soalan.length >= 150 && DATA.perangkap.length >= 40);
+  assert.equal(new Set([...DATA.soalan, ...DATA.perangkap].map(x => x[0])).size, DATA.soalan.length + DATA.perangkap.length, 'tiada soalan berulang');
+  const P = padan(), kata = s => [...P.huraikan(s).kata], nafi = s => [...P.huraikan(s).nafi];
+  // Singkatan, ejaan dan istilah Inggeris yang sama maksudnya
+  for (const [a, b] of [['sy nk tnya mcm mana sembahyang jumaat', 'solat jumaat'], ["wudu' batal", 'wuduk batal'], ['posa ramadhan', 'puasa ramadan'], ['time period solat', 'time haid solat'], ['loan bank', 'pinjaman bank'], ['crypto', 'kripto'], ["talaq", 'talak'], ['Al-Quran', 'quran'], ['ganti posa', 'qadha puasa']]) assert.deepEqual(kata(a), kata(b), a);
+  // Perkataan yang mengubah hukum tidak digugurkan dan tidak disamakan antara satu sama lain
+  const PENTING = 'sengaja lupa sebelum selepas lelaki wanita suami isteri imam makmum masbuk haid nifas istihadah junub sunat fardu qada qasar jamak tamam nazar fidyah kaffarah mani mazi wadi hamil ibu bapa anak konvensional takaful lapik syak darurat cerai talak fasakh riba faedah halal'.split(' ').slice(0, -1);
+  for (const w of PENTING) assert.ok(kata(`emas ${w} padi`).includes(w), w);
+  assert.equal(new Set(PENTING.map(w => P.akar(w))).size, PENTING.length);
+  for (const v of P.SAMA.values()) assert.equal(P.akar(v), v, `bentuk piawai ${v}`);
+  assert.notDeepEqual(kata('solat wajib'), kata('solat sunat'));
+  assert.notDeepEqual(kata('masbuk'), kata('muwafik'));
+  assert.ok(!kata('kota Makkah').includes('ibu'));
+  // "tak" sebagai nafi, sebagai penanda soalan, atau kabur ("boleh x puasa")
+  for (const s of ['solat tanpa telekung', 'solat x pakai telekung', 'solat tidak memakai telekung']) assert.deepEqual(nafi(s), ['telekung'], s);
+  for (const s of ['batal wuduk tak', 'batal wuduk x?', 'sah tak solat duduk', 'sah atau tidak solat duduk', 'batal puasa tak kalau suntik']) assert.deepEqual(nafi(s), [], s);
+  assert.equal(P.huraikan('org sakit blh x puasa').kabur, true);
+  assert.ok(kata('solat tak sengaja batal').includes('takdisengajakan') && !kata('solat tak sengaja batal').includes('sengaja'));
+
+  const bank = await muatBank(barisUji());
+  // Lantai prestasi: sedikit di bawah nilai yang diukur, supaya kemerosotan dikesan
+  for (const [set, satu, lima, tawar] of [['tala', 0.9, 0.94, 0.42], ['simpanan', 0.9, 0.94, 0.32]]) {
+    const h = ukur(bank, set);
+    assert.ok(h.satu / h.n >= satu && h.lima / h.n >= lima && h.tawarBetul / h.n >= tawar, `${set}: ${h.satu} ${h.lima} ${h.tawarBetul} / ${h.n}`);
+    assert.deepEqual([h.salah, h.kena], [[], []], `${set}: tiada tawaran yang salah`);
+  }
+  assert.ok(DATA.perangkap.some(x => setBagi(x[0]) === 'simpanan'));
+  const M = mutasi(); assert.ok(M.length > 250);
+  assert.deepEqual(M.filter(([q, no]) => bank.tawaran(q).some(s => +s.id === no)).map(x => x[0]), [], 'satu perkataan penentu yang berbeza menghalang tawaran');
+  // Ejaan yang diteka membantu carian sahaja, tidak pernah menjadi tawaran
+  assert.equal(bank.cari('hukum penggunaan inhalerr ketika puasa')[0]?.id, '6149');
+  assert.equal(bank.tawaran('lelaki memakai cincin suara').length, 0);
+  assert.equal(bank.tawaran('puasa').length, 0, 'satu kata tidak memadai');
+  assert.deepEqual([bank.cari('constructor __proto__').length, bank.cari('').length, bank.cari('؟').length], [0, 0, 0]);
+
+  // Senarai yang dibina oleh pelayan dibaca oleh padanan pelayar yang sama
+  const isi = 'Hukumnya adalah harus dan tidak dilarang menurut pandangan yang asah dalam mazhab Syafie seperti yang dijelaskan oleh para ulama. '.repeat(3);
+  const art = (n, tajuk, tanya) => [`https://www.muftiwp.gov.my/ms/artikel/irsyad-hukum/umum/${n}-irsyad-hukum-siri-ke-${n}-x`, `IRSYAD HUKUM SIRI KE-${n}: ${tajuk}`, '2025-05-23', `Soalan\n${tanya}\nJawapan\n${isi}`];
+  const b = bankSoalan({ wp: [art(8001, 'HUKUM MAKAN KERANA TERLUPA KETIKA BERPUASA', 'Saya termakan ketika berpuasa. Apakah hukumnya?'), art(8002, 'HUKUM WANITA HAID MEMBACA AL-QURAN', 'Bolehkah saya membaca al-Quran?')] });
+  const pelayan = await muatBank(JSON.parse(b.files.get('rujukan/soalan.json')).senarai), t = q => [...pelayan.tawaran(q)].map(s => s.q);
+  assert.deepEqual(t('mkn masa posa sbb terlupa'), ['Hukum makan kerana terlupa ketika berpuasa']);
+  assert.deepEqual(t('pompuan period blh baca quran x'), ['Hukum wanita haid membaca al-Quran']);
+  for (const q of ['makan dgn sengaja masa puasa', 'makan masa puasa', 'perempuan nifas baca quran', 'perempuan istihadah baca quran', 'haid baca quran tanpa suara']) assert.deepEqual(t(q), [], q);
+  const syarat = await muatBank([['a', 'Hukum menjual barang yang belum dimiliki'], ['b', 'Hukum bersedekah dengan wang haram'], ['c', 'Hukum suami memberi zakat kepada isteri'], ['d', 'Hukum wanita keluar bekerja tanpa izin suami']].map(([id, q]) => [id, q, 'wp', 'semasa', 'hukum', '', '', '', 0]));
+  for (const q of ['jual barang yang dimiliki', 'bersedekah dengan wang', 'isteri beri zakat kepada suami', 'wanita keluar bekerja dgn izin suami']) assert.equal(syarat.tawaran(q).length, 0, q);
+  for (const [q, id] of [['jual brg yg blm dimiliki', 'a'], ['sedekah guna duit haram', 'b'], ['suami bg zakat kat isteri', 'c'], ['pompuan keluar kerja x izin suami', 'd']]) assert.equal(syarat.cari(q)[0]?.id, id, q);
+  console.log('padanan bank soalan OK');
+}
+
 // Bank soalan: muka surat kitab dipadankan daripada petikan Arab dalam artikel (src/padan-kitab.js)
 {
   const { petikanArab, kitabDisebut, padanKitab } = await import('./src/padan-kitab.js');

@@ -108,7 +108,10 @@ const SOAL_WP = n => [`https://www.muftiwp.gov.my/ms/artikel/irsyad-hukum/umum/$
   `Umum\nJumlah paparan: 4299\nSoalan\nAssalamualaikum. Bolehkah saya menjamak solat di pejabat apabila hendak bermusafir pada waktu petang?\nRingkasan Jawapan\nHukum menjamak solat sebelum memulakan perjalanan adalah tidak dibenarkan dalam mazhab Syafie.\nHuraian Jawapan\nPerjalanan mesti telah bermula dengan keluar daripada kawasan mukim dan tidak memadai dengan niat untuk bermusafir.\nالطُّهُورُ شَطْرُ الإيمانِ\nMaksudnya: "Kebersihan ialah separuh daripada keimanan."\nRiwayat Muslim (223)\nImam al-Nawawi menyebut dalam al-Majmu':\n${NAS_KITAB}\nMaksudnya: anak kambing itu halal dimakan menurut pandangan yang asah.\n(Rujuk: Al-Majmu' Syarh al-Muhazzab, 3/413)\nPerkara ini turut disentuh dalam al-Quran.\n(Surah al-Baqarah: 275)`];
 const SOAL_SEL = ['https://emusykil.muftiselangor.gov.my/index.php/site/jawapan?id=77', 'x', '', `Soalan:\nSaya memandu e-hailing dan pelanggan membawa <b>kucing</b> peliharaan. Adakah saya perlu menyucikan tempat duduk itu?\nJawapan:\n${'Tempat duduk itu tidak perlu dibasuh jika tiada kesan najis yang jelas dan yakin. '.repeat(70)}`];
 export const env = { RUJUKAN: { fetch: async req => { const p = new URL(req.url).pathname.slice(1), f = BANK.files.get(p); return f ? new Response(f) : new Response('', { status: 404 }); } } };
-const BANK = bankSoalan({ wp: Array.from({ length: 25 }, (_, i) => SOAL_WP(i + 1)), selangor: [SOAL_SEL] }, { majmu: ['', `فرع ${NAS_KITAB} والله أعلم`], manhaji: [...Array(39).fill(''), 'كيفية التطير من النجاسات:\nالنجاسة إما مغلظة'] });
+// Dua soalan yang hampir sama tetapi berbeza hukumnya: terlupa dan sengaja
+const SOAL_PUASA = (n, tajuk) => [`https://www.muftiwp.gov.my/ms/artikel/irsyad-hukum/umum/${n}-irsyad-hukum-siri-ke-${n}-x`, `IRSYAD HUKUM SIRI KE-${n}: ${tajuk}`, '2025-05-23',
+  `Soalan\nApakah hukumnya?\nJawapan\n${'Penjelasan ini adalah contoh untuk ujian sahaja dan tidak mengandungi hukum yang sebenar. '.repeat(5)}`];
+const BANK = bankSoalan({ wp: [...Array.from({ length: 25 }, (_, i) => SOAL_WP(i + 1)), SOAL_PUASA(7001, 'HUKUM MAKAN KETIKA PUASA KERANA TERLUPA'), SOAL_PUASA(7002, 'HUKUM MAKAN KETIKA PUASA DENGAN SENGAJA')], selangor: [SOAL_SEL] }, { majmu: ['', `فرع ${NAS_KITAB} والله أعلم`], manhaji: [...Array(39).fill(''), 'كيفية التطير من النجاسات:\nالنجاسة إما مغلظة'] });
 BANK.files.set('rujukan/cetakan.json', JSON.stringify({ majmu: { penerbit: 'Dar al-Fikr', edisi: '', fail: ['https://archive.org/download/x/x.pdf'], peta: { 2: [0, 31] }, paparan: [{ gambar: 'https://archive.org/download/x/page/n{n}_w800.jpg', lihat: 'https://archive.org/details/x/page/n{n}', off: -1 }] } }));
 
 export const fixture = [
@@ -991,21 +994,34 @@ const KES = [
     await t.isi('#fqAsk', 'pelanggan bawa kucing dalam e-hailing');
     await t.ada('#fqSerupa .fq-bank-baris', /^Adakah saya perlu menyucikan tempat duduk itu\?Saya memandu e-hailing dan pelanggan membawa <b>kucing<\/b>/);
     // Butang Tanya: soalan serupa ditawarkan dahulu tanpa AI; soalan lain, atau "Tetap tanya AI", meneruskan ke log masuk
+    // Padanan sebahagian sahaja kekal sebagai cadangan: butang Tanya terus ke Tanya AI (log masuk)
     await t.isi('#fqAsk', 'pelanggan membawa kucing dalam e-hailing');
+    await t.klik('[data-fq-ask]'); await page.waitForSelector('dialog[open]'); await page.keyboard.press('Escape');
+    sama(await page.$$eval('.fq-tawar', x => x.length), 0, 'Padanan sebahagian tidak ditawarkan');
+    await t.isi('#fqAsk', 'pelanggan e-hailing bwk kucing peliharaan, kena sucikan tempat duduk ke');
     await t.klik('[data-fq-ask]');
     await t.ada('.fq-tawar', /Soalan serupa sudah dijawab oleh jabatan mufti[\s\S]*kucing[\s\S]*Tetap tanya AI/);
     sama(await page.$$eval('.fq-tawar .fq-bank-baris', x => [x.length, x[0].getAttribute('href').startsWith('#ibadah/fiqh/soalan/')]), [1, true], 'Tawaran memaut ke jawapan');
     sama(await page.$$eval('.fq-tawar .fq-bank-konteks b', x => x.length), 0, 'HTML dilepaskan dalam tawaran');
     await tiadaLimpahan(page);
     await t.klik('.fq-tawar [data-fq-lanjut]'); await page.waitForSelector('dialog[open]'); await page.keyboard.press('Escape');
+    // Singkatan difahami, dan hanya soalan dengan keadaan yang sama ditawarkan (terlupa, bukan sengaja)
+    await t.isi('#fqAsk', 'mkn masa posa sbb terlupa blh ke'); await t.klik('[data-fq-ask]');
+    await t.ada('.fq-tawar .fq-bank-baris', /^Hukum makan ketika puasa kerana terlupa/);
+    sama(await page.$$eval('.fq-tawar .fq-bank-baris', x => x.length), 1, 'Hanya soalan yang sama keadaannya ditawarkan');
+    // Keadaan tidak dinyatakan: tiada tawaran, terus ke Tanya AI (log masuk)
+    await t.isi('#fqAsk', 'apa hukum makan ketika puasa di sekolah'); await t.klik('[data-fq-ask]');
+    await page.waitForSelector('dialog[open]'); await page.keyboard.press('Escape');
+    sama(await page.$$eval('.fq-tawar', x => x.length), 0, 'Tiada tawaran apabila keadaan berbeza');
     await t.klik('.fq-bank-cta');
-    await t.ada('#fbJumlah', /^26 soal jawab dan fatwa yang ditulis oleh jabatan mufti\./);
+    await t.ada('#fbJumlah', /^28 soal jawab dan fatwa yang ditulis oleh jabatan mufti\./);
     // Bab solat dahulu, 20 baris dan butang tunjuk lagi
     sama(await page.$$eval('#fbSenarai .fq-bank-baris', x => x.length), 20, 'Baris pertama');
     await t.klik('[data-fb-lagi]');
     sama(await page.$$eval('#fbSenarai .fq-bank-baris', x => x.length), 25, 'Semua baris bab');
-    await t.klik('[data-fb-bab="puasa"]'); await t.ada('#fbSenarai', /^Tiada soalan dalam bab ini\.$/);
+    await t.klik('[data-fb-bab="haji"]'); await t.ada('#fbSenarai', /^Tiada soalan dalam bab ini\.$/);
     await t.isi('#fbCari', 'zzz tiada'); await t.ada('#fbSenarai', /^Tiada soalan yang sepadan dengan "zzz tiada"/);
+    await t.isi('#fbCari', 'smbhyg jamak kat ofis bhgn'); await t.ada('#fbSenarai .fq-bank-baris', /^Hukum solat jamak di pejabat bahagian/);
     await t.isi('#fbCari', 'kucing e-hailing'); await t.ada('#fbSenarai', /^1 soalan sepadan/);
     await tiadaLimpahan(page);
     // Teks luar dilepaskan (tiada HTML), dan jawapan panjang memaut ke laman asal
@@ -1043,7 +1059,7 @@ const KES = [
     await t.buka('#ibadah/fiqh/soalan');
     await t.ada('#fbSenarai .note', /^Tidak dapat menghubungi pelayan\. Semak sambungan internet anda\.$/);
     gagal = false; await t.klik('[data-fb-semula]');
-    await t.ada('#fbJumlah', /^26 soal jawab/);
+    await t.ada('#fbJumlah', /^28 soal jawab/);
   } },
 
   { kumpulan: K, nama: 'Soalan sedia ada: setiap soalan berpaut pada masalah dan fatwa yang wujud, tiada pendua, dan carian menemuinya', langkah: async (t, page) => {

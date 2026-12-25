@@ -125,4 +125,272 @@ const FiqhSoalan = (function () {
 
   return { S, cari, tepat, kata };
 })();
+
+/* Ar-Rushd: padanan soalan untuk bank soalan Jabatan Mufti (js/fiqh-bank.js). Peraturan tetap sahaja, tanpa AI.
+   Dua tahap: carian (disusun mengikut kesamaan, bertolak ansur dengan ejaan) dan tawaran kuat (sangat ketat).
+   Perkataan yang mengubah hukum (tidak, tanpa, sengaja, lupa, sebelum, selepas, haid, nifas, istihadah, sunat, qada, imam, suami dan
+   lain-lain) tidak pernah digugurkan atau disamakan: soalan yang berbeza pada perkataan itu tidak ditawarkan. */
+const FiqhPadan = (function () {
+  const peta = t => { const o = new Map(); t.trim().split('\n').forEach(b => { const [k, v] = b.split(':'); v.trim().split(/\s+/).forEach(w => o.set(w, k.trim())); }); return o; };
+  const set = t => new Set(t.trim().split(/\s+/));
+  // Ejaan, singkatan, loghat dan istilah Inggeris bagi perkataan yang SAMA maksudnya sahaja
+  const SAMA = peta(`tidak: x tak tk tdk xde tiada takde takda takdak tanpa bukan bkn dak
+    boleh: blh bleh leh bole buleh
+    solat: solah salat shalat sholat sembahyang smbhyg semayang pray prayer
+    wuduk: wudhu wudhuk wudu wuduq wudlu udhu
+    tayammum: tayamum
+    puasa: posa pose puase fasting shaum
+    ramadan: ramadhan romadhon
+    quran: alquran
+    haid: haidh haidz period menstruasi menses
+    istihadah: istihadhah istihadoh
+    qada: qadha qadho qodho kada
+    zohor: zuhur zuhr zohr dzuhur dhuhr
+    asar: ashar asr
+    isyak: isya isha
+    jumaat: jumat jummah friday
+    dhuha: duha
+    tarawih: terawih tarawikh terawikh traweh teraweh
+    takbir: takbiratul
+    fatihah: fatiha
+    tahiyat: tahiyyat tasyahud
+    jemaah: jamaah jemah berjemaah berjamaah
+    masbuk: masbuq
+    akikah: aqiqah aqiqoh
+    saie: sai sae
+    umrah: umroh
+    talak: talaq
+    nikah: menikah menikahi dinikahkan menikahkan mengahwini dikahwini kahwin kawin berkahwin perkahwinan pernikahan kawen married marry
+    wanita: perempuan pompuan ppuan pmpuan prempuan muslimah cewek
+    lelaki: laki llaki
+    isteri: istri wife bini
+    suami: husband
+    jenazah: mayat mayit
+    kubur: kubor perkuburan pusara
+    babi: khinzir
+    anak: ank
+    bayi: baby
+    ibu: mak emak ummi
+    bapa: ayah abah
+    datuk: atok atuk tok
+    hamil: mengandung pregnant bersarat
+    gugur: keguguran miscarriage
+    jimak: bersetubuh persetubuhan berjimak setubuh jimaq
+    onani: beronani masturbasi melancap
+    mani: sperma
+    halal: hlal
+    haram: hrm harom
+    wajib: wajb
+    sunat: sunnat
+    sebelum: sblm sebelom before
+    selepas: lepas lps slps selps setelah sesudah after
+    lupa: terlupa lupe kelupaan melupakan
+    silap: tersilap tersalah salah tersalahnya
+    sengaja: sgja kesengajaan
+    ragu: keraguan meragui
+    mati: kematian meninggal
+    marah: kemarahan
+    lapik: berlapik melapik
+    pelihara: memelihara peliharaan
+    darurat: dharurat
+    syak: syakki
+    zina: berzina penzinaan
+    kentut: berkentut
+    kencing: kencingnya
+    bukanislam: nonmuslim
+    zakat: zkt
+    duit: wang cash
+    hutang: utang htg berhutang
+    pinjam: loan pinjaman meminjam
+    kripto: crypto cryptocurrency kriptowang
+    bitcoin: btc
+    saham: stock stocks
+    labur: invest melabur pelaburan investment
+    insurans: insuran insurance
+    kwsp: epf
+    masak: memasak masakan dimasak
+    mandi: memandikan dimandikan mandikan
+    minta: meminta diminta
+    bawa: bwk bwak bawak
+    masuk: memasukkan dimasukkan kemasukan
+    bersih: membersihkan dibersihkan pembersihan
+    suntik: suntikan menyuntik disuntik
+    mekah: makkah makah
+    tertidur: tertido
+    hormat: menghormati
+    syariah: shariah syarie
+    fidyah: fidiah
+    kaffarah: kafarah kifarat kaffarat
+    gelatin: gelatine
+    emas: gold
+    online: dalamtalian
+    telefon: phone handphone fon hp telepon smartphone
+    gambar: foto photo bergambar
+    peperiksaan: exam periksa
+    tiru: meniru
+    pegang: memegang dipegang
+    sijil: cert certificate
+    tugasan: assignment
+    kumpulan: group berkumpulan
+    pejabat: office ofis opis
+    student: pelajar
+    bekerja: kerja keje pekerjaan
+    tandas: toilet
+    kawan: member rakan
+    krismas: christmas xmas
+    ucap: wish ucapan mengucapkan
+    kapalterbang: flight pesawat aeroplane
+    keretapi: lrt mrt tren train komuter
+    ubat: ubatan medicine perubatan berubat
+    mata: eye
+    titis: titik
+    doktor: doctor
+    stokin: sokin sarungkaki
+    sentuh: sentuhan bersentuhan bersentuh menyentuh tersentuh
+    tidur: tido tdo tidor tidurnya
+    makan: mkn memakan makanan
+    minum: minuman meminum
+    baca: membaca bacaan
+    ambil: ambik amik mengambil
+    bayar: byr membayar pembayaran dibayarkan byrkan bayaran
+    ganti: gnti mengganti menggantikan
+    lewat: lambat melewatkan
+    tangguh: menangguhkan
+    satu: 1
+    dua: 2
+    tiga: 3
+    empat: 4
+    lima: 5
+    enam: 6
+    tujuh: 7
+    lapan: 8
+    sembilan: 9
+    sepuluh: 10
+    kesal: menyesal
+    rumah: umah
+    orang: org
+    sikit: sedikit skit
+    banyak: byk bnyk
+    barang: brg
+    budak: kanakkanak
+    keluar: kluar
+    masuk: msuk
+    tukar: tuka
+    kongsi: berkongsi
+    gabung: gabungkan menggabungkan digabungkan serentak
+    sengaja: disengajakan
+    iktikaf: beriktikaf itikaf`);
+  // Rangkai kata yang membawa satu maksud
+  const FRASA = [[/\bair sembahyang\b/g, 'wuduk'], [/\b(?:datang|dtg) bulan\b/g, 'haid'], [/\b(?:bukan|x|tak) islam\b|\bnon muslim\b|\bbukan muslim\b/g, 'bukanislam'],
+    [/\b(?:buy now pay later|beli (?:dulu|sekarang) bayar (?:kemudian|nanti))\b/g, 'bnpl'], [/\b(?:shopee pay ?later|spay ?later(?: shopee)?|shopee paylater)\b/g, 'spaylater'],
+    [/\bkapal terbang\b/g, 'kapalterbang'], [/\bkanak kanak\b/g, 'kanakkanak'], [/\bdalam talian\b/g, 'online'], [/\bmata wang\b/g, 'matawang'], [/\b(?:credit card|kad kredit)\b/g, 'kadkredit'],
+    [/\b(?:anak )?(?:luar nikah|(?:tidak|tak|x) sah taraf)\b/g, 'anak luarnikah'], [/\bmandi (?:junub|janabah|hadas besar)\b/g, 'mandi wajibmandi'], [/\bmandi (?:yang )?wajib\b/g, 'mandi wajibmandi'],
+    [/\bmenyembahyangkan\b/g, 'solat'], [/\btahun depan\b/g, 'tahun seterusnya'], [/\b(?:puasa|posa) (?:ganti|gnti)\b|\b(?:ganti|gnti) (?:puasa|posa)\b/g, 'qada puasa'], [/\b(?:solat|sembahyang) (?:ganti|gnti)\b|\b(?:ganti|gnti) (?:solat|sembahyang)\b/g, 'qada solat'],
+    [/\b(?:x|tak|tidak|tanpa) (?:di)?sengaja(?:kan)?\b/g, 'takdisengajakan'], [/\bmain (?:main|2)\b|\bmain2\b/g, 'gurau'], [/\b(solat|sembahyang|puasa|haji) (?:wajib|fardhu|fardu)\b/g, '$1 fardu'], [/\bfardhu\b/g, 'fardu'], [/\bx ray\b/g, 'xray'], [/(\d) ?x\b/g, '$1 kali'], [/\btrade in\b/g, 'tradein'], [/\bhari (?:raya|jadi)\b/g, m => m.replace(' ', '')],
+    [/\bbilik air\b/g, 'tandas'], [/\bmak ayah|ibu ?bapa(?:nya)?|mak ?bapa?k?|parents\b/g, 'ibu bapa'], [/\bkerja (?:rumah|kursus)\b/g, 'tugasan'], [/\b(?:handphone|telefon) bimbit\b/g, 'telefon'], [/\bpay ?later\b/g, 'bnpl'],
+    [/\b(wang|duit|harta|hasil|pendapatan|gaji|sumber) (?:yang )?(?:haram|(?:tidak|tak|x) halal)\b/g, '$1 sumberharam'],
+    [/\bboleh ke tidak\b/g, 'boleh ke']];
+  // Tidak membezakan soalan: kata tanya, kata ganti, kata hubung dan kata hukum umum yang ditanya. Kata yang mengubah hukum TIDAK boleh berada di sini.
+  const HENTI = set(`saya sy aku i kita kami anda dia mereka seseorang seorang si sang orang tu itu ini ni yang yg dan n atau ataupun di ke dari dr daripada pada kepada kat kt dekat dengan dgn untuk utk bagi oleh dalam dlm atas sebab sbb kerana kerna
+    apa ape apakah apkah apatah ada adakah bagaimana bagaimanakah macam mcm mana mane camne cmne cmna camna mcmana siapa sapa siapakah bila bilakah berapa brp brapa berapakah kenapa knp mengapa mengapakah nape ape kah eh ek erk la lah je jer sahaja saja shj pun jugak juga kan tau tahu nk nak hendak mahu ingin mau
+    boleh bolehkah dibolehkan hukum hukumnya hukuman haruskah harus sah sahkah halal haram haramkah halalkah wajib wajibkah diwajibkan kena dikenakan perlu perlukah mesti patut dikira dianggap merupakan ialah adalah iaitu jatuh jatuhkah salah berdosa dosa
+    kalau klu klau kalu jika sekiranya apabila bila kala ketika masa semasa waktu sewaktu tengah tgh sedang tgah sampai smpi sehingga hingga supaya agar tetapi tapi tp sebagai seperti secara tentang pasal mengenai berkenaan berkaitan terhadap antara lagi lg masih akan telah sudah dah pernah sangat
+    guna pakai menggunakan memakai penggunaan gunakan buat membuat dibuat lakukan melakukan dilakukan melaksanakan mengerjakan menunaikan ditunaikan mendirikan dapat dpt terdapat mempunyai bulan hari cara tatacara kaedah isu persoalan soalan penjelasan status perbuatan malaysia ustaz ustazah tuan hai salam assalamualaikum pls tolong tq
+    al the is a an of to in it can siri edisi khas kemas kini kemaskini tahqiq masail masa il mufti jabatan jadi jd tanya tnya tny bertanya tiba nya mu benarkah betulkah betul batas garis panduan`);
+  ['salam', 'salah', 'tidak'].forEach(w => HENTI.delete(w));
+  const GELAR = set('boleh sah batal halal haram jatuh kena perlu wajib ada betul benar berdosa harus');   // "sah tak ...", "halal x": penanda soalan, bukan nafi
+  const TANYA = set('ke kah kan eh ek la'), SYARAT = set('kalau klu klau kalu jika bila apabila sekiranya ketika masa semasa sebab sbb');
+  /* Perkataan yang mengubah hukum. Jika tajuk mempunyainya tetapi soalan pengguna tidak (atau sebaliknya), soalan itu tidak ditawarkan. */
+  const PENENTU = set(`wanita lelaki suami isteri ibu bapa anak bayi budak datuk luarnikah hamil susu gugur bersalin haid nifas istihadah junub hadas mani mazi wadi
+    sebelum selepas awal akhir sengaja takdisengajakan lupa silap terpaksa tertidur tertinggal jahil ragu syak marah gurau mabuk gila sakit darurat mati arwah
+    sunat fardu wajibmandi qada qasar jamak tamam jumaat witir tarawih dhuha subuh zohor asar maghrib isyak musafir imam makmum masbuk jenazah nazar kaffarah fidyah enam fitrah
+    lebih kurang sikit banyak lapik nipis bukanislam satu dua tiga empat lima iddah nusyuz taklik kinayah konvensional takaful online belum kecuali malam murtad bujang sumberharam`);
+  // Berkait rapat tetapi tidak sama hukumnya: membantu carian sahaja, tidak pernah membenarkan tawaran
+  const HAMPIR = [['cerai', 'talak'], ['riba', 'faedah'], ['vape', 'rokok'], ['vape', 'elektronik'], ['kripto', 'bitcoin'], ['kripto', 'matawang'], ['ganti', 'qada'], ['bayi', 'kandung'], ['student', 'kelas'], ['kelas', 'kuliah'], ['kelas', 'ajar'], ['arwah', 'mati'], ['sentuh', 'pegang'], ['sentuh', 'salam'], ['sentuh', 'salaman'], ['tiru', 'tipu'], ['pinjam', 'hutang'], ['lewat', 'tangguh'], ['lama', 'tempoh'], ['sekali', 'satu'], ['sekali', 'gabung'], ['seterusnya', 'depan'], ['harta', 'pusaka'], ['ragu', 'syak'],
+    ['bnpl', 'spaylater'], ['suntik', 'cucuk'], ['inhaler', 'asma'], ['telekung', 'tudung'], ['flight', 'kapalterbang'], ['bot', 'perahu'], ['kapal', 'perahu'], ['mimpi', 'mani'], ['couple', 'gaul'], ['rakam', 'gambar'], ['mati', 'jenazah'], ['anjing', 'sertu'], ['jimak', 'mesra'], ['pusaka', 'faraid'], ['pusaka', 'waris'], ['pusaka', 'tinggal'], ['budak', 'anak'], ['pil', 'ubat'], ['tahan', 'cegah'], ['cerai', 'fasakh'], ['duit', 'gaji'], ['hutang', 'riba'], ['bersalin', 'nifas'], ['jumaat', 'khutbah'], ['drip', 'suntik'], ['musafir', 'jamak'], ['musafir', 'qasar'], ['imsak', 'sahur'], ['mandi', 'hadas'], ['berlakon', 'lakon'], ['pelihara', 'bela'], ['main', 'permainan'], ['jual', 'niaga'], ['bisnes', 'niaga'], ['untung', 'laba']];
+  const jiran = new Map(); HAMPIR.forEach(([a, b]) => { for (const [x, y] of [[a, b], [b, a]]) { if (!jiran.has(x)) jiran.set(x, []); jiran.get(x).push(y); } });
+  const K = /^meng(?=andung|orek|ejut|ira|ongsi|enal|umpul|irim|eluar|afan|urang|uat|awal|unci|eji|ejar)/;
+  const TETAP = set('makkah mekah bersih pelihara masakan perempuan berapa beberapa isteri sendiri ibu bapa imam makmum pakaian perak mengapa kemaluan semula berita kerusi hari raya sunat selepas sebelum pinggan dakwaan tangan jalan ikan bukan belikan lelaki peninggalan terawih bersalin beruban berat beras belangkas besar benar kesan medan badan rakaat wanita talian lapan haiwan hutan makanan mandi kopi nabi babi kaki gigi janji judi besi hati mati pagi tinggi bumi ganti kunci lagi tahi mani mazi wadi haji azan insan rawatan');
+  SAMA.forEach(v => TETAP.add(v)); PENENTU.forEach(v => TETAP.add(v));   // bentuk piawai tidak dipendekkan lagi
+  /* Kata dasar yang ringkas. Imbuhan "ter-" tidak dibuang: "tertinggal" (tidak sengaja) berbeza daripada "meninggalkan". */
+  function akar(w) {
+    if (SAMA.has(w)) return SAMA.get(w);
+    if (TETAP.has(w) || w.length < 5 || /^\d/.test(w)) return w;
+    let t = w.replace(/(?:kah|lah|nya)$/, ''); if (t.length < 3) t = w;
+    if (SAMA.has(t)) return SAMA.get(t);
+    if (TETAP.has(t)) return t;
+    const a = t.replace(K, 'k').replace(/^(?:men|pen)y(?=[aeiou])/, 's').replace(/^(?:men|pen)g(?=[aeioughk])/, '').replace(/^(?:me|pe)m(?=[aeiou])/, 'p').replace(/^(?:me|pe)m(?=[bfp])/, '').replace(/^(?:me|pe)n(?=[aeiou])/, 't').replace(/^(?:me|pe)n(?=[cdjzst])/, '').replace(/^(?:me|pe)(?=[lrwy][aeiou])/, '').replace(/^ber(?=[^aeiou]|[aeiou].{3})/, '').replace(/^di(?=.{4})/, '');
+    let d = a.length >= 3 ? a : t;
+    if (SAMA.has(d)) return SAMA.get(d);
+    if (!TETAP.has(d)) { const s = d.replace(/(?:kan|an)$/, ''); if (s.length >= 4 && s !== d) d = s; else if (/[^aeiou]i$/.test(d) && d.length >= 7) d = d.slice(0, -1); }
+    return SAMA.has(d) ? SAMA.get(d) : d;
+  }
+  const bersih = s => { let t = String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f'’‘`´ʿʾ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); FRASA.forEach(([re, g]) => { t = t.replace(re, g); }); return t.replace(/\b([a-z]{3,})2\b/g, '$1').replace(/\b(\d+)(?=[a-z])/g, '$1 '); };
+  /** Teks -> { kata: [kata unik mengikut susunan], nafi: Set perkataan yang dinafikan, kabur } */
+  function huraikan(s) {
+    const L = bersih(s).split(' ').filter(Boolean), kata = [], nafi = new Set(); let kabur = false;
+    L.forEach((w, i) => {
+      const d = akar(w);
+      if (d === 'tidak') {
+        const lepas = L.slice(i + 1).filter(x => !TANYA.has(x)), dahulu = i ? akar(L[i - 1]) : '', pendek = /^(?:x|tak|tk|dak|tidak)$/.test(w);
+        if (pendek && (!lepas.length || SYARAT.has(lepas[0]))) return;               // "... batal tak?", "... batal tak kalau ..."
+        if (pendek && (dahulu === 'atau' || L[i - 1] === 'atau')) return;           // "sah atau tidak"
+        if (lepas.length && GELAR.has(akar(lepas[0]))) return;                      // "tidak sah ...": jawapan, bukan keadaan yang ditanya
+        if (pendek && GELAR.has(dahulu)) { if (/^(?:boleh|kena|perlu|wajib|ada)$/.test(dahulu)) kabur = true; return; }   // "sah tak ..."; "boleh x puasa" boleh bermaksud dua perkara
+        const isi = lepas.map(akar).filter(x => !HENTI.has(x) && x !== 'tidak').slice(0, 2); (isi.length ? isi : ['*']).forEach(x => nafi.add(x)); return;
+      }
+      if ((d.length < 2 && !/\d/.test(d)) || HENTI.has(w) || HENTI.has(d)) return;
+      if (!kata.includes(d)) kata.push(d);
+    });
+    // "wanita haid", "wanita hamil": jantina sudah terkandung dalam perkataan itu
+    return { kata: kata.some(w => /^(?:haid|nifas|istihadah|hamil|iddah|telekung|susu)$/.test(w)) ? kata.filter(w => w !== 'wanita') : kata, nafi, kabur };
+  }
+  // Jarak ejaan satu huruf (tambah, buang, ganti atau dua huruf bersebelahan bertukar)
+  function satuHuruf(a, b) {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0; while (i < a.length && a[i] === b[i]) i++;
+    if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+    return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+  }
+  const RANGKAI = set('jamak qasar');
+  /** Dua soalan dengan perkataan penentu yang sama, tetapi nafi atau susunannya bercanggah (cth. "isteri kepada suami" dan "suami kepada isteri") */
+  function canggah(a, b) {
+    if (a.kabur || (a.nafi.size > 0) !== (b.nafi.size > 0) || (a.nafi.size && ![...a.nafi].some(w => b.nafi.has(w)))) return true;
+    const p = a.kata.filter(w => PENENTU.has(w) && !RANGKAI.has(w) && b.kata.includes(w)), q = b.kata.filter(w => p.includes(w));
+    return p.some((w, i) => w !== q[i]);
+  }
+
+  /** baris = [{ q: tajuk, kata: kata daripada soalan penuh, konteks }] */
+  function indeks(baris) {
+    const D = baris.map(b => ({ ...huraikan(b.konteks ? `${b.q} ${b.konteks}` : b.q), n: 0 })), peta = new Map(), ejaan = new Map();
+    const isi = (w, i, b) => { let L = peta.get(w); if (!L) { peta.set(w, L = []); const k = w[0]; if (!ejaan.has(k)) ejaan.set(k, []); ejaan.get(k).push(w); } L.push(i, b); };
+    D.forEach((d, i) => { d.kata.forEach(w => isi(w, i, 1)); if (baris[i].kata) huraikan(baris[i].kata).kata.forEach(w => { if (!d.kata.includes(w)) isi(w, i, 0.6); }); });
+    const N = D.length || 1, berat = w => Math.log(1 + N / ((peta.get(w) || [0, 0]).length / 2));
+    D.forEach(d => { d.n = d.kata.reduce((n, w) => n + berat(w), 0); });
+    const dekat = w => w.length < 5 || !/^[a-z]+$/.test(w) ? [] : (ejaan.get(w[0]) || []).filter(x => x.length >= 5 && satuHuruf(w, x)).sort((a, b) => peta.get(b).length - peta.get(a).length).slice(0, 2);
+    /** -> [{ i, n: 0..1, kuat }] tersusun. kuat = tajuk tidak terpotong, semua perkataan soalan ada dalamnya dan tiada perkataan penentu yang berbeza. */
+    function cari(teks) {
+      const s = huraikan(teks); if (!s.kata.length) return [];
+      const skor = new Map(), tepat = new Map(); let jumlah = 0;
+      for (const w of s.kata) {
+        const ada = peta.has(w), calon = [[w, 1], ...(jiran.get(w) || []).map(x => [x, 0.6]), ...(ada ? [] : dekat(w).map(x => [x, 0.85]))].filter(x => peta.has(x[0]));
+        const b = calon.length ? berat(calon[0][0]) : Math.log(1 + N); jumlah += b;
+        const terbaik = new Map();
+        for (const [x, f] of calon) { const L = peta.get(x); for (let j = 0; j < L.length; j += 2) { const v = f * L[j + 1]; if (v > (terbaik.get(L[j]) || 0)) terbaik.set(L[j], v); if (x === w && L[j + 1] === 1) tepat.set(L[j], (tepat.get(L[j]) || 0) + 1); } }
+        terbaik.forEach((v, i) => skor.set(i, (skor.get(i) || 0) + v * b));
+      }
+      const out = [];
+      skor.forEach((v, i) => {
+        const liput = v / jumlah; if (liput < 0.3) return;
+        const d = D[i], c = canggah(s, d), tutup = Math.min(1, v / (d.n || 1));
+        const kuat = !c && !baris[i].q.endsWith('…') && s.kata.length > 1 && tepat.get(i) === s.kata.length && tutup >= 0.5 && d.kata.every(w => !PENENTU.has(w) || s.kata.includes(w));
+        out.push({ i, n: liput * (0.85 + 0.15 * tutup) * (c ? 0.9 : 1), kuat, canggah: c });
+      });
+      return out.sort((a, b) => b.n - a.n || a.i - b.i);
+    }
+    return { cari, saiz: peta.size };
+  }
+  return { indeks, huraikan, akar, SAMA };
+})();
+
 if (typeof module === 'object' && module.exports) module.exports = FiqhSoalan;

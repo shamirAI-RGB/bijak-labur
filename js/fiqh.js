@@ -246,9 +246,9 @@
     const r = ta.value.trim().length < 4 ? [] : FiqhSoalan.cari(ta.value);
     const papar = bank => { n.innerHTML = r.length || bank.length ? `<p class="small muted">Soalan serupa yang sudah dijawab:</p><div class="list">${r.map(barisSoalan).join('')}${bank.map(FiqhBank.baris).join('')}</div>` : ''; };
     const q = ta.value.trim();
-    papar(q.length < 4 ? [] : FiqhBank.cari(q, 0.55).slice(0, 4));
+    papar(q.length < 4 ? [] : FiqhBank.cadangan(q).slice(0, 4));
     // Bank soalan Jabatan Mufti dimuat kali pertama pengguna menaip; cadangan ditambah apabila ia siap
-    if (q.length >= 4) FiqhBank.muat().then(() => { if (n.isConnected && ta.value.trim() === q) papar(FiqhBank.cari(q, 0.55).slice(0, 4)); }).catch(() => {});
+    if (q.length >= 4) FiqhBank.muat().then(() => { if (n.isConnected && ta.value.trim() === q) papar(FiqhBank.cadangan(q).slice(0, 4)); }).catch(() => {});
   }
   function jawabSedia(s, skrol) {
     const m = M[s.m], box = $('#fqAns'); if (!box) return;
@@ -310,15 +310,15 @@
 
   const notaAI = (teks, pautan = '') => `<p class="note">${icon('alert')}<span>${esc(teks)}${pautan}</span></p>`;
   /* Soalan serupa yang sudah dijawab oleh jabatan mufti ditawarkan dahulu, tanpa AI, log masuk atau baki soalan. Pengguna yang
-     memilih, kerana soalan hukum yang nampak serupa boleh berbeza jawapannya. Bank yang lambat atau gagal tidak menahan soalan. */
+     memilih, kerana soalan hukum yang nampak serupa boleh berbeza jawapannya. Hanya padanan ketat (FiqhPadan) ditawarkan. Bank yang lambat atau gagal tidak menahan soalan. */
   let menyemak = false;
   async function tawarBank(q, box) {
     if (menyemak) return true;
-    if (FiqhSoalan.kata(q).length < 2) return false;
+    if (FiqhPadan.huraikan(q).kata.length < 2) return false;
     menyemak = true; const my = ++seq;
     try { await Promise.race([FiqhBank.muat(), new Promise((_, x) => setTimeout(x, 4000))]); } catch { return false; } finally { menyemak = false; }
     if (my !== seq || !box.isConnected) return true;
-    const L = FiqhBank.cari(q, 0.7).slice(0, 3); if (!L.length) return false;
+    const L = FiqhBank.tawaran(q).slice(0, 3); if (!L.length) return false;
     box._ans = null;
     box.innerHTML = `<section class="card fq-tawar" aria-labelledby="fqTawarH">
       <h3 id="fqTawarH" tabindex="-1">Soalan serupa sudah dijawab oleh jabatan mufti</h3>
@@ -337,6 +337,8 @@
     // Soalan yang sama dengan soalan sedia ada dijawab terus, tanpa AI dan tanpa mengurangkan baki
     const sedia = !terusAI && FiqhSoalan.tepat(q);
     if (sedia) return jawabSedia(sedia);
+    // Tawaran untuk soalan sebelum ini tidak boleh kekal di bawah soalan baharu
+    if (!terusAI) $('.fq-tawar', box)?.remove();
     if (!terusAI && await tawarBank(q, box)) return;
     if (Akaun.state === 'loading') await Akaun.ready.catch(() => {});
     if (!Akaun.active) { Akaun.open(); return; }
