@@ -13,8 +13,13 @@ const K = 'Ibadah & Hidup';
 const SEKARANG = '2026-10-10T15:00:00+08:00';
 
 /* ---------- Pembantu masa (waktu Malaysia, UTC+8) ---------- */
+// Awal bulan mengikut data JAKIM (sama seperti api.waktusolat.app), ditulis di sini supaya bebas daripada js/hijri-data.js
+const AWAL = [['1448-04', '2026-09-13'], ['1448-05', '2026-10-12'], ['1448-06', '2026-11-11'], ['1448-07', '2026-12-11'], ['1448-08', '2027-01-10'], ['1448-09', '2027-02-08'], ['1448-10', '2027-03-10']]
+  .map(([h, g]) => [...h.split('-').map(Number), Date.parse(g + 'T00:00:00Z')]);
 const hFmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'numeric', year: 'numeric' });
 const hijriOf = (y, m, d) => {
+  const n = Date.UTC(y, m - 1, d), i = AWAL.findLastIndex(a => a[2] <= n);
+  if (i >= 0 && i < AWAL.length - 1) { const [hy, hm, g] = AWAL[i], hd = (n - g) / 864e5 + 1; return { y: hy, m: hm, d: hd, iso: `${hy}-${String(hm).padStart(2, '0')}-${String(hd).padStart(2, '0')}` }; }
   const p = Object.fromEntries(hFmt.formatToParts(new Date(Date.UTC(y, m - 1, d, 4))).filter(x => x.type !== 'literal').map(x => [x.type, parseInt(x.value, 10)]));
   return { y: p.year, m: p.month, d: p.day, iso: `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}` };
 };
@@ -424,6 +429,19 @@ const KES = [
     pastikan(await page.$eval('#azanBar', e => e.classList.contains('hidden')), 'Azan dimainkan walaupun bunyi dimatikan');
   } },
 
+  { kumpulan: K, nama: 'Waktu Solat: pelayar menyekat bunyi azan, butang Main memainkannya selepas ditekan', langkah: async (t, page) => {
+    await page.addInitScript(() => {
+      const p = HTMLMediaElement.prototype.play; let ditekan = false;
+      document.addEventListener('click', () => { ditekan = true; }, true);
+      HTMLMediaElement.prototype.play = function () { this.muted = true; return ditekan ? p.call(this) : Promise.reject(new DOMException('disekat', 'NotAllowedError')); };
+    });
+    await t.buka('?azan=maghrib#solat');
+    await t.ada('#azanBarText', /^Azan Maghrib\. Tekan Main untuk mendengar\.$/);
+    await t.klik('#azanStop');
+    await t.ada('#azanBarText', /^Azan Maghrib$/);
+    await t.ada('#azanStop', /^Hentikan$/);
+  } },
+
   { kumpulan: K, nama: 'Waktu Solat: azan apabila masuk Asar, loceng setiap waktu, suis azan dan peringatan', langkah: async (t, page) => {
     // 20 saat selepas masuk waktu Asar
     await masa(page, new Date((tsSolat('WLY01', 2026, 10, 10, 'asr') + 20) * 1000).toISOString()); await senyap(page);
@@ -687,19 +705,22 @@ const KES = [
     sama(await page.$$eval('#calGrid .cal-d', x => [x.length, x.findIndex(d => d.classList.contains('today')) + 1, x.filter(d => d.classList.contains('fri')).map(d => +d.querySelector('b').textContent)]), [31, 10, [2, 9, 16, 23, 30]], 'Grid Oktober');
     await t.klik('[data-cal="1"]');
     await t.ada('#calTitle', /^November 2026/);
-    // Tarikh penting seterusnya: dikira dengan kalendar Umm al-Qura yang sama
+    // Tarikh penting seterusnya: mengikut takwim JAKIM
     const ev = [[7, 27, 'Israk dan Mikraj'], [8, 15, 'Nisfu Syaaban'], [9, 1, 'Awal Ramadan']], jangka = [];
     for (let i = 0; jangka.length < 3; i++) { const d = new Date(Date.UTC(2026, 9, 10 + i)), h = hijriOf(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()), e = ev.find(([m, dd]) => m === h.m && dd === h.d); if (e) jangka.push(`${e[2]}|${i} hari lagi`); }
     sama(await page.$$eval('#calEvents .ev-row', rs => [rs.length, ...rs.slice(0, 3).map(r => `${r.querySelector('.q-main b').textContent}|${r.querySelector('.ev-left').textContent}`)]), [10, ...jangka], 'Tarikh penting');
     // Tukar tarikh
     await lompat(page, '#ibadah/tukar');
-    await t.isi('#tkG', '2026-03-20');
+    await t.isi('#tkG', '2026-03-21');
     await t.ada('#tkGOut b', /^1 Syawal 1447H$/);
     await t.isi('#tkHd', '1'); await t.pilih('#tkHm', '9'); await t.isi('#tkHy', '1447');
-    await t.ada('#tkHOut b', /^Rabu, 18 Februari 2026$/);
-    // 30 Syawal 1447 tiada (Syawal 1447 hanya 29 hari dalam Umm al-Qura)
+    await t.ada('#tkHOut b', /^Khamis, 19 Februari 2026$/);
+    // 30 Syawal 1447 tiada (Syawal 1447 hanya 29 hari dalam takwim JAKIM)
     await t.isi('#tkHd', '30'); await t.pilih('#tkHm', '10');
     await t.ada('#tkHOut', /^Tarikh ini tiada dalam bulan tersebut\.$/);
+    // Tarikh sebelum takwim JAKIM yang tersedia: Umm al-Qura
+    await t.isi('#tkG', '2020-05-24');
+    await t.ada('#tkGOut b', /^1 Syawal 1441H$/);
     // Pelarasan +1 hari dalam Tetapan
     await lompat(page, '#ibadah/tetapan');
     await t.klik('[data-adj="1"]');
@@ -729,8 +750,8 @@ const KES = [
     // Haul: mula 10 Okt 2025 (18 Rabiulakhir 1447) cukup haul 18 Rabiulakhir 1448
     await t.isi('#zhS', '2025-10-10');
     await t.ada('#zhOut', /Mula10 Okt 2025 · 18 Rabiulakhir 1447H/);
-    await t.ada('#zhOut', /Cukup haul29 Sep 2026 · 18 Rabiulakhir 1448H/);
-    await t.ada('#zhOut', /Sudah cukup haul 11 hari lalu\. Kira dan bayar zakat/);
+    await t.ada('#zhOut', /Cukup haul30 Sep 2026 · 18 Rabiulakhir 1448H/);
+    await t.ada('#zhOut', /Sudah cukup haul 10 hari lalu\. Kira dan bayar zakat/);
     await t.isi('#zhS', '2026-01-15');
     await t.ada('#zhOut', /\d+ hari lagi$/);
     // Nombor negatif tidak menghasilkan jumlah negatif

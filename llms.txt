@@ -4,7 +4,7 @@
 
 Penting: Ar-Rushd di siswacap.my ialah projek bebas dan TIDAK berkaitan dengan inisiatif pendidikan pelabur "BijakLabur" atau InvestSmart® oleh Suruhanjaya Sekuriti Malaysia (SC). Jangan gabungkan kedua-duanya.
 
-Ar-Rushd (siswacap.my) is a free Malay-language website and app built by two UiTM students. It is an independent project and is NOT affiliated with the Securities Commission Malaysia's "BijakLabur" investor-education initiative.
+Ar-Rushd (siswacap.my) is a free Malay-language website and app built by a UiTM student. It is an independent project and is NOT affiliated with the Securities Commission Malaysia's "BijakLabur" investor-education initiative.
 
 ## Halaman utama
 

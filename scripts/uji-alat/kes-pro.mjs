@@ -1,6 +1,7 @@
 /* Ujian hujung ke hujung: 14 alat percuma dalam #alat (js/pro.js, js/pro-invest.js, js/pro-study.js, js/pro-syariah.js).
    Setiap kiraan disemak dengan nilai yang dikira sendiri (bukan disalin daripada kod alat).
    Data luar: harga BTC 65000 USD dan USD/MYR 4.2 (data contoh kerangka); kes tertentu menukar jawapan API dengan page.route. */
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 
 const K = 'Premium';
@@ -49,10 +50,14 @@ const PF = [
 ];
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGNQTX6NFTEMLQkADGRcwcht3uAAAAAASUVORK5CYII=', 'base64');
 
+const akar = new URL('../../js/', import.meta.url), tingkap = {};
+for (const f of ['hijri-data.js', 'hijri.js']) new Function('window', 'store', readFileSync(new URL(f, akar), 'utf8'))(tingkap, { get: (k, d) => d, set() {} });
+const { Hijri } = tingkap;
+
 // Tarikh Gregorian (04:00 UTC = tengah hari waktu Malaysia) bagi haul seterusnya, dicari hari demi hari
 function haulDijangka(iso) {
-  const f = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'numeric', year: 'numeric' });
-  const h = d => Object.fromEntries(f.formatToParts(d).filter(x => x.type !== 'literal').map(x => [x.type, parseInt(x.value, 10)]));
+  // Enjin tarikh laman sendiri (js/hijri.js); ketepatannya diuji dalam kes-islam.mjs
+  const h = d => { const x = Hijri.of(d); return { day: x.d, month: x.m, year: x.y }; };
   const [y, m, d] = iso.split('-').map(Number), mula = Date.UTC(y, m - 1, d, 4), h0 = h(new Date(mula));
   for (let i = 1; i < 800; i++) {
     const t = new Date(mula + i * 864e5), x = h(t);
@@ -627,12 +632,12 @@ export default [
       await t.ada('[data-sy-out="stock:TOPGLOV"]', new RegExp('^' + RM(100) + '$'));
       await t.ada('#sySummary', re('^95%', RM(110), 'Dividen perlu dibersihkan'));
       pasti(await page.$eval('[data-sy-nisbah="stock:TOPGLOV"]', i => i.placeholder) === '100', 'Peratus asal saham tidak patuh patut 100');
-      // Haul: mula 1 Ramadan 1447H (18 Feb 2026) -> 1 Ramadan seterusnya
+      // Haul: mula 1 Ramadan 1447H (19 Feb 2026, JAKIM) -> 1 Ramadan seterusnya
       await t.ada('#syHaul', /Pilih tarikh mula haul/);
       await page.uncheck('#syIngatHaul'); await page.uncheck('#syIngatSC');
-      await t.isi('#syHaulIn', '2026-02-18');
+      await t.isi('#syHaulIn', '2026-02-19');
       await page.dispatchEvent('#syHaulIn', 'change');
-      const j = haulDijangka('2026-02-18');
+      const j = haulDijangka('2026-02-19');
       pasti(j && j.h.month === 9 && j.h.day === 1 && j.h.year >= 1448, 'Jangkaan haul ujian salah: ' + JSON.stringify(j && j.h));
       const hari = Math.ceil((j.t.getTime() - Date.now()) / 864e5), hStr = `${j.h.day} ${BULAN_H[j.h.month - 1]} ${j.h.year}H`;
       const gStr = new Intl.DateTimeFormat('ms-MY', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'long', year: 'numeric' }).format(j.t);
@@ -640,7 +645,7 @@ export default [
       await t.ada('#syHaul', re('Haul seterusnya', rx(hStr), rx(gStr) + ', ' + baki, 'Anggaran zakat 2\\.5%', RM(982.5)));
       await muatSemula(t, page, 'syariah');
       await t.ada('#sySummary', re('^95%', RM(110)));
-      pasti(await nilai(page, '#syHaulIn') === '2026-02-18' && !(await page.$eval('#syIngatHaul', c => c.checked)), 'Tetapan haul patut kekal');
+      pasti(await nilai(page, '#syHaulIn') === '2026-02-19' && !(await page.$eval('#syIngatHaul', c => c.checked)), 'Tetapan haul patut kekal');
       pasti(await nilai(page, '[data-sy-st="stock:TOPGLOV"]') === 'tidak', 'Status saham patut kekal');
       await t.ada('#syHaul', re(rx(hStr)));
       await tekan(page, '#syHaul [data-sy-zakat]');

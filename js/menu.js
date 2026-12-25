@@ -108,17 +108,17 @@
   const TOPICS = ['Umum', 'Pasaran & alat', 'Waktu solat & ibadah', 'Premium & bayaran', 'Maklum balas', 'Laporkan masalah'];
   const FAQ = [
     ['Umum', 'Adakah Ar-Rushd percuma?', 'Ya. Waktu solat, ibadah, pasaran, jadual kelas dan semua alat percuma untuk semua orang. Tanya AI Fiqh memerlukan log masuk, dengan 5 soalan percuma bagi setiap akaun; Premium membuang had itu.'],
-    ['Umum', 'Perlukah saya daftar akaun?', 'Tidak. Anda boleh guna sebagai tetamu; akaun hanya untuk Premium dan Komuniti. Tetapan, profil dan rekod disimpan dalam peranti anda sahaja.'],
+    ['Umum', 'Perlukah saya daftar akaun?', 'Tidak. Anda boleh guna sebagai tetamu; akaun hanya untuk Tanya AI Fiqh, Premium dan Komuniti. Tetapan, profil dan rekod disimpan dalam peranti anda sahaja.'],
     ['Umum', 'Bagaimana pasang Ar-Rushd seperti app?', 'Di iPhone, buka siswacap.my dalam Safari, tekan butang Kongsi, kemudian Add to Home Screen. Di Android, buka dalam Chrome dan tekan Install app, atau guna Pasang app dalam menu ini.'],
     ['Umum', 'Bolehkah saya guna tanpa internet?', 'Halaman utama dan waktu solat yang sudah dimuat turun boleh dibuka tanpa internet. Harga pasaran, audio Al-Quran dan ciri AI memerlukan internet.'],
     ['Pasaran & alat', 'Adakah ini nasihat kewangan?', 'Tidak. Ar-Rushd ialah bahan pendidikan. Buat kajian sendiri dan rujuk penasihat berlesen sebelum melabur. Kami tidak bergabung dengan mana-mana broker yang disebut.'],
-    ['Pasaran & alat', 'Dari mana harga kripto dan saham diambil?', 'Harga kripto dan carta saham AS daripada data pasaran awam yang dikemas kini secara masa nyata. Untuk saham Bursa Malaysia, semak kaunter dalam app broker anda.'],
+    ['Pasaran & alat', 'Dari mana harga kripto dan saham diambil?', 'Harga kripto dan carta saham AS daripada data pasaran awam yang dikemas kini secara masa nyata. Harga saham Bursa Malaysia daripada Yahoo Finance dan lewat sekurang-kurangnya 15 minit.'],
     ['Pasaran & alat', 'Bagaimana tahu saham atau kripto patuh Syariah?', 'Buka Pasaran untuk melihat status setiap saham dan kripto beserta sebabnya. Bahagian Fiqh menerangkan kaedah saringan Suruhanjaya Sekuriti dan pandangan ulama, dengan rujukan. Untuk keputusan muktamad, rujuk senarai rasmi SC dan Majlis Penasihat Syariah.'],
     ['Waktu solat & ibadah', 'Dari mana waktu solat diambil?', 'Daripada data waktu solat rasmi Malaysia, mengikut zon yang anda pilih di halaman Waktu Solat.'],
     ['Waktu solat & ibadah', 'Kenapa notifikasi azan tidak keluar?', 'Benarkan notifikasi apabila diminta. Di iPhone, notifikasi pelayar hanya berfungsi selepas laman dipasang ke Home Screen.'],
-    ['Waktu solat & ibadah', 'Kenapa tarikh Hijri berbeza sehari?', 'Kalendar dikira mengikut Umm al-Qura. Malaysia menentukan awal bulan melalui rukyah dan hisab. Laraskan dalam Tetapan ibadah.'],
+    ['Waktu solat & ibadah', 'Kenapa tarikh Hijri berbeza sehari?', 'Kalendar mengikut takwim JAKIM. Negara lain, atau pengumuman rasmi selepas rukyah, boleh berbeza sehari. Laraskan dalam Tetapan ibadah.'],
     ['Premium & bayaran', 'Bagaimana cuba Premium percuma?', 'Buka halaman Premium dan mulakan percubaan percuma 1 hari (sekali bagi setiap akaun). Dalam app telefon, percubaan 3 hari dan langganan diuruskan oleh Google Play atau App Store.'],
-    ['Premium & bayaran', 'Saya sudah bayar tetapi Premium tidak aktif.', 'Di laman web, buka halaman Premium, tekan "Sudah membayar? Aktifkan Premium pada peranti ini", kemudian masukkan kod bil dan e-mel semasa membayar. Dalam app, guna akaun Google Play atau App Store yang sama. Jika masih gagal, hantar soalan kepada kami.']
+    ['Premium & bayaran', 'Saya sudah bayar tetapi Premium tidak aktif.', 'Di laman web, buka halaman Premium, tekan "Sudah membayar? Aktifkan Premium pada akaun anda", kemudian masukkan kod bil dan e-mel semasa membayar. Dalam app, guna akaun Google Play atau App Store yang sama. Jika masih gagal, hantar soalan kepada kami.']
   ];
   const root = $('#view-soalan');
   let rendered = false;

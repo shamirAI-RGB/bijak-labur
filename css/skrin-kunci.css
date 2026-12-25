@@ -11,10 +11,6 @@
 #kcPrev { display: block; height: min(52dvh, 560px); width: auto; max-width: 100%; border-radius: 34px; background: #1b1b24; box-shadow: 0 0 0 5px #0c0c10, 0 0 0 6px rgba(255,255,255,.18), 0 22px 44px -18px rgba(0,0,0,.55); }
 @media (min-width: 880px) { #kcPrev { height: min(66dvh, 640px); } }
 .kc-sub { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px 0 8px; font-size: .85rem; color: var(--muted); }
-.kc-days { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; scroll-snap-type: x proximity; }
-.kc-days::-webkit-scrollbar { display: none; }
-.kc-day { flex: none; scroll-snap-align: start; padding: 8px 15px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); color: var(--text); font: inherit; font-weight: 650; font-size: .88rem; cursor: pointer; }
-.kc-day.on { background: var(--text); color: var(--bg); border-color: var(--text); }
 .kc-ctl { display: grid; gap: 14px; min-width: 0; align-content: start; }
 .kc-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; }
 .kc-panel { display: grid; gap: 14px; min-height: 150px; }
@@ -43,7 +39,7 @@
 .kc-sw input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .kc-scroll { display: block; min-width: 0; }
 .kc-note { margin: 14px 0 0; }
-.kc-act { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; padding: 4px 0 0; }
+.kc-act { display: grid; padding: 4px 0 0; }
 .kc-act .btn { justify-content: center; min-height: 48px; }
 .kc-help { width: min(440px, calc(100% - 24px)); }
 .kc-help h2 { margin: 0 34px 10px 0; }

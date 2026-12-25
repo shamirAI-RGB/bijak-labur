@@ -2,10 +2,15 @@ name: iOS
 
 # Sentiasa menyemak bahawa app iOS boleh dibina. Jika rahsia App Store Connect telah ditetapkan,
 # app turut ditandatangani dan dimuat naik ke TestFlight / App Store Connect.
+# Kandungan laman hanya disalin ke dalam app, jadi binaan macOS dijalankan apabila bahagian app berubah dan seminggu sekali.
 on:
   push:
     branches: [main]
+    paths: ['ios/**', 'package.json', 'package-lock.json', 'capacitor.config.*', 'scripts/build-web.mjs', '.github/workflows/ios.yml']
   pull_request:
+    paths: ['ios/**', 'package.json', 'package-lock.json', 'capacitor.config.*', 'scripts/build-web.mjs', '.github/workflows/ios.yml']
+  schedule:
+    - cron: '41 19 * * 6'   # Ahad 3:41 pagi waktu Malaysia
   workflow_dispatch:
 
 # Token GitHub hanya boleh membaca repo (prinsip keistimewaan minimum)
@@ -18,7 +23,7 @@ jobs:
     env:
       HAS_ASC: ${{ secrets.APPSTORE_API_KEY_ID != '' }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22

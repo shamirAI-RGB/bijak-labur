@@ -56,7 +56,7 @@ h1 { font-weight: 560; letter-spacing: -0.025em; line-height: 1.08; font-size: c
 .quick-row a, .ib-tile { font-weight: 600; }
 
 /* Kecerunan berkilat lain diganti warna rata */
-.fq-hero { background: color-mix(in srgb, var(--c) 86%, #0b1a14); }
+.fq-hero { background: color-mix(in srgb, var(--c) 56%, #0b1a14); }
 .step-n { background: var(--text); color: var(--bg); }
 .avatar { background: var(--brand); color: var(--brand-ink); }
 .cal-hero { background: color-mix(in srgb, #1a8fbf 12%, var(--surface)); color: var(--text); border: 1px solid color-mix(in srgb, #1a8fbf 22%, var(--border)); }

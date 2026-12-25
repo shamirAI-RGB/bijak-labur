@@ -121,9 +121,17 @@
     } catch { return false; }
   }
 
+  // Harga masa nyata hanya diperlukan di Utama, di Pasaran, atau semasa ada amaran harga: jimat data dan bateri di halaman lain
+  const perluHarga = () => alerts.some(a => syms.includes(a.sym)) || /^(utama|pasaran)$/.test(document.documentElement.dataset.view || 'utama');
+  function putus() {
+    clearTimeout(reconnectTimer); stopGecko();
+    if (ws) { ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null; ws.close(); ws = null; }
+  }
   function connect() {
+    if (!perluHarga()) return putus();
+    // CoinGecko (sandaran 30 saat) diteruskan sehingga WebSocket benar-benar terbuka
     clearTimeout(reconnectTimer);
-    if (ws) { ws.onclose = null; ws.onerror = null; ws.close(); }
+    if (ws) { ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null; ws.close(); }
     ws = new WebSocket(WS + syms.map(s => s.toLowerCase() + 'usdt@miniTicker').join('/'));
     ws.onopen = () => { wsRetry = 0; setStatus(true, 'Masa nyata'); stopGecko(); };
     ws.onmessage = e => {
@@ -544,13 +552,13 @@
   });
 
   renderRows(); renderAlerts(); showHomeSeg(homeSeg);
-  snapshot().then(ok => { if (!ok) startGecko(); });
-  connect();
+  const mulaHarga = () => { connect(); snapshot().then(ok => { if (!ok && perluHarga()) startGecko(); }); };
+  if (perluHarga()) mulaHarga();
+  document.addEventListener('viewchange', () => { if (!perluHarga()) putus(); else if (!ws && !geckoTimer) mulaHarga(); });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     if (homeSeg === 'stock') loadStocks();
-    if (!ws || ws.readyState > 1) connect();
-    snapshot();
+    if (perluHarga()) { if (!ws || ws.readyState > 1) connect(); snapshot(); }
     // Safari menutup sambungan apabila telefon dikunci: muat semula lilin supaya tiada jurang
     if (chart && (!klineWs || klineWs.readyState > 1)) loadChart();
   });

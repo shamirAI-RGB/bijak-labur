@@ -285,8 +285,16 @@ function cors(req, env) {
   const origin = req.headers.get('origin') || '';
   const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
   if (!allowed.includes(origin)) return {};
-  return { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, OPTIONS', 'access-control-max-age': '86400', vary: 'origin' };
+  return { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, OPTIONS', 'access-control-max-age': '86400', 'access-control-expose-headers': 'x-jadual-lama', vary: 'origin' };
 }
+/* Salinan terakhir yang berjaya, untuk masa iCress lambat atau rosak. Tarikhnya dihantar dalam x-jadual-lama supaya
+   laman memberitahu pengguna. /pelajar tidak pernah disimpan (ttl 0). */
+const LAMA = 14 * 86400;        // tempoh salinan disimpan (saat)
+const LAMA_SEMULA = 120;        // selepas kegagalan, salinan dihidangkan terus selama ini sebelum iCress dicuba semula
+const TUNGGU = 6000;            // tempoh menunggu iCress jika salinan sudah ada (ms)
+// iCress kadangkala menjawab 200 dengan halaman penyelenggaraan: hasil kosong tidak boleh menggantikan salinan yang baik
+const berisi = d => Array.isArray(d) ? d.length > 0 : d && Array.isArray(d.items) ? d.items.length > 0 : !!(d && d.code);
+const keyLama = key => { const u = new URL(key.url); u.pathname = '/_lama' + u.pathname; return new Request(u); };
 const json = (data, status, headers, ttl = 0) => new Response(JSON.stringify(data), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': ttl ? `public, max-age=${ttl}` : 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...headers }
 });
@@ -379,6 +387,7 @@ export default {
       if (!h['access-control-allow-origin']) return json({ error: 'Tidak dibenarkan.' }, 403, h);
       if (await limited(env, 'PELAJAR_LIMIT', req)) return json({ error: 'Terlalu banyak carian. Cuba lagi sebentar.' }, 429, h);
     }
+    if (url.pathname.startsWith('/_lama')) return json({ error: 'Tidak dijumpai' }, 404, h);
     const key = cacheKey(url);
     if (cache) {
       const hit = await cache.match(key);
@@ -386,14 +395,38 @@ export default {
     }
     // Had permintaan yang tidak ada dalam cache supaya pelayan UiTM tidak dibanjiri melalui pelayan ini
     if (url.pathname !== '/pelajar' && await limited(env, 'JADUAL_LIMIT', req)) return json({ error: 'Terlalu banyak permintaan. Cuba lagi sebentar.' }, 429, h);
-    try {
+    // UIAM tidak menggunakan salinan lama: jadualnya disegarkan seksyen demi seksyen tanpa nota tarikh di klien
+    const bolehLama = cache && !url.pathname.startsWith('/uiam/') && url.pathname !== '/pelajar';
+    const simpan = (k, r) => cache.put(k, r).catch(e => console.log('cache', e && e.message));
+    const hitLama = bolehLama ? await cache.match(keyLama(key)) : null;
+    const lama = hitLama ? { teks: await hitLama.text(), tarikh: hitLama.headers.get('x-jadual-lama') || '' } : null;
+    const segar = (async () => {
       const [data, ttl, status = 200] = await handle(url, client(deps.fetch), deps.fetch || fetch);
+      if (lama && status === 200 && !berisi(data)) throw new IcressError('iCress memberi jawapan kosong');
       if (cache && ttl && status === 200) {
-        const store = json(data, 200, {}, ttl);
-        const p = cache.put(key, store);
+        const p = Promise.all([
+          simpan(key, json(data, 200, {}, ttl)),
+          bolehLama && berisi(data) ? simpan(keyLama(key), json(data, 200, { 'x-jadual-lama': new Date().toISOString() }, LAMA)) : null
+        ]);
         if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p;
       }
       return json(data, status, h, status === 200 ? ttl : 0);
+    })();
+    // Permintaan diteruskan di belakang tabir walaupun salinan lama sudah dihidangkan, supaya cache segar semula
+    if (ctx && ctx.waitUntil) ctx.waitUntil(segar.catch(() => {}));
+    try {
+      if (!lama) return await segar;
+      let jam;
+      const cepat = await Promise.race([
+        segar.catch(e => { if (e instanceof BadRequest) throw e; return null; }),
+        new Promise(z => { jam = setTimeout(z, deps.tunggu ?? TUNGGU, null); })
+      ]).finally(() => clearTimeout(jam));
+      if (cepat) return cepat;
+      const salinan = json(JSON.parse(lama.teks), 200, { 'x-jadual-lama': lama.tarikh }, LAMA_SEMULA);
+      // Permintaan lain mungkin sudah menyimpan jawapan segar semasa kita menunggu; jangan timpa
+      if (!await cache.match(key)) await simpan(key, salinan.clone());
+      for (const [k, v] of Object.entries(h)) salinan.headers.set(k, v);
+      return salinan;
     } catch (e) {
       if (e instanceof BadRequest) return json({ error: e.message }, 400, h);
       console.log('ralat', e && e.stack || e);

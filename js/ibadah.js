@@ -39,13 +39,9 @@
   const glyph = (k, size = 26) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${G[k]}</svg>`;
   const tileIcon = (k, cls = '') => { const [, , a, b] = TILE[k]; return `<span class="app-ic ${cls}" style="--a:${a};--b:${b}">${glyph(k)}</span>`; };
 
-  /* ---------- Tarikh Hijri (Umm al-Qura) dengan pelarasan ---------- */
-  const hFmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: TZ, day: 'numeric', month: 'numeric', year: 'numeric' });
+  /* ---------- Tarikh Hijri (takwim JAKIM, js/hijri.js) dengan pelarasan ---------- */
   const adj = () => store.get('hijriAdj', 0);
-  function hijri(date) {
-    const p = Object.fromEntries(hFmt.formatToParts(new Date(date.getTime() + adj() * day)).filter(x => x.type !== 'literal').map(x => [x.type, parseInt(x.value, 10)]));
-    return { d: p.day, m: p.month, y: p.year };
-  }
+  const hijri = date => Hijri.of(new Date(date.getTime() + adj() * day));
   const hStr = h => `${h.d} ${HIJRI_M[h.m - 1]} ${h.y}H`;
   const gFmt = new Intl.DateTimeFormat('ms-MY', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const gShort = new Intl.DateTimeFormat('ms-MY', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric' });
@@ -248,7 +244,7 @@
   function panelTasbih() {
     const s = tsState();
     P().innerHTML = head('tasbih') + `
-      <div class="chips ts-chips" role="tablist" aria-label="Zikir">${DZIKIR.map(([, r], i) => `<button class="chip ${i === s.z ? 'active' : ''}" data-z="${i}">${r}</button>`).join('')}</div>
+      <div class="chips ts-chips" role="group" aria-label="Zikir">${DZIKIR.map(([, r], i) => `<button class="chip ${i === s.z ? 'active' : ''}" data-z="${i}" aria-pressed="${i === s.z}">${r}</button>`).join('')}</div>
       <div class="ts-wrap">
         <p class="ts-ar" lang="ar" id="tsAr"></p>
         <button class="ts-btn" id="tsBtn" aria-label="Kira">
@@ -290,7 +286,7 @@
         <div class="cal-grid" id="calGrid"></div></div>
       <div class="block-head"><h2>Tarikh penting</h2></div>
       <div class="list" id="calEvents"></div>
-      <p class="source">Dikira mengikut kalendar Umm al-Qura${adj() ? ` dengan pelarasan ${adj() > 0 ? '+' : ''}${adj()} hari` : ''}. Tarikh rasmi di Malaysia ditentukan melalui rukyah dan hisab, dan boleh berbeza sehari. Laraskan dalam Tetapan.</p>`;
+      <p class="source">Mengikut takwim JAKIM${adj() ? ` dengan pelarasan ${adj() > 0 ? '+' : ''}${adj()} hari` : ''}. Awal Ramadan, Syawal dan Zulhijjah tertakluk pada pengumuman rasmi selepas rukyah. Tarikh yang belum ada dalam takwim dikira mengikut Umm al-Qura dan boleh berbeza sehari.${store.get('zone', '') === 'GL' ? ' Anda memilih bandar di luar Malaysia: tarikh tempatan di halaman Waktu Solat mungkin berbeza.' : ''} Laraskan dalam Tetapan.</p>`;
     paintCal(); paintEvents();
   }
   function paintCal() {
@@ -336,7 +332,7 @@
           <div class="field"><label for="tkHy">Tahun</label><input id="tkHy" type="number" min="1300" max="1600" value="${h.y}" inputmode="numeric"></div></div>
           <div class="tk-out" id="tkHOut" aria-live="polite"></div></div>
       </div>
-      <p class="source">Kiraan Umm al-Qura${adj() ? ` dengan pelarasan ${adj() > 0 ? '+' : ''}${adj()} hari` : ''}. Tarikh rasmi Malaysia boleh berbeza sehari.</p>`;
+      <p class="source">Mengikut takwim JAKIM${adj() ? ` dengan pelarasan ${adj() > 0 ? '+' : ''}${adj()} hari` : ''}. Tarikh lama dan akan datang yang tiada dalam takwim itu dikira mengikut Umm al-Qura, jadi boleh berbeza sehari.</p>`;
     convert();
   }
   function convert() {
@@ -416,7 +412,7 @@
   /* ---------- Panduan Haji dan Umrah ---------- */
   function guide(k, g) {
     P().innerHTML = head(k) + `<p class="lead">${esc(g.intro)}</p>
-      <ol class="steps">${g.steps.map(([t, b], i) => `<li><span class="step-n num">${i + 1}</span><div><h3>${esc(t)}</h3><p>${esc(b)}</p></div></li>`).join('')}</ol>
+      <ol class="steps">${g.steps.map(([t, b], i) => `<li><span class="step-n num">${i + 1}</span><div><h3 aria-level="2">${esc(t)}</h3><p>${esc(b)}</p></div></li>`).join('')}</ol>
       <p class="note">${icon('alert')}<span>${esc(g.notes)}</span></p>`;
   }
 
@@ -432,10 +428,10 @@
       </div>
       ${u.on && days > 15 ? `<p class="note">${icon('alert')}<span>Sudah melebihi 15 hari. Mengikut mazhab Syafie, darah selepas 15 hari ialah istihadah. Sila rujuk ustazah.</span></p>` : ''}
       <p class="lead">${esc(H.intro)}</p>
-      <div class="card"><h3>Tempoh</h3><dl class="zk-lines">${H.facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>
-      <div class="two-col"><div class="card"><h3>Perkara yang dilarang</h3><ul class="tick no">${H.forbidden.map(x => `<li>${icon('x')}${esc(x)}</li>`).join('')}</ul></div>
-      <div class="card"><h3>Amalan yang boleh</h3><ul class="tick">${H.allowed.map(x => `<li>${icon('check')}${esc(x)}</li>`).join('')}</ul></div></div>
-      <div class="card"><h3>Selepas suci</h3><p>${esc(H.end)}</p></div>
+      <div class="card"><h3 aria-level="2">Tempoh</h3><dl class="zk-lines">${H.facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>
+      <div class="two-col"><div class="card"><h3 aria-level="2">Perkara yang dilarang</h3><ul class="tick no">${H.forbidden.map(x => `<li>${icon('x')}${esc(x)}</li>`).join('')}</ul></div>
+      <div class="card"><h3 aria-level="2">Amalan yang boleh</h3><ul class="tick">${H.allowed.map(x => `<li>${icon('check')}${esc(x)}</li>`).join('')}</ul></div></div>
+      <div class="card"><h3 aria-level="2">Selepas suci</h3><p>${esc(H.end)}</p></div>
       ${u.log.length ? `<div class="block-head"><h2>Rekod kitaran</h2></div><div class="list">${u.log.slice(0, 12).map(l => { const n = Math.round((new Date(l.e) - new Date(l.s)) / day) + 1; return `<div class="ev-row"><span class="q-main"><b>${esc(gShort.format(new Date(l.s + 'T12:00:00+08:00')))} hingga ${esc(gShort.format(new Date(l.e + 'T12:00:00+08:00')))}</b><small>${n} hari</small></span></div>`; }).join('')}</div>` : ''}
       <p class="source">Rekod disimpan dalam peranti ini sahaja.</p>`;
   }
@@ -567,7 +563,7 @@
     if ((b = t.closest('[data-bm]'))) { const n = +location.hash.split('/')[2], on = toggleBm(n, +b.dataset.bm); b.classList.toggle('on', on); return toast(on ? 'Penanda disimpan' : 'Penanda dibuang'); }
     if ((b = t.closest('[data-copy]'))) { const n = +location.hash.split('/')[2], a = qCache[n].ayahs.find(x => x.k === +b.dataset.copy); return copy(`${a.ar}\n\n${a.ms}\n(${surahName(n)} ${n}:${a.k})`); }
     if ((b = t.closest('[data-copytext]'))) return copy(b.dataset.copytext);
-    if ((b = t.closest('[data-z]'))) { const s = tsState(); s.z = +b.dataset.z; s.c = 0; store.set('tasbih', s); $$('[data-z]').forEach(x => x.classList.toggle('active', x === b)); return paintTasbih(); }
+    if ((b = t.closest('[data-z]'))) { const s = tsState(); s.z = +b.dataset.z; s.c = 0; store.set('tasbih', s); $$('[data-z]').forEach(x => { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', x === b); }); return paintTasbih(); }
     if ((b = t.closest('[data-t]'))) { const s = tsState(); s.target = +b.dataset.t; store.set('tasbih', s); $$('[data-t]').forEach(x => x.classList.toggle('active', x === b)); return paintTasbih(); }
     if (t.closest('#tsBtn')) return tsTap();
     if (t.closest('#tsReset')) { const s = tsState(); s.c = 0; store.set('tasbih', s); return paintTasbih(); }

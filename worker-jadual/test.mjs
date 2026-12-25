@@ -184,4 +184,44 @@ assert.deepEqual(masa('10 - 1 PM'), [600, 780]); assert.equal(masa(' PM'), null)
   assert.equal(r.status, 502); assert.match((await r.json()).error, /UIAM/);
   assert.ok((await (await minta('kuliyyah')).json()).some(k => k.id === 'KICT'));
 }
+// iCress lambat atau rosak: salinan terakhir dihidangkan dengan tarikhnya, dan disegarkan semula apabila pulih
+{
+  const peti = new Map(), cache = { match: async k => peti.get(k.url)?.clone(), put: async (k, r) => { peti.set(k.url, r.clone()); } };
+  const kunci = 'https://jadual.siswacap.my/campuses', H = { origin: 'https://bijaklabur.my' };
+  let mod = 'rosak', kerja = [];
+  const f = async (u, i) => {
+    if (mod === 'ok') return fake(u, i);
+    if (mod === 'kosong') return new Response('<html>Penyelenggaraan</html>');
+    calls++; if (mod === 'lambat') { await new Promise(z => setTimeout(z, 80)); return fake(u, i); }
+    return new Response('', { status: 503 });
+  };
+  const minta = (p = '/campuses') => worker.fetch(new Request('https://jadual.siswacap.my' + p, { headers: H }), env, { waitUntil: p => kerja.push(p) }, { fetch: f, cache, tunggu: 20 });
+  assert.equal((await minta()).status, 502, 'tiada salinan: ralat seperti biasa');
+  mod = 'ok'; let r = await minta(); const asal = await r.json(); await Promise.all(kerja);
+  assert.equal(r.headers.get('x-jadual-lama'), null);
+  // Cache biasa tamat, iCress rosak
+  peti.delete(kunci); mod = 'rosak'; r = await minta();
+  assert.equal(r.status, 200); assert.deepEqual(await r.json(), asal);
+  assert.ok(Date.now() - Date.parse(r.headers.get('x-jadual-lama')) < 60000);
+  assert.equal(r.headers.get('access-control-allow-origin'), H.origin); assert.match(r.headers.get('access-control-expose-headers'), /x-jadual-lama/);
+  assert.match(r.headers.get('cache-control'), /max-age=120$/);
+  // Permintaan berikutnya terus daripada cache dan masih bertanda
+  calls = 0; r = await minta(); assert.equal(calls, 0); assert.ok(r.headers.get('x-jadual-lama'));
+  // Lambat: salinan dahulu, kemudian cache disegarkan di belakang tabir
+  peti.delete(kunci); mod = 'lambat'; kerja = []; r = await minta(); assert.ok(r.headers.get('x-jadual-lama'));
+  await Promise.all(kerja); r = await minta(); assert.equal(r.headers.get('x-jadual-lama'), null);
+  // Input tidak sah tetap 400, dan jadual pelajar tidak pernah disimpan
+  assert.equal((await minta('/courses?campus=B%27--')).status, 400);
+  assert.equal((await minta('/_lama/campuses')).status, 404);
+  // Halaman penyelenggaraan (200 tanpa data) tidak menimpa salinan yang baik
+  mod = 'ok'; kerja = []; await minta('/session'); await Promise.all(kerja);
+  peti.delete('https://jadual.siswacap.my/session'); mod = 'kosong'; r = await minta('/session');
+  assert.equal(r.status, 200); assert.equal((await r.json()).code, '20264'); assert.ok(r.headers.get('x-jadual-lama'));
+  // Cache yang gagal menulis tidak merosakkan jawapan
+  mod = 'ok'; r = await worker.fetch(new Request(kunci), env, null, { fetch: f, cache: { match: async () => undefined, put: async () => { throw new Error('penuh'); } } });
+  assert.equal(r.status, 200);
+  const sebelum = peti.size;
+  await worker.fetch(new Request('https://jadual.siswacap.my/pelajar?id=2023123456', { headers: H }), env, null, { fetch: async () => new Response(JSON.stringify(STU)), cache });
+  assert.equal(peti.size, sebelum);
+}
 console.log('Semua ujian pelayan jadual lulus');
