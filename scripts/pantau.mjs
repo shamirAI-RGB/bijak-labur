@@ -75,6 +75,11 @@ await check('kritikal', 'Pelayan Premium, akaun, suara', async () => {
   const off = ['ok', 'tts', 'akaun'].filter(k => !d[k]);
   if (off.length) throw new Error(`tidak aktif: ${off.join(', ')}`);
 });
+await check('kritikal', 'Kunci lesen Premium', async () => {
+  const { lesen } = await json(PREMIUM + '/', H);
+  if (lesen === 'tiada') throw new Error('LICENSE_PRIVATE_JWK tiada pada pelayan: bayaran ditutup dan Premium tidak dapat diaktifkan');
+  if (lesen === 'salah') throw new Error('LICENSE_PRIVATE_JWK tidak sepadan dengan kunci awam dalam app: lesen Premium ditolak');
+});
 await check('amaran', 'Pusat Kawalan (pelawat, token, Telegram)', async () => {
   const d = await json('https://pusat.siswacap.my/', H);
   if (!d.ok) throw new Error('tidak aktif');

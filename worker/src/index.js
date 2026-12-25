@@ -57,6 +57,14 @@ const tpText = (s, n) => String(s).replace(/[^A-Za-z0-9 _]/g, ' ').replace(/\s+/
 // Mesej ralat ToyyibPay yang pendek (cth. [KEY-DID-NOT-EXIST]) membantu pemilik membetulkan rahsia
 const tpErr = t => String(t || '').replace(/<[^>]*>/g, ' ').replace(/[^\w\s\[\]\-.:]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
 
+// Kunci awam lesen (sama seperti PUBLIC_JWK dalam js/premium.js). Kunci peribadi yang tidak sepadan menghasilkan lesen yang ditolak oleh app.
+// env.LESEN_AWAM hanya digunakan oleh ujian.
+const LESEN_AWAM = { x: 'PopJd-wOskBgsjXRhkdKZwZDEXnwp4JMC3CiOeZNIJs', y: 'BElaqIRYXzSQ595i_PjTkwPSwL6lMCd9Ei2WCyWWdHY' };
+export function keadaanLesen(env) {
+  if (!env.LICENSE_PRIVATE_JWK) return 'tiada';
+  try { const k = JSON.parse(env.LICENSE_PRIVATE_JWK), a = env.LESEN_AWAM || LESEN_AWAM; return k.d && k.x === a.x && k.y === a.y ? 'ok' : 'salah'; } catch { return 'salah'; }
+}
+
 async function checkout(req, env, url) {
   const who = await authed(req, env);
   if (who.error) return who.error;
@@ -72,6 +80,8 @@ async function checkout(req, env, url) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 100) return { status: 400, data: { error: 'E-mel tidak sah.' } };
   if (phone.length < 9 || phone.length > 13) return { status: 400, data: { error: 'Nombor telefon tidak sah.' } };
 
+  // Tanpa kunci lesen yang sepadan, Premium tidak dapat diaktifkan selepas bayaran: jangan ambil wang pembeli
+  if (keadaanLesen(env) !== 'ok') { console.log('checkout ditolak: LICENSE_PRIVATE_JWK', keadaanLesen(env)); return { status: 503, data: { error: 'Pembayaran ditutup sementara kerana Premium belum dapat diaktifkan. Tiada caj dikenakan. Sila cuba lagi kemudian.' } }; }
   const ref = `BL-${b.plan}-${b.period}-${crypto.randomUUID().slice(0, 8)}`;
   if (!env.TOYYIBPAY_SECRET || !env.TOYYIBPAY_CATEGORY) return { status: 503, data: { error: 'Pembayaran belum disediakan sepenuhnya (rahsia ToyyibPay tiada pada pelayan).' } };
   let res;
@@ -238,7 +248,7 @@ export default {
         const r = await handleKomuniti(req, env, url.pathname, authed);
         return r.response || json(r.data, r.status, h);
       }
-      if (url.pathname === '/') return json({ ok: true, service: 'bijak-labur-premium', tts: !!env.AZURE_SPEECH_KEY, akaun: !!(env.FIREBASE_PROJECT_ID && env.AKAUN), komuniti: !!env.KOMUNITI, play: playSedia(env), apple: appleSedia(env) }, 200, h);
+      if (url.pathname === '/') return json({ ok: true, service: 'bijak-labur-premium', tts: !!env.AZURE_SPEECH_KEY, akaun: !!(env.FIREBASE_PROJECT_ID && env.AKAUN), komuniti: !!env.KOMUNITI, play: playSedia(env), apple: appleSedia(env), lesen: keadaanLesen(env) }, 200, h);
       return json({ error: 'Tidak dijumpai' }, 404, h);
     } catch (e) {
       console.log('ralat', e && e.stack || e);
