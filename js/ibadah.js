@@ -431,7 +431,7 @@
       <div class="card"><h3 aria-level="2">Tempoh</h3><dl class="zk-lines">${H.facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>
       <div class="two-col"><div class="card"><h3 aria-level="2">Perkara yang dilarang</h3><ul class="tick no">${H.forbidden.map(x => `<li>${icon('x')}${esc(x)}</li>`).join('')}</ul></div>
       <div class="card"><h3 aria-level="2">Amalan yang boleh</h3><ul class="tick">${H.allowed.map(x => `<li>${icon('check')}${esc(x)}</li>`).join('')}</ul></div></div>
-      <div class="card"><h3 aria-level="2">Selepas suci</h3><p>${esc(H.end)}</p></div>
+      <div class="card"><h3 aria-level="2">Selepas suci</h3><p>${esc(H.end)}</p><p class="small">Rujukan: ${H.sumber.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('; ')}</p></div>
       ${u.log.length ? `<div class="block-head"><h2>Rekod kitaran</h2></div><div class="list">${u.log.slice(0, 12).map(l => { const n = Math.round((new Date(l.e) - new Date(l.s)) / day) + 1; return `<div class="ev-row"><span class="q-main"><b>${esc(gShort.format(new Date(l.s + 'T12:00:00+08:00')))} hingga ${esc(gShort.format(new Date(l.e + 'T12:00:00+08:00')))}</b><small>${n} hari</small></span></div>`; }).join('')}</div>` : ''}
       <p class="source">Rekod disimpan dalam peranti ini sahaja.</p>`;
   }

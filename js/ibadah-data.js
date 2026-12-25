@@ -7,7 +7,7 @@ const IbadahData = (function () {
       ['Bangun tidur', 'الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ', 'Alhamdulillahil-lazi ahyana ba\'da ma amatana wa ilaihin-nusyur', 'Segala puji bagi Allah yang menghidupkan kami setelah mematikan kami, dan kepada-Nya kami dibangkitkan.', 'Riwayat al-Bukhari']
     ] },
     { grp: 'Harian', key: 'tandas', name: 'Tandas', icon: 'door', items: [
-      ['Masuk tandas', 'بِسْمِ اللَّهِ، اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْخُبُثِ وَالْخَبَائِثِ', 'Bismillah, Allahumma inni a\'uzu bika minal-khubuthi wal-khaba\'ith', 'Dengan nama Allah. Ya Allah, aku berlindung kepada-Mu daripada syaitan lelaki dan syaitan perempuan.', 'Riwayat al-Bukhari, Muslim dan at-Tirmizi'],
+      ['Masuk tandas', 'بِسْمِ اللَّهِ، اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْخُبُثِ وَالْخَبَائِثِ', 'Bismillah, Allahumma inni a\'uzu bika minal-khubuthi wal-khaba\'ith', 'Dengan nama Allah. Ya Allah, aku berlindung kepada-Mu daripada syaitan lelaki dan syaitan perempuan.', 'Riwayat al-Bukhari dan Muslim. Lafaz "Bismillah" daripada riwayat at-Tirmizi yang berasingan.'],
       ['Keluar tandas', 'غُفْرَانَكَ', 'Ghufranak', 'Aku memohon keampunan-Mu.', 'Riwayat Abu Daud dan at-Tirmizi']
     ] },
     { grp: 'Harian', key: 'wuduk', name: 'Wuduk', icon: 'drops', items: [
@@ -19,14 +19,14 @@ const IbadahData = (function () {
       ['Keluar masjid', 'اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ فَضْلِكَ', 'Allahumma inni as\'aluka min fadlik', 'Ya Allah, aku memohon kepada-Mu sebahagian daripada kurnia-Mu.', 'Riwayat Muslim']
     ] },
     { grp: 'Harian', key: 'solat', name: 'Solat', icon: 'pray', items: [
-      ['Duduk antara dua sujud', 'رَبِّ اغْفِرْ لِي وَارْحَمْنِي وَاجْبُرْنِي وَارْفَعْنِي وَارْزُقْنِي وَاهْدِنِي وَعَافِنِي وَاعْفُ عَنِّي', 'Rabbighfirli warhamni wajburni warfa\'ni warzuqni wahdini wa \'afini wa\'fu \'anni', 'Ya Tuhanku, ampunilah aku, rahmatilah aku, cukupkanlah aku, angkatlah darjatku, berilah aku rezeki, berilah aku petunjuk, sihatkanlah aku dan maafkanlah aku.', 'Riwayat at-Tirmizi dan Ibnu Majah'],
+      ['Duduk antara dua sujud', 'رَبِّ اغْفِرْ لِي وَارْحَمْنِي وَاجْبُرْنِي وَارْفَعْنِي وَارْزُقْنِي وَاهْدِنِي وَعَافِنِي وَاعْفُ عَنِّي', 'Rabbighfirli warhamni wajburni warfa\'ni warzuqni wahdini wa \'afini wa\'fu \'anni', 'Ya Tuhanku, ampunilah aku, rahmatilah aku, cukupkanlah aku, angkatlah darjatku, berilah aku rezeki, berilah aku petunjuk, sihatkanlah aku dan maafkanlah aku.', 'Gabungan lafaz riwayat Abu Daud, at-Tirmizi dan Ibnu Majah. "Wa\'fu \'anni" ialah tambahan yang diamalkan.'],
       ['Selepas salam', 'أَسْتَغْفِرُ اللَّهَ (٣×)، اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ', 'Astaghfirullah (3x). Allahumma antas-salam wa minkas-salam, tabarakta ya zal-jalali wal-ikram', 'Aku memohon ampun kepada Allah. Ya Allah, Engkaulah Yang Maha Sejahtera dan daripada-Mu kesejahteraan. Maha Berkat Engkau, wahai Tuhan yang mempunyai kebesaran dan kemuliaan.', 'Riwayat Muslim'],
       ['Tasbih selepas solat', 'سُبْحَانَ اللَّهِ (٣٣×)، الْحَمْدُ لِلَّهِ (٣٣×)، اللَّهُ أَكْبَرُ (٣٣×)', 'Subhanallah (33x), Alhamdulillah (33x), Allahu akbar (33x)', 'Maha Suci Allah, segala puji bagi Allah, Allah Maha Besar. Boleh dikira dengan Tasbih dalam app ini.', 'Riwayat Muslim'],
       ['Ayat Kursi selepas solat', '', 'Baca Surah Al-Baqarah ayat 255.', 'Sesiapa membacanya selepas setiap solat fardu, tiada yang menghalangnya masuk syurga kecuali mati.', 'Riwayat an-Nasa\'i', '2:255']
     ] },
     { grp: 'Harian', key: 'rumah', name: 'Rumah', icon: 'home', items: [
       ['Keluar rumah', 'بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ', 'Bismillahi tawakkaltu \'alallah, wa la hawla wa la quwwata illa billah', 'Dengan nama Allah, aku bertawakal kepada Allah. Tiada daya dan kekuatan melainkan dengan Allah.', 'Riwayat Abu Daud dan at-Tirmizi'],
-      ['Masuk rumah', 'بِسْمِ اللَّهِ وَلَجْنَا، وَبِسْمِ اللَّهِ خَرَجْنَا، وَعَلَى اللَّهِ رَبِّنَا تَوَكَّلْنَا', 'Bismillahi walajna, wa bismillahi kharajna, wa \'alallahi rabbina tawakkalna', 'Dengan nama Allah kami masuk, dengan nama Allah kami keluar, dan kepada Allah Tuhan kami, kami bertawakal.', 'Riwayat Abu Daud']
+      ['Masuk rumah', 'بِسْمِ اللَّهِ وَلَجْنَا، وَبِسْمِ اللَّهِ خَرَجْنَا، وَعَلَى اللَّهِ رَبِّنَا تَوَكَّلْنَا', 'Bismillahi walajna, wa bismillahi kharajna, wa \'alallahi rabbina tawakkalna', 'Dengan nama Allah kami masuk, dengan nama Allah kami keluar, dan kepada Allah Tuhan kami, kami bertawakal.', 'Sebahagian doa dalam riwayat Abu Daud. Sanadnya dinilai lemah oleh sebahagian ulama dan hasan oleh sebahagian yang lain.']
     ] },
     { grp: 'Harian', key: 'pakaian', name: 'Pakaian', icon: 'shirt', items: [
       ['Memakai pakaian', 'الْحَمْدُ لِلَّهِ الَّذِي كَسَانِي هَٰذَا الثَّوْبَ وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ', 'Alhamdulillahil-lazi kasani hazas-thauba wa razaqanihi min ghairi haulin minni wa la quwwah', 'Segala puji bagi Allah yang memakaikan aku pakaian ini dan merezekikannya kepadaku tanpa daya dan kekuatan daripadaku.', 'Riwayat Abu Daud dan at-Tirmizi']
@@ -37,7 +37,7 @@ const IbadahData = (function () {
     { grp: 'Harian', key: 'makan', name: 'Makan', icon: 'food', items: [
       ['Sebelum makan', 'بِسْمِ اللَّهِ', 'Bismillah', 'Dengan nama Allah.', 'Riwayat Abu Daud dan at-Tirmizi'],
       ['Terlupa membaca di awal', 'بِسْمِ اللَّهِ أَوَّلَهُ وَآخِرَهُ', 'Bismillahi awwalahu wa akhirah', 'Dengan nama Allah pada awal dan akhirnya.', 'Riwayat Abu Daud dan at-Tirmizi'],
-      ['Doa makan yang biasa diamalkan', 'اللَّهُمَّ بَارِكْ لَنَا فِيمَا رَزَقْتَنَا وَقِنَا عَذَابَ النَّارِ', 'Allahumma barik lana fima razaqtana wa qina \'azaban-nar', 'Ya Allah, berkatilah rezeki yang Engkau kurniakan kepada kami dan peliharalah kami daripada azab neraka.', 'Riwayat Ibnu as-Sunni'],
+      ['Doa makan yang biasa diamalkan', 'اللَّهُمَّ بَارِكْ لَنَا فِيمَا رَزَقْتَنَا وَقِنَا عَذَابَ النَّارِ', 'Allahumma barik lana fima razaqtana wa qina \'azaban-nar', 'Ya Allah, berkatilah rezeki yang Engkau kurniakan kepada kami dan peliharalah kami daripada azab neraka.', 'Riwayat Ibnu as-Sunni, sanadnya dinilai lemah. Bacaan yang sahih ialah "Bismillah".'],
       ['Selepas makan', 'الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنِي هَٰذَا وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ', 'Alhamdulillahil-lazi at\'amani haza wa razaqanihi min ghairi haulin minni wa la quwwah', 'Segala puji bagi Allah yang memberiku makan ini dan merezekikannya kepadaku tanpa daya dan kekuatan daripadaku.', 'Riwayat Abu Daud dan at-Tirmizi']
     ] },
     { grp: 'Azkar', key: 'zikir', name: 'Zikir harian', icon: 'beads', items: [
@@ -46,7 +46,7 @@ const IbadahData = (function () {
       ['Istighfar', 'أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ', 'Astaghfirullaha wa atubu ilaih', 'Aku memohon ampun kepada Allah dan bertaubat kepada-Nya. Rasulullah beristighfar lebih 70 kali sehari.', 'Riwayat al-Bukhari']
     ] },
     { grp: 'Azkar', key: 'pagipetang', name: 'Zikir pagi dan petang', icon: 'sunmoon', items: [
-      ['Pagi', 'اللَّهُمَّ بِكَ أَصْبَحْنَا وَبِكَ أَمْسَيْنَا وَبِكَ نَحْيَا وَبِكَ نَمُوتُ وَإِلَيْكَ النُّشُورُ', 'Allahumma bika asbahna wa bika amsaina wa bika nahya wa bika namutu wa ilaikan-nusyur', 'Ya Allah, dengan-Mu kami berpagi dan berpetang, dengan-Mu kami hidup dan mati, dan kepada-Mu kami dibangkitkan.', 'Riwayat at-Tirmizi'],
+      ['Pagi', 'اللَّهُمَّ بِكَ أَصْبَحْنَا وَبِكَ أَمْسَيْنَا وَبِكَ نَحْيَا وَبِكَ نَمُوتُ وَإِلَيْكَ النُّشُورُ', 'Allahumma bika asbahna wa bika amsaina wa bika nahya wa bika namutu wa ilaikan-nusyur', 'Ya Allah, dengan-Mu kami berpagi dan berpetang, dengan-Mu kami hidup dan mati, dan kepada-Mu kami dibangkitkan.', 'Riwayat Abu Daud'],
       ['Perlindungan (3x pagi dan petang)', 'بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ', 'Bismillahil-lazi la yadurru ma\'asmihi syai\'un fil-ardi wa la fis-sama\' wa huwas-sami\'ul-\'alim', 'Dengan nama Allah yang tidak memberi mudarat sesuatu pun di bumi dan di langit bersama nama-Nya, dan Dia Maha Mendengar lagi Maha Mengetahui.', 'Riwayat Abu Daud dan at-Tirmizi'],
       ['Penghulu istighfar', 'اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَٰهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَىٰ عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي، فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ', 'Allahumma anta rabbi la ilaha illa anta, khalaqtani wa ana \'abduka, wa ana \'ala \'ahdika wa wa\'dika mastata\'tu, a\'uzu bika min syarri ma sana\'tu, abu\'u laka bini\'matika \'alayya, wa abu\'u bizanbi faghfirli, fa innahu la yaghfiruz-zunuba illa anta', 'Ya Allah, Engkau Tuhanku, tiada Tuhan melainkan Engkau. Engkau menciptakan aku dan aku hamba-Mu. Aku berpegang pada janji-Mu sedaya upayaku. Aku berlindung kepada-Mu daripada keburukan perbuatanku. Aku mengakui nikmat-Mu kepadaku dan mengakui dosaku, maka ampunilah aku. Sesungguhnya tiada yang mengampunkan dosa melainkan Engkau.', 'Riwayat al-Bukhari']
     ] },
@@ -203,7 +203,8 @@ const IbadahData = (function () {
     ],
     forbidden: ['Solat (tidak perlu diqada)', 'Puasa (wajib diqada)', 'Tawaf', 'Menyentuh dan membawa mushaf', 'Berada di dalam masjid', 'Jimak'],
     allowed: ['Berzikir, berdoa dan berselawat', 'Mendengar bacaan Al-Quran', 'Membaca ayat Al-Quran dengan niat zikir atau doa, bukan niat membaca Al-Quran', 'Menghadiri majlis ilmu di luar ruang solat masjid'],
-    end: 'Apabila darah berhenti, mandi wajib dengan niat mengangkat hadas haid, kemudian tunaikan solat yang masuk waktunya. Jika suci sebelum waktu solat tamat, solat itu wajib ditunaikan.'
+    end: 'Apabila darah berhenti, mandi wajib dengan niat mengangkat hadas haid, kemudian tunaikan solat yang masuk waktunya. Jika suci sebelum waktu solat tamat, walaupun sempat bertakbiratul ihram sahaja, solat itu wajib ditunaikan. Jika suci dalam waktu Asar, Zohor hari itu juga wajib diqada; jika suci dalam waktu Isyak, Maghrib juga wajib diqada.',
+    sumber: [['JAKIM: Panduan bersuci dan bersolat bagi pesakit', 'https://www.islam.gov.my/images/ePenerbitan/panduan_bersuci_dan_bersolat_bagi_pesakit.pdf'], ['Jabatan Mufti Wilayah Persekutuan: Al-Kafi #1842', 'https://muftiwp.gov.my/ms/artikel/al-kafi-li-al-fatawi/5048-hukum-menqadakan-solat-sekiranya-suci-daripada-haid-sebelum-subuh']]
   };
 
   const FAQ = [
