@@ -1,5 +1,5 @@
 /* Ar-Rushd: ujian hujung ke hujung kumpulan Umum.
-   Pasaran (kripto, saham, saringan Syariah, buku pesanan, amaran harga),
+   Pasaran (kripto, saham, buku pesanan, amaran harga),
    Jadual UiTM dan Studio Skrin Kunci, Komuniti, Ruang soalan, menu titik tiga,
    palet arahan dan halaman utama (pentas Sinema, pameran).
    Semua WebSocket dipalsukan (tiada rangkaian sebenar) dan GPS dipalsukan supaya keputusan sentiasa sama.
@@ -473,7 +473,7 @@ export default [
     padan(await baris('AAPL'), /Patuh Syariah.*S&P 500 Shariah/s, 'AAPL');
     padan(await baris('MAYBANK'), /Haram.*riba/s, 'MAYBANK');
     padan(await baris('SPY'), /Diragui.*SPUS/s, 'SPY');
-    padan(await baris('TENAGA'), /Patuh Syariah.*33%/s, 'TENAGA');
+    padan(await baris('TENAGA'), /Patuh Syariah.*di bawah had SC/s, 'TENAGA');
     sama(await bil(page, '#bursaList .qrow'), 8, 'Kaunter Bursa');
     padan(await t.teks('#bursaList'), /PBBANK.*Haram.*1295\.KL/s, 'Bursa dengan kod dan label');
     // Harga Bursa dalam RM (lewat 15 minit), pautan carta TradingView; kaunter tanpa data kekal "-"
@@ -493,36 +493,6 @@ export default [
     sama(await storan(page, 'bl_stockSym'), 'NYSE:KO', 'Simbol carian dibersihkan');
     // Widget TradingView gagal (503) tetapi bekas widget tetap dibina
     await page.waitForSelector('#tvStock .tradingview-widget-container');
-  } },
-
-  { kumpulan: K, nama: 'Saringan Syariah saham: contoh, kiraan nisbah dan penilaian kualitatif', lebar: 1280, langkah: async (t, page) => {
-    await wsPalsu(page);
-    await t.buka('#pasaran'); await t.klik('[data-seg="stock"]');
-    await page.waitForSelector('#saringan [data-contoh]');
-    await t.ada('#sgOut .sg-verdict', /Isi semua angka/);
-    const ujian = async nama => page.$eval('#sgOut', (el, n) => [...el.querySelectorAll('.sg-test')].find(x => x.textContent.includes(n))?.textContent || '', nama);
-    await t.klik('[data-contoh="ladang"]');
-    await t.ada('#sgOut .sg-verdict', /^Lulus saringan kuantitatif/);
-    padan(await ujian('Aktiviti 5% berbanding untung'), /2\.67%.*lulus/s, '8 / 300');
-    padan(await ujian('Hutang berfaedah'), /18\.00%/, '900 / 5000');
-    await t.klik('[data-contoh="hotel"]');
-    await t.ada('#sgOut .sg-verdict', /^Tidak lulus saringan kuantitatif/);
-    padan(await ujian('Aktiviti 5% berbanding untung'), /7\.50%.*melebihi had/s, '9 / 120');
-    await t.klik('[data-contoh="konglo"]');
-    padan(await ujian('Hutang berfaedah'), /42\.00%.*melebihi had/s, '4200 / 10000');
-    sama((await storan(page, 'bl_saringan')).debt, 4200, 'Angka contoh disimpan');
-    // Isi sendiri: lulus nombor tetapi aktiviti 20% tanpa imej baik
-    await t.klik('[data-contoh=""]');
-    await t.ada('#sgOut .sg-verdict', /Isi semua angka/);
-    for (const [k, v] of Object.entries({ rev: 1000, pbt: 200, r5: 10, p5: 2, r20: 50, p20: 10, ta: 3000, cash: 300, debt: 600 })) await t.isi('#sg-' + k, String(v));
-    await t.ada('#sgOut .sg-verdict', /^Lulus saringan kuantitatif/);
-    padan(await ujian('Aktiviti 20% berbanding hasil'), /5\.00%/, '50 / 1000');
-    await page.uncheck('#sgImej');
-    await t.ada('#sgOut .sg-verdict', /^Lulus nombor, gagal penilaian kualitatif/);
-    sama((await storan(page, 'bl_saringan')).imej, false, 'Pilihan imej disimpan');
-    // Syarikat rugi: ujian untung tidak boleh dikira
-    await t.isi('#sg-pbt', '-50');
-    await t.ada('#sgOut .sg-verdict', /Syarikat rugi/);
   } },
 
   /* ---------------- JADUAL UiTM ---------------- */

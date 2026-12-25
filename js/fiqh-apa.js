@@ -75,7 +75,6 @@ const FiqhApa = (() => {
      Keputusan Muzakarah yang dibaca melalui laman lain dipetik sebagai sumber kedua APA ("as cited in"). */
   const FATWA = {
     scKripto: ['Majlis Penasihat Syariah Suruhanjaya Sekuriti Malaysia', '2020', '', 'Resolusi aset digital: Mesyuarat ke-233 dan ke-234'],
-    scSaringan: ['Suruhanjaya Sekuriti Malaysia', '', '', 'Soalan lazim kaedah saringan Syariah sekuriti'],
     scSenarai: ['Suruhanjaya Sekuriti Malaysia', '2023', '', 'Keputusan Majlis Penasihat Syariah Suruhanjaya Sekuriti Malaysia'],
     selZakatSaham: ['Jabatan Mufti Negeri Selangor', '2023', 'October 28', 'Hukum zakat pelaburan saham'],
     mkiForex: ['Jabatan Mufti Negeri Selangor', '', '', 'Hukum forex oleh individu secara lani melalui platform elektronik', ['Muzakarah Jawatankuasa Fatwa Majlis Kebangsaan', '2012']],

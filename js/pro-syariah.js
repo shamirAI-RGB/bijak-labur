@@ -133,7 +133,7 @@
         <div id="syHaul" aria-live="polite"></div></div>
       <details class="ob-help"><summary>Bagaimana membersihkan pelaburan?</summary>
         <p class="small">Mengikut garis panduan Majlis Penasihat Syariah SC: jika saham yang dahulunya patuh Syariah dikelaskan semula sebagai tidak patuh, pelabur boleh menyimpan dividen dan keuntungan sehingga tarikh pengumuman, dan digalakkan menjual apabila harga pasaran menyamai atau melebihi kos pelaburan. Keuntungan dan dividen selepas tarikh itu disalurkan kepada badan kebajikan. Jika saham tidak patuh dibeli sejak awal, ia perlu dijual dan sebarang keuntungan serta dividen dibersihkan.</p>
-        <p class="small">Untuk saham patuh Syariah, sebahagian kecil pendapatan syarikat mungkin daripada aktiviti tidak patuh (di bawah penanda aras 5% atau 20%). Isi peratus itu daripada laporan tahunan jika anda mahu membersihkan bahagian tersebut.</p></details>
+        <p class="small">Untuk saham patuh Syariah, sebahagian kecil pendapatan syarikat mungkin daripada aktiviti tidak patuh. Isi peratus itu daripada laporan tahunan jika anda mahu membersihkan bahagian tersebut.</p></details>
       <p class="source">Untuk pembelajaran, bukan fatwa. Rujuk pusat zakat negeri atau penasihat Syariah bertauliah sebelum membuat keputusan. Peringatan dipaparkan semasa app dibuka; dalam app Android dan iOS, peringatan haul juga dijadualkan sebagai notifikasi.</p>`,
     async init() {
       const tool = $('#tool-syariah');
