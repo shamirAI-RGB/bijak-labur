@@ -222,3 +222,5 @@ a.q-row:hover, .q-link:hover { background: var(--surface-2); }
 .profile { display: flex; gap: 14px; align-items: center; }
 .profile .field { margin: 0; flex: 1; }
 .avatar { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 1.5rem; font-weight: 700; color: #fff; background: linear-gradient(155deg, #6a5cff, #4636e6); flex: none; }
+
+#view-ibadah .lead { margin-bottom: 14px; }

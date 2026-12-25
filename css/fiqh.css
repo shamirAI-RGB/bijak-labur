@@ -1,5 +1,5 @@
 /* Ar-Rushd: Fiqh (hanya kelas fq- dan hk-; tiada perubahan gaya global) */
-.hk { display: inline-flex; align-items: center; flex: none; font-size: .74rem; font-weight: 700; padding: 4px 10px; border-radius: 99px; color: var(--hk); background: color-mix(in srgb, var(--hk) 13%, var(--surface)); border: 1px solid color-mix(in srgb, var(--hk) 30%, transparent); white-space: nowrap; }
+.hk { display: inline-flex; align-items: center; flex: none; font-size: .74rem; font-weight: 700; padding: 4px 10px; border-radius: 99px; color: color-mix(in srgb, var(--hk) 58%, var(--text)); background: color-mix(in srgb, var(--hk) 13%, var(--surface)); border: 1px solid color-mix(in srgb, var(--hk) 30%, transparent); white-space: nowrap; }
 .hk-wajib { --hk: #0f8a5f; } .hk-fk { --hk: #2f7d6b; } .hk-sunat { --hk: #1192d6; } .hk-harus { --hk: #6a5cff; }
 .hk-makruh { --hk: #c67a00; } .hk-haram { --hk: #c8402f; } .hk-info { --hk: #66718f; }
 
@@ -8,7 +8,7 @@
 .fq-node { flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--c); border-radius: 12px; padding: 10px 8px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .fq-node b { font-size: .8rem; line-height: 1.2; }
 .fq-node small { font-size: .7rem; color: var(--muted); line-height: 1.25; }
-.fq-dot { width: 24px; height: 24px; border-radius: 50%; background: var(--c); color: #fff; font-size: .75rem; font-weight: 700; display: grid; place-items: center; margin-bottom: 4px; }
+.fq-dot { width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--c) 72%, #000); color: #fff; font-size: .75rem; font-weight: 700; display: grid; place-items: center; margin-bottom: 4px; }
 .fq-arrow { flex: none; width: 10px; align-self: center; height: 10px; border-top: 2px solid var(--faint); border-right: 2px solid var(--faint); transform: rotate(45deg); margin-left: -3px; }
 @media (max-width: 420px) { .fq-node small { display: none; } .fq-chain { gap: 3px; } }
 
@@ -18,8 +18,8 @@
 .fq-bab:hover { transform: translateY(-2px); border-color: var(--c); }
 .fq-bab b { font-size: 1.02rem; }
 .fq-bab small { color: var(--muted); font-size: .82rem; }
-.fq-bab-ar { position: absolute; right: 12px; top: 6px; font-family: var(--ar-font); font-size: 1.7rem; color: var(--c); opacity: .22; }
-.fq-count { margin-top: 6px; font-size: .74rem; font-weight: 600; color: var(--c); }
+.fq-bab-ar { position: absolute; right: 12px; bottom: 8px; line-height: 1.3; font-family: var(--ar-font); font-size: 1.7rem; color: var(--c); opacity: .22; }
+.fq-count { margin-top: 6px; font-size: .74rem; font-weight: 600; color: color-mix(in srgb, var(--c) 45%, var(--text)); }
 
 /* Piramid sumber hukum */
 .fq-pyr { display: flex; flex-direction: column; align-items: center; gap: 5px; margin-top: 10px; }
@@ -31,7 +31,7 @@
 
 /* Skala hukum */
 .fq-scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin: 10px 0 12px; }
-.fq-seg { text-align: center; padding: 8px 2px; background: var(--hk); color: #fff; font-size: .72rem; transition: opacity .2s, transform .2s; }
+.fq-seg { text-align: center; padding: 8px 2px; background: color-mix(in srgb, var(--hk) 72%, #000); color: #fff; font-size: .72rem; transition: opacity .2s, transform .2s; }
 .fq-seg:first-child { border-radius: 10px 0 0 10px; } .fq-seg:last-child { border-radius: 0 10px 10px 0; }
 .fq-seg.dim { opacity: .22; }
 .fq-seg.on { transform: scaleY(1.18); box-shadow: 0 4px 12px -4px var(--hk); }
@@ -66,7 +66,7 @@
 .fq-crumb .ic { width: 14px; height: 14px; }
 .fq-hero { display: flex; align-items: center; gap: 16px; padding: 18px; border-radius: var(--radius); margin-bottom: 14px; color: #fff; background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 60%, #111)); }
 .fq-hero span { font-family: var(--ar-font); font-size: 2.4rem; line-height: 1.4; }
-.fq-hero h2 { margin: 0; color: #fff; } .fq-hero p { margin: 2px 0 0; opacity: .88; font-size: .9rem; }
+.fq-hero h2 { margin: 0; color: #fff; } .fq-hero p { margin: 2px 0 0; font-size: .9rem; }
 .fq-title { align-items: flex-start; margin-bottom: 4px; }
 .fq-title h2 { margin: 0; font-size: 1.35rem; }
 .fq-sum { font-size: 1rem; line-height: 1.65; margin: 8px 0 14px; }
@@ -78,7 +78,7 @@
 .fq-refs > li { position: relative; padding: 0 0 18px 26px; }
 .fq-refs > li::before { content: ""; position: absolute; left: 6px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 18%, transparent); }
 .fq-refs > li:not(:last-child)::after { content: ""; position: absolute; left: 11px; top: 24px; bottom: 0; width: 2px; background: var(--border); }
-.fq-refs h4 { margin: 0 0 8px; font-size: .95rem; color: var(--c); }
+.fq-refs h4 { margin: 0 0 8px; font-size: .95rem; color: color-mix(in srgb, var(--c) 45%, var(--text)); }
 .fq-refs .list { margin-bottom: 0; }
 .fq-src { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
 .fq-src p { margin: 4px 0; }
@@ -152,7 +152,7 @@
 .fq-apa-list .fq-apa-ref { font-size: .9rem; line-height: 1.6; margin: 0 0 8px; }
 .fq-apa-list .row-between { align-items: center; }
 /* Rujukan rasmi moden (PDF) */
-.fq-kitab-ar.fq-pdf { font-family: inherit; font-size: .68rem; font-weight: 700; letter-spacing: .04em; color: #0f8b8d; background: color-mix(in srgb, #0f8b8d 12%, transparent); border-radius: 6px; padding: 3px 7px; line-height: 1.2; text-align: center; }
+.fq-kitab-ar.fq-pdf { font-family: inherit; font-size: .68rem; font-weight: 700; letter-spacing: .04em; color: color-mix(in srgb, #0f8b8d 60%, var(--text)); background: color-mix(in srgb, #0f8b8d 12%, transparent); border-radius: 6px; padding: 3px 7px; line-height: 1.2; text-align: center; }
 @media (max-width: 560px) { .fq-kitab-ar.fq-pdf { order: 0; flex-basis: auto; font-size: .68rem; } }
 
 /* Peraturan Tanya AI ialah ayat panjang: sudut biasa, nombor di baris pertama */

@@ -108,3 +108,4 @@
 [dir="rtl"] .hr-taubat { border-left: 1px solid var(--border); border-right: 3px solid var(--brand); }
 @media (max-width: 520px) { [dir="rtl"] .hr-badan { padding-right: 0; } }
 @media (prefers-reduced-motion: reduce) { .hr-chev { transition: none; } }
+@media (max-width: 480px) { ul.hr-asas li, .hr-asas li { grid-template-columns: minmax(0, 1fr); } .hr-asas-ar { grid-row: auto; min-width: 0; text-align: start; margin-bottom: 6px; } }

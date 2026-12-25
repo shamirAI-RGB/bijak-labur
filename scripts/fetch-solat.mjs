@@ -1,6 +1,6 @@
 // Muat turun waktu solat JAKIM (bulan ini dan bulan depan) untuk semua zon ke data/solat/.
 // Digunakan sebagai sandaran jika api.waktusolat.app tidak dapat dicapai dari pelayar atau app.
-import { mkdirSync, writeFileSync, readdirSync, unlinkSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readdirSync, readFileSync, unlinkSync } from 'node:fs';
 
 const API = 'https://api.waktusolat.app';
 const OUT = 'data/solat';
@@ -40,6 +40,44 @@ for (let i = 0; i < jobs.length; i += 4) {
 for (const f of readdirSync(OUT)) {
   const m = f.match(/-(\d{4}-\d{2})\.json$/);
   if (m && !keep.has(m[1])) unlinkSync(`${OUT}/${f}`);
+}
+
+// Takwim Hijri JAKIM untuk js/hijri.js (HIJRI=1, aliran kerja bulanan sahaja). Ditulis hanya jika setiap bulan
+// berturutan dan 29 atau 30 hari, serta tidak lebih pendek daripada jadual sedia ada.
+if (process.env.HIJRI) await hijri().catch(e => console.warn('Takwim Hijri dilangkau:', e.message));
+async function hijri() {
+  const FAIL = 'js/hijri-data.js', mula = {};
+  const [y0, m0] = [2023, 5], had = (now.getUTCFullYear() + 2 - y0) * 12, senarai = Array.from({ length: had }, (_, i) => [y0 + Math.floor((m0 - 1 + i) / 12), (m0 - 1 + i) % 12 + 1]);
+  for (let i = 0; i < senarai.length; i += 4) {
+    const r = await Promise.all(senarai.slice(i, i + 4).map(async ([y, m]) => {
+      for (let c = 0; c < 3; c++) {
+        try {
+          const r = await fetch(`${API}/v2/solat/WLY01?year=${y}&month=${m}`);
+          if (r.status === 404) return null;   // takwim belum diterbitkan
+          if (r.ok) return { y, m, p: (await r.json()).prayers || [] };
+        } catch {}
+        await new Promise(res => setTimeout(res, 1500 * (c + 1)));
+      }
+      return null;
+    }));
+    for (const b of r) for (const p of b ? b.p : []) if (/^14\d\d-\d\d-01$/.test(p.hijri || '')) mula[p.hijri.slice(0, 7)] = Date.UTC(b.y, b.m - 1, p.day);
+    if (r.every(x => !x)) break;
+  }
+  const k = Object.keys(mula).sort(), panjang = [];
+  for (let i = 1; i < k.length; i++) {
+    const [a, b] = [k[i - 1], k[i]].map(x => +x.slice(0, 4) * 12 + +x.slice(5)), hari = (mula[k[i]] - mula[k[i - 1]]) / 864e5;
+    if (b !== a + 1 || (hari !== 29 && hari !== 30)) return console.warn(`Takwim Hijri tidak sah pada ${k[i]} (${hari} hari); fail lama dikekalkan`);
+    panjang.push(hari === 30 ? '0' : '9');
+  }
+  const teks = readFileSync(FAIL, 'utf8'), lama = (teks.match(/bulan: '([09]+)'/) || [])[1] || '';
+  const mulaLama = (teks.match(/mula: \[\d+, \d+, '([\d-]+)'/) || [])[1] || '9', mulaBaru = k.length ? new Date(mula[k[0]]).toISOString().slice(0, 10) : '9';
+  if (mulaBaru > mulaLama) return console.warn(`Takwim Hijri bermula lewat (${mulaBaru}); fail lama dikekalkan`);
+  if (panjang.length < lama.length) return console.warn(`Takwim Hijri lebih pendek (${panjang.length} < ${lama.length}); fail lama dikekalkan`);
+  writeFileSync(FAIL, `// Dijana oleh scripts/fetch-solat.mjs daripada data waktu solat JAKIM. Jangan sunting terus.
+// mula: [tahun Hijri, bulan, tarikh Masihi hari pertama]; bulan: panjang setiap bulan berturut-turut (0 = 30 hari, 9 = 29 hari).
+window.HIJRI_JAKIM = { mula: [${+k[0].slice(0, 4)}, ${+k[0].slice(5)}, '${new Date(mula[k[0]]).toISOString().slice(0, 10)}'], bulan: '${panjang.join('')}' };
+`);
+  console.log(`Takwim Hijri: ${panjang.length} bulan`);
 }
 console.log(`Selesai: ${ok} fail, ${fail} gagal`);
 if (ok === 0) process.exit(1);

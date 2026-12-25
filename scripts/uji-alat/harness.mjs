@@ -126,7 +126,7 @@ export async function mula({ fixture = [], env = {} } = {}) {
   const web = await pelayanStatik();
   const ai = await workerFiqh(web.url, env);
   const { chromium } = playwright();
-  const browser = await chromium.launch({ executablePath: chromePath() });
+  const browser = await chromium.launch({ executablePath: chromePath(), args: ['--autoplay-policy=no-user-gesture-required'] });
   const semua = [...fixture, ...FIXTURE];
   async function halaman({ lebar = 390, tinggi = 844, premium = true, gelap = false, storan = {} } = {}) {
     const ctx = await browser.newContext({ viewport: { width: lebar, height: tinggi }, colorScheme: gelap ? 'dark' : 'light', serviceWorkers: 'block',

@@ -85,10 +85,19 @@ await check('kritikal', 'Tanya AI / Semak / Kalori (fiqh)', async () => {
   if (!d.ok || !d.ai) throw new Error('AI tidak aktif');
   return d.penyedia;
 });
+let jadualLama = null;   // null: pelayan tidak menjawab; '': terus daripada iCress; tarikh ISO: salinan
 await check('kritikal', 'Jadual UiTM', async () => {
-  const d = await json('https://jadual.siswacap.my/session', H);
+  const r = await ok('https://jadual.siswacap.my/session', H), d = await r.json();
   if (!d.code) throw new Error('tiada sesi');
-  return d.label || d.code;
+  jadualLama = r.headers.get('x-jadual-lama') || '';
+  return (d.label || d.code) + (jadualLama ? ` (salinan ${jadualLama.slice(0, 16)}Z)` : '');
+});
+// Laman kita masih memberi jadual daripada salinan, tetapi sumbernya (iCress UiTM) lambat atau rosak
+// Kritikal selepas 6 jam: salinan bergantung pada lokasi pusat data, jadi sebahagian pengguna mungkin tiada salinan
+await check(jadualLama && Date.now() - Date.parse(jadualLama) > 6 * 36e5 ? 'kritikal' : 'amaran', 'Sumber jadual UiTM (iCress)', async () => {
+  if (jadualLama === null) throw new Error('tidak dapat disemak kerana pelayan jadual tidak menjawab');
+  if (jadualLama) throw new Error(`iCress lambat atau rosak; salinan ${jadualLama.slice(0, 16)}Z sedang dihidangkan`);
+  return 'terus daripada iCress';
 });
 await check('amaran', 'Notifikasi azan (Web Push)', async () => {
   const d = await json('https://azan.siswacap.my/', H);

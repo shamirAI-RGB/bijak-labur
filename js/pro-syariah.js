@@ -17,11 +17,7 @@
   };
 
   /* ---------- Tarikh Hijri ---------- */
-  const hFmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: TZ, day: 'numeric', month: 'numeric', year: 'numeric' });
-  const hijri = d => {
-    const p = Object.fromEntries(hFmt.formatToParts(new Date(d.getTime() + store.get('hijriAdj', 0) * DAY)).filter(x => x.type !== 'literal').map(x => [x.type, parseInt(x.value, 10)]));
-    return { d: p.day, m: p.month, y: p.year };
-  };
+  const hijri = d => Hijri.of(new Date(d.getTime() + store.get('hijriAdj', 0) * DAY));
   const hStr = h => `${h.d} ${HIJRI_M[h.m - 1]} ${h.y}H`;
   const gFmt = new Intl.DateTimeFormat('ms-MY', { timeZone: TZ, day: 'numeric', month: 'long', year: 'numeric' });
   const noon = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d, 4)); };

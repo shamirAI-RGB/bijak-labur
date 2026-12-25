@@ -11,7 +11,7 @@
   const RE_COURSE = /^[A-Z]{2,4}\d{3}[A-Z]?$/;
   const RE_GROUP = /^[A-Z0-9]*[A-Z]{1,4}\d{3,4}[A-Z]\d?$/;
 
-  const blank = () => ({ uni: 'UiTM', campus: '', campusName: '', faculty: '', picks: [], items: [], session: '', label: '', updated: 0, demo: false });
+  const blank = () => ({ uni: 'UiTM', campus: '', campusName: '', faculty: '', picks: [], items: [], session: '', label: '', updated: 0, lama: false, demo: false });
   let S = Object.assign(blank(), store.get('jadual', {}));
   let ui = { mode: store.get('jadual_mode', innerWidth < 760 ? 'hari' : 'minggu'), day: 0, editing: !S.items.length, campuses: null, faculties: null, courses: {}, groups: {} };
   const save = () => store.set('jadual', S);
@@ -72,12 +72,15 @@
     return order.filter(d => base.includes(d) || used.has(d));
   };
 
-  async function api(path) {
+  // Pelayan menghantar x-jadual-lama (tarikh ISO) apabila UiTM lambat dan salinan terakhir digunakan
+  const lamaOf = r => { const t = Date.parse(r.headers.get('x-jadual-lama') || ''); return Number.isFinite(t) ? t : 0; };
+  async function api(path, info) {
     let r;
     try { r = await fetch(API + path, { headers: { accept: 'application/json' } }); }
     catch { throw new Error(navigator.onLine === false ? 'Tiada sambungan internet.' : 'Pelayan jadual belum dapat dihubungi. Cuba lagi sebentar.'); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Pelayan jadual tidak dapat dihubungi.');
+    if (info) info.lama = lamaOf(r);
     return j;
   }
   const q = o => '?' + new URLSearchParams(Object.entries(o).filter(([, v]) => v)).toString();
@@ -171,7 +174,7 @@
     if (S.uni !== 'UiTM') return `<div class="jd-setup">${uniHTML()}${S.uni === 'UIAM' ? uiamHTML() : ''}${manualHTML(S.uni !== 'UIAM')}${itemsHTML()}</div>`;
     return `<div class="jd-setup">${uniHTML()}
       <form class="card jd-stu" id="jdStu" novalidate>
-        <h3>Cara paling cepat: No. Pelajar</h3>
+        <h3 aria-level="2">Cara paling cepat: No. Pelajar</h3>
         <p class="muted small">Masukkan No. Pelajar UiTM anda (10 digit). Jadual kelas anda dimuatkan terus daripada data jadual pelajar UiTM. Tiada kata laluan diperlukan.</p>
         <div class="inline-form">
           <input id="jdStuId" inputmode="numeric" autocomplete="off" maxlength="10" pattern="\\d{10}" placeholder="Cth. 2023123456" aria-label="No. Pelajar" value="${esc(S.student || '')}">
@@ -265,13 +268,13 @@
         <div><b>${esc(it.course)}</b> <span class="muted">${esc(it.group)}</span><div class="small muted">${esc(nice(it.name))}</div></div>
         <span class="small muted num">${dur(it.slots.reduce((a, s) => a + s.e - s.s, 0))}</span>
       </div>`).join('')}</div>
-      ${S.updated && !S.demo ? `<p class="source">Dikemas kini ${new Date(S.updated).toLocaleString('ms-MY', { dateStyle: 'medium', timeStyle: 'short' })}</p>` : ''}
+      ${S.updated && !S.demo ? `<p class="source">${S.lama ? 'Laman jadual UiTM lambat menjawab. Ini salinan yang disimpan pada' : 'Dikemas kini'} ${new Date(S.updated).toLocaleString('ms-MY', { dateStyle: 'medium', timeStyle: 'short' })}${S.lama ? '. Muat semula kemudian untuk jadual terkini.' : ''}</p>` : ''}
       <div class="card jd-save">
         <h3>Simpan dan kongsi jadual</h3>
         <div class="jd-save-g">
-          <button data-act="jpg"><span class="sc-ico">${icon('download')}</span><b>Gambar JPG</b><small>Simpan ke galeri</small></button>
-          <button data-act="pdf"><span class="sc-ico">${icon('file')}</span><b>PDF</b><small>Untuk cetak atau hantar</small></button>
-          <button data-act="wall"><span class="sc-ico">${icon('phone')}</span><b>Skrin kunci</b><small>Wallpaper jadual mingguan</small></button>
+          <button data-act="jpg"><span class="sc-ico">${icon('download')}</span><b>Gambar JPG</b><small>Seminggu penuh, guna satu semester</small></button>
+          <button data-act="pdf"><span class="sc-ico">${icon('file')}</span><b>PDF</b><small>Seminggu dalam A4 melintang</small></button>
+          <button data-act="wall"><span class="sc-ico">${icon('phone')}</span><b>Skrin kunci</b><small>Satu wallpaper untuk seminggu</small></button>
           <button data-act="home"><span class="sc-ico">${icon('home')}</span><b>Skrin utama</b><small>Ikon terus ke jadual</small></button>
           <button data-act="ics"><span class="sc-ico">${icon('calendar')}</span><b>Kalendar</b><small>Dengan peringatan kelas</small></button>
           <button data-act="print"><span class="sc-ico">${icon('printer')}</span><b>Cetak</b><small>Grid minggu</small></button>
@@ -353,7 +356,7 @@
     else if (a === 'refresh') {
       if (S.demo) { toast('Jadual contoh tidak dikemas kini.'); return; }
       b.disabled = true; b.innerHTML = '<span class="spinner"></span>';
-      try { await (S.uni === 'UIAM' ? segarUiam() : build()); toast('Jadual dikemas kini'); } catch (err) { toast(err.message, 4000); render(); }
+      try { await (S.uni === 'UIAM' ? segarUiam() : build()); toast(S.lama ? 'UiTM lambat menjawab. Salinan terakhir dipaparkan.' : 'Jadual dikemas kini'); } catch (err) { toast(err.message, 4000); render(); }
     }
     else if (a === 'ics') ics();
     else if (a === 'print') printTable();
@@ -418,7 +421,7 @@
   /* Setiap kali kelas berubah: nama universiti dan sesi dipaparkan pada jadual dan eksport */
   function simpanItems() {
     const u = S.uni === 'UIAM' ? uiam() : null;
-    Object.assign(S, { campusName: S.uni === UNI_LAIN ? 'Jadual saya' : S.uni, label: u ? `Semester ${u.sem}, ${u.ses}` : '', session: '', updated: Date.now(), demo: false });
+    Object.assign(S, { campusName: S.uni === UNI_LAIN ? 'Jadual saya' : S.uni, label: u ? `Semester ${u.sem}, ${u.ses}` : '', session: '', updated: Date.now(), lama: false, demo: false });
     save();
   }
   const cariUiam = (u, course) => api('/uiam/kumpulan' + q({ kuly: u.kuly, course: course.replace(/\s/g, ''), sem: u.sem, ses: u.ses, tahap: u.tahap }));
@@ -498,7 +501,7 @@
       go.disabled = true; go.innerHTML = '<span class="spinner"></span> Memuatkan';
       try {
         const d = await api('/pelajar' + q({ id }));
-        Object.assign(S, { student: id, items: d.items, picks: d.items.map(i => ({ course: i.course, group: i.group })), campusName: 'Jadual peribadi', label: 'Mengikut No. Pelajar', session: '', updated: Date.now(), demo: false });
+        Object.assign(S, { student: id, items: d.items, picks: d.items.map(i => ({ course: i.course, group: i.group })), campusName: 'Jadual peribadi', label: 'Mengikut No. Pelajar', session: '', updated: Date.now(), lama: false, demo: false });
         save(); ui.editing = false; render();
         toast(`${d.items.length} kursus dimuatkan`);
       } catch (x) { err.textContent = x.message; go.disabled = false; go.innerHTML = `${icon('search')}Dapatkan jadual`; }
@@ -556,9 +559,9 @@
   }
 
   async function build() {
-    const d = await api('/timetable' + q({ campus: S.campus, faculty: S.faculty, pick: S.picks.map(p => p.course + '.' + p.group).join(',') }));
+    const info = {}, d = await api('/timetable' + q({ campus: S.campus, faculty: S.faculty, pick: S.picks.map(p => p.course + '.' + p.group).join(',') }), info);
     if (!d.items.length) throw new Error('Tiada kelas dijumpai untuk kursus dan kumpulan ini. Semak semula kod kumpulan.');
-    Object.assign(S, { items: d.items, session: d.session || '', label: d.label ? 'Sesi ' + d.label : '', updated: Date.now(), demo: false });
+    Object.assign(S, { items: d.items, session: d.session || '', label: d.label ? 'Sesi ' + d.label : '', updated: info.lama || Date.now(), lama: !!info.lama, demo: false });
     save(); render();
     if (d.missing && d.missing.length) toast(`Tidak dijumpai: ${d.missing.map(m => m.course + ' ' + m.group).join(', ')}`, 5000);
   }
@@ -615,77 +618,11 @@
     setTimeout(() => print(), 60);
   }
 
-  /* ---------- Eksport gambar, PDF dan wallpaper (lukisan kanvas sendiri, tanpa pustaka luar) ---------- */
+  /* ---------- Eksport gambar dan PDF seminggu (dilukis oleh js/jadual-poster.js) ---------- */
   const PAL = {
     light: ['#0b7a5c', '#2f62d1', '#b4581f', '#7a4bd0', '#b8326a', '#0d7fa0', '#8a6a00', '#4f6b2a'],
     dark: ['#4fcfa4', '#7ea6ff', '#f0a066', '#b597ff', '#f586b4', '#5ccbea', '#e3c45a', '#a7cf72']
   };
-  const FONT = (w, px) => `${w} ${px}px Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  function mix(hex, other, t) {
-    const a = hex.match(/\w\w/g).map(x => parseInt(x, 16)), b = other.match(/\w\w/g).map(x => parseInt(x, 16));
-    return '#' + a.map((v, i) => Math.round(v * t + b[i] * (1 - t)).toString(16).padStart(2, '0')).join('');
-  }
-  function rr(x, c, X, Y, W, H, R) { x.beginPath(); x.roundRect ? x.roundRect(X, Y, W, H, R) : x.rect(X, Y, W, H); if (c) { x.fillStyle = c; x.fill(); } }
-  function fitText(x, t, w) { if (x.measureText(t).width <= w) return t; while (t.length > 1 && x.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; }
-
-  /** Lukis grid minggu dalam segi empat (gx, gy, gw, gh) */
-  function drawGrid(x, gx, gy, gw, gh, dark, k) {
-    const ds = days(), all = slotsAll(), cl = clashes(), pal = PAL[dark ? 'dark' : 'light'];
-    const bg = dark ? '#161c19' : '#ffffff', line = dark ? '#2a332f' : '#e6e3da', muted = dark ? '#9aa49f' : '#646d68', text = dark ? '#e8ece9' : '#14201b';
-    const lo = Math.min(8 * 60, ...all.map(s => Math.floor(s.s / 60) * 60)), hi = Math.max(17 * 60, ...all.map(s => Math.ceil(s.e / 60) * 60));
-    const tc = 64 * k, head = 52 * k, cw = (gw - tc) / ds.length, ph = (gh - head) / ((hi - lo) / 60);
-    const Y = m => gy + head + (m - lo) / 60 * ph;
-    rr(x, bg, gx, gy, gw, gh, 22 * k);
-    x.textAlign = 'center'; x.textBaseline = 'middle';
-    ds.forEach((d, i) => { x.font = FONT(700, 17 * k); x.fillStyle = muted; x.fillText(cw > 150 * k ? DAY[d] : DAY3[d], gx + tc + cw * (i + .5), gy + head / 2); });
-    x.strokeStyle = line; x.lineWidth = 1.5 * k;
-    for (let m = lo; m < hi; m += 60) {
-      x.beginPath(); x.moveTo(gx + tc, Y(m)); x.lineTo(gx + gw - 14 * k, Y(m)); x.setLineDash(m === lo ? [] : [4 * k, 5 * k]); x.stroke();
-      { x.font = FONT(500, 13 * k); x.fillStyle = muted; x.textAlign = 'right'; x.fillText(`${fmtShort(m)} ${m < 720 ? 'pg' : m < 840 ? 'tgh' : m < 1140 ? 'ptg' : 'mlm'}`, gx + tc - 10 * k, Y(m) + 12 * k); }
-    }
-    x.setLineDash([]);
-    ds.forEach((d, i) => {
-      const ss = all.filter(s => s.d === d).sort((a, b) => a.s - b.s);
-      let lanes = [], end = -1, cluster = [];
-      const close = () => { cluster.forEach(c => c.n = lanes.length); cluster = []; lanes = []; };
-      for (const s of ss) { if (s.s >= end) close(); let l = lanes.findIndex(e => e <= s.s); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = s.e; s.lane = l; cluster.push(s); end = Math.max(end, s.e); }
-      close();
-      for (const s of ss) {
-        const h = pal[s.hue], w = (cw - 10 * k) / s.n, bx = gx + tc + cw * i + 5 * k + s.lane * w, by = Y(s.s) + 3 * k, bh = Y(s.e) - Y(s.s) - 6 * k, bw = w - 4 * k;
-        rr(x, mix(h, bg, dark ? .22 : .14), bx, by, bw, bh, 12 * k);
-        rr(x, cl.has(s) ? (dark ? '#f0715f' : '#c8402f') : h, bx, by, 5 * k, bh, 3 * k);
-        x.textAlign = 'left'; x.textBaseline = 'top';
-        const tx = bx + 14 * k, tw = bw - 20 * k;
-        x.font = FONT(750, 17 * k); x.fillStyle = h; x.fillText(fitText(x, s.it.course, tw), tx, by + 10 * k);
-        x.font = FONT(500, 13.5 * k); x.fillStyle = muted;
-        if (bh > 52 * k) x.fillText(fitText(x, `${fmtShort(s.s)} - ${fmtShort(s.e)}`, tw), tx, by + 34 * k);
-        x.fillStyle = text;
-        if (bh > 78 * k && s.room) x.fillText(fitText(x, s.room, tw), tx, by + 54 * k);
-        if (bh > 104 * k && s.it.name) { x.fillStyle = muted; x.fillText(fitText(x, nice(s.it.name), tw), tx, by + 74 * k); }
-      }
-    });
-  }
-
-  function drawExport() {
-    const W = 2480, H = 1754;
-    const c = document.createElement('canvas'); c.width = W; c.height = H;
-    const x = c.getContext('2d');
-    x.fillStyle = '#f6f5f1'; x.fillRect(0, 0, W, H);
-    x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = '#14201b';
-    x.font = FONT(750, 64); x.fillText('Jadual kelas', 110, 150);
-    x.font = FONT(500, 30); x.fillStyle = '#646d68'; x.fillText(`${S.campusName || S.uni}${S.label ? ' · ' + S.label : ''}`, 110, 200);
-    x.textAlign = 'right'; x.font = FONT(600, 26); x.fillStyle = '#0b5d4b'; x.fillText('siswacap.my', W - 110, 150);
-    const legH = 70 * Math.ceil(S.items.length / 3);
-    drawGrid(x, 90, 250, W - 180, H - 250 - legH - 110, false, 1.7);
-    S.items.forEach((it, i) => {
-      const col = i % 3, row = Math.floor(i / 3), lx = 110 + col * ((W - 220) / 3), ly = H - legH - 50 + row * 70;
-      x.fillStyle = PAL.light[i % HUES]; x.beginPath(); x.arc(lx + 10, ly + 22, 10, 0, 7); x.fill();
-      x.textAlign = 'left'; x.font = FONT(750, 28); x.fillText(it.course, lx + 34, ly + 32);
-      const cw = x.measureText(it.course).width;
-      x.font = FONT(500, 24); x.fillStyle = '#646d68'; x.fillText(fitText(x, [it.group, nice(it.name || '')].filter(Boolean).join(' · '), (W - 220) / 3 - cw - 60), lx + 46 + cw, ly + 32);
-    });
-    return c;
-  }
 
   /** PDF satu halaman A4 melintang yang membungkus gambar JPEG (DCTDecode) */
   function jpegToPdf(bytes, iw, ih) {
@@ -720,8 +657,8 @@
   async function exportImage(kind, btn) {
     btn.disabled = true;
     try {
-      if (document.fonts && document.fonts.ready) await document.fonts.ready;
-      const c = drawExport();
+      await JadualPoster.fon();
+      const c = JadualPoster.a4(Jadual.kunci());
       const jpg = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
       if (kind === 'pdf') await saveBlob(jpegToPdf(new Uint8Array(await jpg.arrayBuffer()), c.width, c.height), fail() + '.pdf', 'PDF dimuat turun.');
       else await saveBlob(jpg, fail() + '.jpg', 'Gambar jadual dimuat turun.');

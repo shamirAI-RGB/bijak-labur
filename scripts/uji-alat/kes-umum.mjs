@@ -64,24 +64,6 @@ function saizJpeg(b) {
   }
   gagal('Penanda SOF JPEG tidak dijumpai');
 }
-// Senarai fail dalam ZIP (direktori pusat) dengan semakan CRC setiap fail
-function bacaZip(b) {
-  const e = b.length - 22;
-  sama(b.readUInt32LE(e), 0x06054b50, 'Tandatangan akhir ZIP');
-  const n = b.readUInt16LE(e + 10), out = [];
-  let p = b.readUInt32LE(e + 16);
-  for (let k = 0; k < n; k++) {
-    sama(b.readUInt32LE(p), 0x02014b50, 'Tandatangan direktori pusat ZIP');
-    const crc = b.readUInt32LE(p + 16), size = b.readUInt32LE(p + 20), nl = b.readUInt16LE(p + 28), off = b.readUInt32LE(p + 42);
-    const nama = b.toString('utf8', p + 46, p + 46 + nl);
-    sama(b.readUInt32LE(off), 0x04034b50, 'Pengepala setempat ZIP ' + nama);
-    const data = b.subarray(off + 30 + b.readUInt16LE(off + 26), off + 30 + b.readUInt16LE(off + 26) + size);
-    sama(crc32(data) >>> 0, crc, 'CRC ' + nama);
-    out.push({ nama, data });
-    p += 46 + nl + b.readUInt16LE(p + 30) + b.readUInt16LE(p + 32);
-  }
-  return out;
-}
 // Jarak haversine (meter), sama seperti js/jejak.js
 const hav = (a, b) => { const R = 6371000, r = x => x * Math.PI / 180, dLa = r(b[0] - a[0]), dLo = r(b[1] - a[1]); const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 const tarikhKL = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
@@ -611,6 +593,52 @@ export default [
     await t.ada('#homeJadual', /^Sekarang: CSC584 di BK 1$/);
   } },
 
+  { kumpulan: K, nama: 'Jadual: UiTM lambat, salinan terakhir dipaparkan dengan tarikhnya, kemudian disegarkan', langkah: async (t, page) => {
+    await tanpaGerak(page); await wsPalsu(page);
+    let lama = true;
+    await page.route(/jadual\.siswacap\.my\/timetable/, async r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(jadualApi(r.request().url())),
+      headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-jadual-lama', ...(lama ? { 'x-jadual-lama': '2026-10-11T02:00:00.000Z' } : {}) } }));
+    await t.buka('#jadual');
+    await page.waitForFunction(() => document.querySelectorAll('#jdCampus option').length === 4);
+    await t.pilih('#jdCampus', 'B'); await page.waitForFunction(() => document.querySelectorAll('#jdFac option').length === 3); await t.pilih('#jdFac', 'CS');
+    await t.isi('#jdPaste', 'CSC584 CS2305A'); await t.klik('#jdDetect'); await t.klik('#jdBuild');
+    await page.waitForSelector('.jd-legend');
+    await t.ada('#view-jadual', /Laman jadual UiTM lambat menjawab\. Ini salinan yang disimpan pada 11 Okt 2026/);
+    await t.klik('[data-act="refresh"]');
+    await t.ada('.toast', /^UiTM lambat menjawab\. Salinan terakhir dipaparkan\.$/);
+    lama = false; await t.klik('[data-act="refresh"]');
+    await t.ada('.toast', /^Jadual dikemas kini$/);
+    if (/salinan yang disimpan/.test(await t.teks('#view-jadual'))) gagal('Nota salinan masih dipaparkan selepas disegarkan');
+  } },
+
+  { kumpulan: K, nama: 'Pasaran: sandaran CoinGecko tidak diulang setiap kali WebSocket cuba menyambung semula', langkah: async (t, page) => {
+    await tanpaGerak(page);
+    let gecko = 0, ws = 0;
+    await page.routeWebSocket(/./, w => { if (/miniTicker/.test(w.url())) ws++; w.close(); });
+    await page.route(/api\.coingecko\.com\/api\/v3\/simple/, r => { gecko++; return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"bitcoin":{"usd":65000,"usd_24h_change":1}}' }); });
+    await t.buka('#pasaran');
+    for (let i = 0; i < 140 && ws < 3; i++) await t.rehat(50);
+    if (ws < 3) gagal(`WebSocket sepatutnya dicuba semula, dapat ${ws}`);
+    sama(gecko, 1, 'Permintaan CoinGecko dalam 30 saat pertama');
+  } },
+
+  { kumpulan: K, nama: 'Pasaran: sambungan harga dibuka di Utama dan Pasaran sahaja, atau apabila ada amaran', langkah: async (t, page) => {
+    await tanpaGerak(page);
+    let buka = 0, tutup = 0;
+    await wsPalsu(page, ws => { if (/miniTicker/.test(ws.url())) { buka++; ws.onClose(() => { tutup++; }); } });
+    const tunggu = async (b, x, apa) => { for (let i = 0; i < 40 && (buka !== b || tutup !== x); i++) await t.rehat(50); sama([buka, tutup], [b, x], apa); };
+    const ke = h => page.evaluate(x => { location.hash = x; }, h);
+    await t.buka('#solat'); await t.rehat(400);
+    await tunggu(0, 0, 'Solat tidak membuka sambungan harga');
+    await ke('#pasaran'); await tunggu(1, 0, 'Pasaran membuka sambungan');
+    await t.ada('#c-BTC .q-price', /\$65,000\.00/);
+    await ke('#utama'); await t.rehat(200); await tunggu(1, 0, 'Utama menggunakan sambungan yang sama');
+    await ke('#solat'); await tunggu(1, 1, 'Sambungan ditutup di halaman lain');
+    await ke('#pasaran'); await tunggu(2, 1, 'Sambungan dibuka semula');
+    await t.pilih('#alSym', 'BTC'); await t.pilih('#alDir', 'above'); await t.isi('#alPrice', '99000'); await t.klik('#alForm button[type=submit]');
+    await ke('#solat'); await t.rehat(300); await tunggu(2, 1, 'Sambungan kekal semasa ada amaran harga');
+  } },
+
   { kumpulan: K, nama: 'Jadual: No. Pelajar (sah, tidak sah, tiada rekod) dan jadual contoh', lebar: 1280, langkah: async (t, page) => {
     await wsPalsu(page);
     await t.buka('#jadual');
@@ -738,7 +766,7 @@ export default [
     await t.ada('.toast', /Add to Home screen|Install app/);
   } },
 
-  { kumpulan: K, nama: 'Studio Skrin Kunci: kanvas dilukis, pilihan reka bentuk dan muat turun satu hari serta ZIP 7 hari', lebar: 1280, storan: { bl_jadual: JADUAL_SIMPAN }, langkah: async (t, page) => {
+  { kumpulan: K, nama: 'Studio Skrin Kunci: satu gambar seminggu tanpa tarikh dan pilihan reka bentuk', lebar: 1280, storan: { bl_jadual: JADUAL_SIMPAN }, langkah: async (t, page) => {
     await wsPalsu(page);
     await page.clock.setFixedTime(new Date('2026-10-12T09:30:00+08:00'));   // Isnin 12 Oktober
     await t.buka('#jadual');
@@ -750,9 +778,9 @@ export default [
     sama(await page.$eval('#kcPrev', c => c.height), 1385, 'Tinggi pratonton iPhone (640 x 2532 / 1170)');
     await page.waitForFunction(() => { const c = document.querySelector('#kcPrev'); return c.getContext('2d').getImageData(5, 5, 1, 1).data[3] === 255; });
     const asal = await piksel(5, 5);
-    // Hari: 7 butang, label hari ini dan esok
-    sama(await page.$$eval('#kcDays .kc-day', b => b.map(x => x.textContent)), ['Hari ini', 'Esok', 'Rab 14', 'Kha 15', 'Jum 16', 'Sab 17', 'Ahd 18'], 'Pilihan hari');
-    await t.ada('#kcDl', /Muat turun hari ini/);
+    // Satu gambar seminggu: tiada pilihan hari atau minggu
+    sama(await page.$$eval('#kcMinggu, .kc-day', b => b.length), 0, 'Tiada pilihan hari atau minggu');
+    sama(await page.$$eval('.kc-act button', b => b.map(x => x.textContent.trim())), ['Muat turun jadual seminggu'], 'Satu butang muat turun');
     // Latar Laut menukar warna latar
     await t.klik('[data-bg="laut"]');
     await page.waitForFunction(a => { const d = [...document.querySelector('#kcPrev').getContext('2d').getImageData(5, 5, 1, 1).data]; return d.join() !== a.join(); }, asal);
@@ -765,29 +793,22 @@ export default [
     sama((await storan(page, 'bl_kunci_cfg')).card, 'cerah', 'Gaya kad disimpan');
     await page.$eval('[data-rng="radius"]', e => { e.value = '10'; e.dispatchEvent(new Event('input', { bubbles: true })); });
     await t.ada('#kcv-radius', /^10$/);
-    // Papar: hidupkan waktu solat (tiada data tersimpan: tiada ralat)
+    // Papar: tiga suis sahaja
     await t.klik('[data-tab="show"]');
-    await page.check('[data-show="solat"]');
-    await t.ada('#kcPanel', /Waktu solat diambil daripada zon/);
+    await page.uncheck('[data-show="bilik"]');
+    await t.ada('#kcPanel', /Bilik atau dewan\s*Warna ikut kursus\s*siswacap\.my/);
     // Foto sendiri sebagai latar
     await t.klik('[data-tab="bg"]');
     await page.setInputFiles('#kcPhoto', { name: 'foto.png', mimeType: 'image/png', buffer: PNG });
     await page.waitForSelector('[data-rng="blur"]');
     sama((await storan(page, 'bl_kunci_cfg')).bg, 'foto', 'Latar foto');
-    // Muat turun esok
-    await t.klik('#kcDays [data-day="1"]');
-    await t.ada('#kcDl', /Muat turun esok/);
+    // Gambar kekal: sama pada minggu lain, kerana tiada tarikh di dalamnya
     const satu = await muatTurun(page, () => t.klik('#kcDl'));
-    sama(satu.nama, 'jadual-kunci-sel-13-okt.jpg', 'Nama fail wallpaper esok');
+    sama(satu.nama, 'jadual-seminggu.jpg', 'Nama fail');
     sama(saizJpeg(satu.data), { w: 1080, h: 2400 }, 'Saiz wallpaper Android');
-    // Semua 7 hari dalam satu ZIP
-    const zip = await muatTurun(page, () => t.klik('#kcAll'));
-    sama(zip.nama, 'jadual-kunci-7-hari.zip', 'Nama fail ZIP');
-    const fail = bacaZip(zip.data);
-    sama(fail.map(f => f.nama), ['isn-12', 'sel-13', 'rab-14', 'kha-15', 'jum-16', 'sab-17', 'ahd-18'].map(x => `jadual-kunci-${x}-okt.jpg`), 'Fail dalam ZIP');
-    fail.forEach(f => sama(saizJpeg(f.data), { w: 1080, h: 2400 }, 'Saiz ' + f.nama));
-    await t.ada('.toast', /7 gambar dimuat turun dalam satu fail ZIP\./);
-    await t.ada('#kcAll', /Semua 7 hari/);
+    await page.clock.setFixedTime(new Date('2026-12-03T10:00:00+08:00'));
+    const dua = await muatTurun(page, () => t.klik('#kcDl'));
+    if (Buffer.compare(satu.data, dua.data) !== 0) gagal('Gambar berubah mengikut tarikh');
     // Bantuan dan tetap semula
     await t.klik('[data-help]');
     await page.waitForSelector('dialog.kc-help[open]');

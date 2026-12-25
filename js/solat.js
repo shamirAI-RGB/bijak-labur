@@ -230,13 +230,12 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
     p.fajrAngle = 18; p.ishaAngle = 18; p.madhab = A.Madhab.Shafi;
     p.methodAdjustments = { fajr: 1, sunrise: -1, dhuhr: 2, asr: 2, maghrib: 1, isha: 1 };
     const co = new A.Coordinates(c[0], c[1]), days = new Date(Date.UTC(y, m, 0)).getUTCDate(), sec = d => Math.floor(d.getTime() / 1000);
-    const hf = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'numeric', year: 'numeric' });
     const prayers = [];
     for (let day = 1; day <= days; day++) {
       const noon = new Date(Date.UTC(y, m - 1, day, 4)), t = new A.PrayerTimes(co, new Date(y, m - 1, day, 12), p);
-      const h = Object.fromEntries(hf.formatToParts(noon).filter(x => x.type !== 'literal').map(x => [x.type, parseInt(x.value, 10)]));
+      const h = Hijri.of(noon);
       const fajr = sec(t.fajr), syuruk = sec(t.sunrise);
-      prayers.push({ day, hijri: `${h.year}-${String(h.month).padStart(2, '0')}-${String(h.day).padStart(2, '0')}`, imsak: fajr - 600, fajr, syuruk, dhuha: syuruk + 1500, dhuhr: sec(t.dhuhr), asr: sec(t.asr), maghrib: sec(t.maghrib), isha: sec(t.isha) });
+      prayers.push({ day, hijri: `${h.y}-${String(h.m).padStart(2, '0')}-${String(h.d).padStart(2, '0')}`, imsak: fajr - 600, fajr, syuruk, dhuha: syuruk + 1500, dhuhr: sec(t.dhuhr), asr: sec(t.asr), maghrib: sec(t.maghrib), isha: sec(t.isha) });
     }
     return { zone: z, year: y, month_number: m, prayers, anggaran: true };
   }

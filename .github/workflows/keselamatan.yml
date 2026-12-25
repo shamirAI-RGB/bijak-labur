@@ -1,7 +1,7 @@
 # Keselamatan dan prestasi Ar-Rushd:
 #   Gitleaks   : imbas setiap push dan PR (dan seluruh sejarah, mingguan) untuk kunci API atau kata laluan yang tertulis dalam kod
 #   Lighthouse : ukur prestasi, aksesibiliti, amalan terbaik dan SEO laman pada setiap PR yang mengubah laman
-#   OWASP ZAP  : imbasan keselamatan pasif (tidak menyerang) terhadap siswacap.my seminggu sekali; dapatan dicatat dalam issue
+#   OWASP ZAP  : imbasan keselamatan pasif (tidak menyerang) terhadap siswacap.my seminggu sekali; laporan dalam ringkasan larian, gagal hanya jika berisiko tinggi
 name: Keselamatan
 
 on:
@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Pasang Gitleaks
@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -72,14 +72,19 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      issues: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Imbasan asas ZAP
-        uses: zaproxy/action-baseline@v0.12.0
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
         with:
           target: https://siswacap.my/
           rules_file_name: .zap/rules.tsv
-          issue_title: 'Laporan imbasan keselamatan ZAP'
           fail_action: false
-          allow_issue_writing: true
+          allow_issue_writing: false   # dahulu satu issue pendua dibuka setiap minggu
+      # Laporan penuh dalam ringkasan larian dan artifak; larian gagal hanya jika ada dapatan berisiko tinggi
+      - name: Ringkasan dan had risiko
+        run: |
+          test -s report_json.json || { echo "::error::Laporan ZAP tiada"; exit 1; }
+          test -s report_md.md && cat report_md.md >> "$GITHUB_STEP_SUMMARY"
+          TINGGI=$(jq -r '[.site[]?.alerts[]? | select(.riskcode == "3") | .name] | unique | join(", ")' report_json.json)
+          if [ -n "$TINGGI" ]; then echo "::error::Dapatan ZAP berisiko tinggi: $TINGGI"; exit 1; fi

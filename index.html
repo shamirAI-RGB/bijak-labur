@@ -69,7 +69,7 @@
         "@id": "https://siswacap.my/#website",
         "url": "https://siswacap.my/",
         "name": "Ar-Rushd",
-        "alternateName": ["Al-Rushd", "الرشد", "SiswaCap", "Siswa Capital", "siswacap.my", "Bijak Labur", "bijaklabur.my"],
+        "alternateName": ["Al-Rushd", "الرشد", "SiswaCap", "Siswa Capital", "siswacap.my", "Bijak Labur"],
         "inLanguage": "ms-MY",
         "description": "Tanya AI Fiqh dengan rujukan kitab dan fatwa, waktu solat dan azan seluruh Malaysia, harga pasaran dengan status Syariah, dan alat pelajar universiti.",
         "publisher": { "@id": "https://siswacap.my/#organization" },
@@ -79,7 +79,7 @@
         "@type": "Organization",
         "@id": "https://siswacap.my/#organization",
         "name": "Ar-Rushd",
-        "alternateName": ["Al-Rushd", "الرشد", "SiswaCap", "Siswa Capital", "siswacap.my", "Bijak Labur", "bijaklabur.my"],
+        "alternateName": ["Al-Rushd", "الرشد", "SiswaCap", "Siswa Capital", "siswacap.my", "Bijak Labur"],
         "url": "https://siswacap.my/",
         "logo": "https://siswacap.my/icons/ar-rushd-192.png",
         "email": "hello@siswacap.my",
@@ -590,7 +590,7 @@
           <ol class="prayer-rows" id="todayGrid" aria-label="Waktu solat"></ol>
         </div>
 
-        <aside class="solat-side">
+        <div class="solat-side">
           <div class="card tracker">
             <div class="row-between"><h2>Rekod solat hari ini</h2><span class="streak" id="streak"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg><span class="num">0</span><span class="sr-only">hari berturut-turut</span></span></div>
             <p class="muted small" id="trackerSub">Tandakan setiap solat selepas ditunaikan.</p>
@@ -628,7 +628,7 @@
           </div>
 
           <div class="card inspire" id="inspire"></div>
-        </aside>
+        </div>
       </div>
 
       <div class="block-head"><h2 id="monthTitle">Jadual bulanan</h2></div>
@@ -661,7 +661,7 @@
       <div class="page-head">
         <p class="eyebrow">Percuma untuk semua</p>
         <h1 id="h-alat">Alat</h1>
-        <p class="lead">Pilih apa yang anda mahu buat. Semua alat di sini percuma dan tidak memerlukan akaun.</p>
+        <p class="lead">Pilih apa yang anda mahu buat. Semua alat di sini percuma; hanya Komuniti memerlukan akaun.</p>
       </div>
       <div class="al-hab">
         <h2 class="al-tajuk">Untuk pelajar</h2>
@@ -940,12 +940,14 @@
   <script src="js/demo.js" defer></script>
   <script src="js/saringan.js" defer></script>
   <script src="js/azan-push.js" defer></script>
+  <script src="js/hijri-data.js" defer></script>
+  <script src="js/hijri.js" defer></script>
   <script src="js/solat.js" defer></script>
   <script src="js/quran-src.js" defer></script>
   <script src="js/ibadah-data.js" defer></script>
   <script src="js/fiqh-data.js" defer></script>
   <script src="js/fiqh-soalan.js" defer></script>
-<script src="js/fiqh-bank.js" defer></script>
+  <script src="js/fiqh-bank.js" defer></script>
   <script src="js/fiqh-apa.js" defer></script>
   <script src="js/fiqh.js" defer></script>
   <script src="js/ibadah.js" defer></script>
@@ -956,6 +958,7 @@
   <script src="js/pro-study.js" defer></script>
   <script src="js/pro-syariah.js" defer></script>
   <script src="js/universiti.js" defer></script>
+  <script src="js/jadual-poster.js" defer></script>
   <script src="js/jadual.js" defer></script>
   <script src="js/skrin-kunci.js" defer></script>
   <script src="js/hubungi.js" defer></script>

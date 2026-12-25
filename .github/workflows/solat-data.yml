@@ -14,14 +14,16 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - run: npm run solat-data
+        env:
+          HIJRI: '1'   # turut menyegarkan takwim Hijri JAKIM (js/hijri-data.js)
       - name: Simpan perubahan
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/solat
+          git add data/solat js/hijri-data.js
           git diff --cached --quiet || (git commit -m "Kemas kini data waktu solat" && git push)
