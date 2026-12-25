@@ -11,6 +11,10 @@ Ar-Rushd (siswacap.my) is a free Malay-language website and app built by a UiTM 
 - [Laman utama](https://siswacap.my/): semua ciri dalam satu app
 - [Tentang Ar-Rushd dan pengasas](https://siswacap.my/tentang.html): pengasas, tujuan, ciri dan soalan lazim
 - [Ar-Rushd untuk siswa](https://siswacap.my/siswa.html): alat percuma untuk siswa dan pelajar universiti Malaysia, dengan soalan lazim
+- [Jadual kelas UiTM](https://siswacap.my/jadual-uitm.html): cara mendapatkan jadual daripada iCress dan menyimpannya sebagai gambar, PDF, skrin kunci atau kalendar
+- [Jadual kelas UIAM](https://siswacap.my/jadual-uiam.html): cara mencari seksyen dalam Course Schedule dan membaca kod harinya
+- [Tanya soalan fiqh](https://siswacap.my/tanya-fiqh.html): bank soalan jabatan mufti, sumber Tanya AI, harga dan had (bukan fatwa)
+- [Waktu solat mengikut negeri](https://siswacap.my/waktu-solat/): jadual sebulan setiap zon JAKIM, dikemas kini setiap bulan
 - [Dasar privasi](https://siswacap.my/privacy.html)
 - [Terma penggunaan](https://siswacap.my/terma.html)
 

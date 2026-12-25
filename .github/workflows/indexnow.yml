@@ -5,7 +5,7 @@ name: IndexNow
 on:
   push:
     branches: [main]
-    paths: ['*.html', 'sitemap.xml', 'llms.txt', '.github/workflows/indexnow.yml']
+    paths: ['*.html', 'waktu-solat/**', 'sitemap.xml', 'llms.txt', '.github/workflows/indexnow.yml']
   workflow_dispatch:
 
 permissions:
