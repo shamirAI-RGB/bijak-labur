@@ -2,22 +2,54 @@
    Teks ayat dan hadis TIDAK disimpan di sini: ia dimuat terus daripada sumber semasa dibuka supaya tidak berlaku salah petik.
    Jangan tambah rujukan yang belum dibuka dan disemak sendiri. */
 const FiqhData = (() => {
-  /* Kitab muktabar mazhab Syafie di Al-Maktabah al-Shamela */
+  /* Kitab muktabar empat mazhab di Al-Maktabah al-Shamela.
+     mazhab: 'syafii' | 'hanafi' | 'maliki' | 'hanbali' | 'banding' (fiqh perbandingan; banding: true dikekalkan).
+     hakCipta: karya pengarang moden yang masih dilindungi; skrip tidak mencari imbasan tambahan bagi kitab ini.
+     Kunci mughni ialah Mughni al-Muhtaj (Syafie); al-Mughni Ibn Qudamah (Hanbali) ialah ibnqudamah.
+     Setiap ID mesti mempunyai baris bukti dalam worker-fiqh/scripts/sah-kitab.mjs, yang menyemak tajuk dan pengarang di Shamela. */
   const KITAB = {
-    abisyuja: { name: 'Matan Abi Syuja\' (al-Ghayah wa al-Taqrib)', ar: 'متن أبي شجاع', by: 'Abu Syuja\' al-Asfahani (w. 593H)', id: 11370, lvl: 'Asas' },
-    fathqarib: { name: 'Fath al-Qarib al-Mujib', ar: 'فتح القريب المجيب', by: 'Ibn Qasim al-Ghazzi (w. 918H)', id: 35120, lvl: 'Pertengahan' },
-    minhaj: { name: 'Minhaj al-Talibin', ar: 'منهاج الطالبين', by: 'Imam al-Nawawi (w. 676H)', id: 12096, lvl: 'Lanjutan' },
-    manhaji: { name: 'Al-Fiqh al-Manhaji', ar: 'الفقه المنهجي', by: 'Dr. Mustafa al-Khin, Dr. Mustafa al-Bugha, Ali al-Syarbaji', id: 6369, lvl: 'Moden' },
+    abisyuja: { name: 'Matan Abi Syuja\' (al-Ghayah wa al-Taqrib)', ar: 'متن أبي شجاع', by: 'Abu Syuja\' al-Asfahani (w. 593H)', id: 11370, lvl: 'Asas', mazhab: 'syafii' },
+    fathqarib: { name: 'Fath al-Qarib al-Mujib', ar: 'فتح القريب المجيب', by: 'Ibn Qasim al-Ghazzi (w. 918H)', id: 35120, lvl: 'Pertengahan', mazhab: 'syafii' },
+    minhaj: { name: 'Minhaj al-Talibin', ar: 'منهاج الطالبين', by: 'Imam al-Nawawi (w. 676H)', id: 12096, lvl: 'Lanjutan', mazhab: 'syafii' },
+    manhaji: { name: 'Al-Fiqh al-Manhaji', ar: 'الفقه المنهجي', by: 'Dr. Mustafa al-Khin, Dr. Mustafa al-Bugha, Ali al-Syarbaji', id: 6369, lvl: 'Moden', mazhab: 'syafii', hakCipta: true },
     // Tambahan 6 Oktober 2026: ID Shamela disemak dengan tajuk halaman kitab; muat-rujukan.mjs juga menolak ID yang tajuknya tidak sepadan
-    kifayah: { name: 'Kifayah al-Akhyar fi Hall Ghayah al-Ikhtisar', ar: 'كفاية الأخيار في حل غاية الاختصار', by: 'Taqiyuddin al-Hisni (w. 829H)', id: 6140, lvl: 'Pertengahan' },
-    asybah: { name: 'Al-Asybah wa al-Naza\'ir', ar: 'الأشباه والنظائر', by: 'Jalaluddin al-Suyuti (w. 911H)', id: 21719, lvl: 'Kaedah fiqh' },
-    bulugh: { name: 'Bulugh al-Maram min Adillah al-Ahkam', ar: 'بلوغ المرام من أدلة الأحكام', by: 'Ibn Hajar al-Asqalani (w. 852H)', id: 9111, lvl: 'Hadis hukum' },
-    bidayah: { name: 'Bidayah al-Mujtahid wa Nihayah al-Muqtasid', ar: 'بداية المجتهد ونهاية المقتصد', by: 'Ibn Rusyd al-Hafid (w. 595H)', id: 21739, lvl: 'Perbandingan', banding: true },
-    ianah: { name: 'I\'anah al-Talibin', ar: 'إعانة الطالبين على حل ألفاظ فتح المعين', by: 'Abu Bakr Syatta al-Dimyati (w. 1310H)', id: 963, lvl: 'Lanjutan' },
-    mughni: { name: 'Mughni al-Muhtaj', ar: 'مغني المحتاج إلى معرفة معاني ألفاظ المنهاج', by: 'Al-Khatib al-Syarbini (w. 977H)', id: 11444, lvl: 'Lanjutan' },
-    raudhah: { name: 'Raudhah al-Talibin wa Umdah al-Muftin', ar: 'روضة الطالبين وعمدة المفتين', by: 'Imam al-Nawawi (w. 676H)', id: 499, lvl: 'Lanjutan' },
-    majmu: { name: 'Al-Majmu\' Syarh al-Muhazzab', ar: 'المجموع شرح المهذب', by: 'Imam al-Nawawi (w. 676H)', id: 2186, lvl: 'Rujukan induk' },
-    zuhaili: { name: 'Al-Fiqh al-Islami wa Adillatuh', ar: 'الفقه الإسلامي وأدلته', by: 'Dr. Wahbah al-Zuhaili (w. 1436H)', id: 384, lvl: 'Perbandingan', banding: true }
+    kifayah: { name: 'Kifayah al-Akhyar fi Hall Ghayah al-Ikhtisar', ar: 'كفاية الأخيار في حل غاية الاختصار', by: 'Taqiyuddin al-Hisni (w. 829H)', id: 6140, lvl: 'Pertengahan', mazhab: 'syafii' },
+    asybah: { name: 'Al-Asybah wa al-Naza\'ir', ar: 'الأشباه والنظائر', by: 'Jalaluddin al-Suyuti (w. 911H)', id: 21719, lvl: 'Kaedah fiqh', mazhab: 'syafii' },
+    bulugh: { name: 'Bulugh al-Maram min Adillah al-Ahkam', ar: 'بلوغ المرام من أدلة الأحكام', by: 'Ibn Hajar al-Asqalani (w. 852H)', id: 9111, lvl: 'Hadis hukum', mazhab: 'syafii' },
+    bidayah: { name: 'Bidayah al-Mujtahid wa Nihayah al-Muqtasid', ar: 'بداية المجتهد ونهاية المقتصد', by: 'Ibn Rusyd al-Hafid (w. 595H)', id: 21739, lvl: 'Perbandingan', banding: true, mazhab: 'banding' },
+    ianah: { name: 'I\'anah al-Talibin', ar: 'إعانة الطالبين على حل ألفاظ فتح المعين', by: 'Abu Bakr Syatta al-Dimyati (w. 1310H)', id: 963, lvl: 'Lanjutan', mazhab: 'syafii' },
+    mughni: { name: 'Mughni al-Muhtaj', ar: 'مغني المحتاج إلى معرفة معاني ألفاظ المنهاج', by: 'Al-Khatib al-Syarbini (w. 977H)', id: 11444, lvl: 'Lanjutan', mazhab: 'syafii' },
+    raudhah: { name: 'Raudhah al-Talibin wa Umdah al-Muftin', ar: 'روضة الطالبين وعمدة المفتين', by: 'Imam al-Nawawi (w. 676H)', id: 499, lvl: 'Lanjutan', mazhab: 'syafii' },
+    majmu: { name: 'Al-Majmu\' Syarh al-Muhazzab', ar: 'المجموع شرح المهذب', by: 'Imam al-Nawawi (w. 676H)', id: 2186, lvl: 'Rujukan induk', mazhab: 'syafii' },
+    zuhaili: { name: 'Al-Fiqh al-Islami wa Adillatuh', ar: 'الفقه الإسلامي وأدلته', by: 'Dr. Wahbah al-Zuhaili (w. 1436H)', id: 384, lvl: 'Perbandingan', banding: true, mazhab: 'banding', hakCipta: true },
+    // Tambahan 25 Disember 2026: tajuk, pengarang dan tahun wafat disemak dengan hasil carian shamela.ws dan metadata OpenITI
+    fathmuin: { name: 'Fath al-Mu\'in bi Syarh Qurrah al-\'Ain', ar: 'فتح المعين بشرح قرة العين بمهمات الدين', by: 'Zainuddin al-Malibari (w. 987H)', id: 11327, lvl: 'Pertengahan', mazhab: 'syafii' },
+    umdahsalik: { name: '\'Umdah al-Salik wa \'Uddah al-Nasik', ar: 'عمدة السالك وعدة الناسك', by: 'Ibn al-Naqib al-Misri (w. 769H)', id: 37344, lvl: 'Asas', mazhab: 'syafii' },
+    iqna: { name: 'Al-Iqna\' fi Hall Alfaz Abi Syuja\'', ar: 'الإقناع في حل ألفاظ أبي شجاع', by: 'Al-Khatib al-Syarbini (w. 977H)', id: 6121, lvl: 'Pertengahan', mazhab: 'syafii' },
+    nihayahzain: { name: 'Nihayah al-Zain fi Irsyad al-Mubtadi\'in', ar: 'نهاية الزين في إرشاد المبتدئين', by: 'Syeikh Nawawi al-Bantani (w. 1316H)', id: 6146, lvl: 'Pertengahan', mazhab: 'syafii' },
+    muhazzab: { name: 'Al-Muhazzab fi Fiqh al-Imam al-Syafi\'i', ar: 'المهذب في فقه الإمام الشافعي', by: 'Abu Ishaq al-Syirazi (w. 476H)', id: 11813, lvl: 'Lanjutan', mazhab: 'syafii' },
+    umm: { name: 'Al-Umm', ar: 'الأم', by: 'Imam al-Syafi\'i (w. 204H)', id: 1655, lvl: 'Rujukan induk', mazhab: 'syafii' },
+    // Dua kitab ini di Shamela mengandungi hasyiah di bawah matan, jadi petikan mungkin daripada hasyiah
+    nihayah: { name: 'Nihayah al-Muhtaj ila Syarh al-Minhaj (berserta hasyiah al-Syabramallisi dan al-Rasyidi)', ar: 'نهاية المحتاج إلى شرح المنهاج', by: 'Syamsuddin al-Ramli (w. 1004H)', id: 3565, lvl: 'Rujukan induk', mazhab: 'syafii' },
+    tuhfah: { name: 'Tuhfah al-Muhtaj fi Syarh al-Minhaj (berserta hasyiah al-Syarwani dan al-\'Abbadi)', ar: 'تحفة المحتاج في شرح المنهاج وحواشي الشرواني والعبادي', by: 'Ibn Hajar al-Haitami (w. 974H)', id: 9059, lvl: 'Rujukan induk', mazhab: 'syafii' },
+    // Mazhab Hanafi
+    quduri: { name: 'Mukhtasar al-Quduri', ar: 'مختصر القدوري', by: 'Abu al-Husain al-Quduri (w. 428H)', id: 124336, lvl: 'Asas', mazhab: 'hanafi' },
+    nuridah: { name: 'Nur al-Idah wa Najah al-Arwah', ar: 'نور الإيضاح ونجاة الأرواح في الفقه الحنفي', by: 'Hasan al-Syurunbulali (w. 1069H)', id: 12117, lvl: 'Asas', mazhab: 'hanafi' },
+    ikhtiyar: { name: 'Al-Ikhtiyar li Ta\'lil al-Mukhtar', ar: 'الاختيار لتعليل المختار', by: 'Ibn Maudud al-Mausili (w. 683H)', id: 1066, lvl: 'Pertengahan', mazhab: 'hanafi' },
+    hidayah: { name: 'Al-Hidayah fi Syarh Bidayah al-Mubtadi', ar: 'الهداية في شرح بداية المبتدي', by: 'Burhanuddin al-Marghinani (w. 593H)', id: 11820, lvl: 'Lanjutan', mazhab: 'hanafi' },
+    raddmuhtar: { name: 'Radd al-Muhtar \'ala al-Durr al-Mukhtar (Hasyiah Ibn \'Abidin)', ar: 'رد المحتار على الدر المختار', by: 'Ibn \'Abidin (w. 1252H)', id: 21613, lvl: 'Rujukan induk', mazhab: 'hanafi' },
+    // Mazhab Maliki
+    risalah: { name: 'Al-Risalah al-Fiqhiyyah', ar: 'الرسالة لابن أبي زيد القيرواني', by: 'Ibn Abi Zaid al-Qairawani (w. 386H)', id: 11373, lvl: 'Asas', mazhab: 'maliki' },
+    khalil: { name: 'Mukhtasar Khalil', ar: 'مختصر خليل', by: 'Khalil bin Ishaq al-Jundi (w. 776H)', id: 11355, lvl: 'Pertengahan', mazhab: 'maliki' },
+    qawanin: { name: 'Al-Qawanin al-Fiqhiyyah', ar: 'القوانين الفقهية', by: 'Ibn Juzai al-Kalbi (w. 741H)', id: 6193, lvl: 'Pertengahan', mazhab: 'maliki' },
+    fawakih: { name: 'Al-Fawakih al-Dawani', ar: 'الفواكه الدواني على رسالة ابن أبي زيد القيرواني', by: 'Syihabuddin al-Nafrawi (w. 1126H)', id: 21589, lvl: 'Lanjutan', mazhab: 'maliki' },
+    dasuqi: { name: 'Al-Syarh al-Kabir berserta Hasyiah al-Dasuqi', ar: 'الشرح الكبير للشيخ الدردير وحاشية الدسوقي', by: 'Ahmad al-Dardir (w. 1201H) dan Muhammad al-Dasuqi (w. 1230H)', id: 21604, lvl: 'Rujukan induk', mazhab: 'maliki' },
+    // Mazhab Hanbali
+    zad: { name: 'Zad al-Mustaqni\' fi Ikhtisar al-Muqni\'', ar: 'زاد المستقنع في اختصار المقنع', by: 'Musa al-Hajjawi (w. 968H)', id: 11230, lvl: 'Asas', mazhab: 'hanbali' },
+    uddah: { name: 'Al-\'Uddah Syarh al-\'Umdah', ar: 'العدة شرح العمدة', by: 'Baha\'uddin al-Maqdisi (w. 624H)', id: 10908, lvl: 'Pertengahan', mazhab: 'hanbali' },
+    raudmurbi: { name: 'Al-Raudh al-Murbi\' Syarh Zad al-Mustaqni\'', ar: 'الروض المربع شرح زاد المستقنع', by: 'Mansur al-Buhuti (w. 1051H)', id: 1679, lvl: 'Pertengahan', mazhab: 'hanbali' },
+    kasysyaf: { name: 'Kasysyaf al-Qina\' \'an Matn al-Iqna\'', ar: 'كشاف القناع عن متن الإقناع', by: 'Mansur al-Buhuti (w. 1051H)', id: 21642, lvl: 'Lanjutan', mazhab: 'hanbali' },
+    ibnqudamah: { name: 'Al-Mughni (Ibn Qudamah)', ar: 'المغني لابن قدامة', by: 'Ibn Qudamah al-Maqdisi (w. 620H)', id: 8463, lvl: 'Rujukan induk', mazhab: 'hanbali' }
   };
   const shamela = (id, p) => `https://shamela.ws/book/${id}${p ? '/' + p : ''}`;
 

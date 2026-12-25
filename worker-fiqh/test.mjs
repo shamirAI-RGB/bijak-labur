@@ -1639,4 +1639,52 @@ console.log('Semua ujian Tanya AI lulus');
   assert.equal(mazhabKitab(DOC.bulugh), 'hadis', 'himpunan hadis bukan bukti pandangan mazhab');
   assert.equal(mazhabKitab({ ...DOC.bulugh, mazhab: 'syafii' }), 'hadis');
   console.log('perbandingan mazhab OK');
+
+}
+
+// Kitab empat mazhab: medan mazhab, penghalang ID (tajuk dan pengarang) dan liputan gambar
+{
+  const { KITAB } = await import('./src/rujukan.js'), { SAH, semakHalaman, telahSah } = await import('./scripts/sah-kitab.mjs');
+  const { gabung, teksDjvu } = await import('./scripts/peta.mjs'), { kiraLiputan, jumlah } = await import('./scripts/liputan-kitab.mjs');
+  const { kitabDisebut } = await import('./src/padan-kitab.js');
+  for (const b of KITAB) {
+    assert.ok(['syafii', 'hanafi', 'maliki', 'hanbali', 'banding'].includes(b.mazhab), `mazhab ${b.k}`);
+    assert.equal(!!b.banding, b.mazhab === 'banding', `banding ${b.k}`);
+    assert.ok(SAH[b.k]?.tajuk?.length && SAH[b.k].pengarang.length && SAH[b.k].hlm > 0 && SAH[b.k].bukti.length, `baris bukti ${b.k}`);
+  }
+  assert.deepEqual(Object.keys(SAH).sort(), KITAB.map(b => b.k).sort());
+  for (const m of ['hanafi', 'maliki', 'hanbali']) assert.ok(KITAB.filter(b => b.mazhab === m).length >= 3, m);
+  assert.deepEqual(KITAB.filter(b => b.hakCipta).map(b => b.k), ['manhaji', 'zuhaili']);
+  const hal = (tajuk, orang) => `<html><head><title>${tajuk} - المكتبة الشاملة</title></head><body><h1><a href="/book/1">${tajuk}</a></h1><a href="https://shamela.ws/author/44">${orang}</a><div>الكتاب: ${tajuk}<br>المؤلف: ${orang} (المتوفى: ٦٢٠هـ)</div></body></html>`;
+  const ib = hal('كتاب المغني لابن قدامة - ط مكتبة القاهرة', 'أبو محمد موفق الدين عبد الله بن أحمد بن محمد بن قدامة'), sy = hal('كتاب مغني المحتاج إلى معرفة معاني ألفاظ المنهاج', 'شمس الدين، محمد بن أحمد الخطيب الشربيني');
+  assert.equal(semakHalaman('ibnqudamah', ib).ok, true);
+  assert.equal(semakHalaman('mughni', sy).ok, true);
+  assert.match(semakHalaman('ibnqudamah', sy).sebab, /^tajuk tidak sepadan/);
+  // Tajuk betul tetapi pengarang lain atau tiada maklumat pengarang: ditolak walaupun nama itu ada di tempat lain pada halaman
+  assert.match(semakHalaman('raudhah', hal('روضة الطالبين وعمدة المفتين', 'مؤلف آخر') + '<p>النووي</p>').sebab, /^pengarang tidak sepadan/);
+  assert.match(semakHalaman('raudhah', '<title>كتاب روضة الطالبين</title><p>النووي</p>').sebab, /tiada maklumat pengarang/);
+  assert.equal(telahSah({}, KITAB[0]), false);
+  assert.equal(telahSah({ [KITAB[0].k]: { kunci: 'lain' } }, KITAB[0]), false);
+  // Muka surat bergambar mengatasi muka surat yang hanya ada pautan PDF; tanpa gambar, naskhah pertama kekal
+  const ocr = { 1: [1, 9], 2: [2, 9], 3: [3, 9] }, lain = { 11: [2, 9], 12: [3, 9], 13: [4, 9] };
+  assert.deepEqual(gabung([{ ocr: [ocr], gambar: [false] }, { ocr: [lain], gambar: [true] }], 4), { peta: { 1: [0, 1], 2: [1, 11], 3: [1, 12], 4: [1, 13] }, gambar: 3 });
+  assert.deepEqual(gabung([{ ocr: [ocr], gambar: [true] }, { ocr: [lain], gambar: [true] }], 4).peta, { 1: [0, 1], 2: [0, 2], 3: [0, 3], 4: [1, 13] });
+  assert.deepEqual(gabung([{ ocr: [ocr], gambar: [false] }, { ocr: [lain], gambar: [false] }], 4), { peta: { 1: [0, 1], 2: [0, 2], 3: [0, 3], 4: [1, 13] }, gambar: 0 });
+  assert.deepEqual(teksDjvu('<BODY><OBJECT data="a"><WORD coords="1">باب</WORD> <WORD>الصلوة&amp;&#1575;</WORD></OBJECT><OBJECT data="b"/><OBJECT><WORD>کتاب</WORD></OBJECT></BODY>'), ['باب الصلوة&ا', '', 'كتاب']);
+  const lip = kiraLiputan(['a', '', 'c', 'd'], { peta: { 1: [0, 1], 3: [1, 5], 4: [1, 6] }, paparan: [null, { gambar: 'x' }] });
+  assert.deepEqual(lip, { hlm: 4, teks: 3, pdf: 3, gambar: 2 });
+  assert.deepEqual(jumlah([lip, kiraLiputan(null, undefined, 10)]), { hlm: 14, teks: 3, pdf: 3, gambar: 2 });
+  // Nama yang mirip tidak bercampur antara mazhab
+  assert.deepEqual(kitabDisebut('Mughni al-Muhtaj'), ['mughni']);
+  assert.deepEqual(kitabDisebut('al-Mughni karya Ibn Qudamah'), ['ibnqudamah']);
+  assert.deepEqual(kitabDisebut('al-Majmu’ Syarh al-Muhazzab'), ['majmu']);
+  assert.deepEqual(kitabDisebut('Nihayah al-Muhtaj'), ['nihayah']);
+  assert.deepEqual(kitabDisebut('Hasyiah Ibn ‘Abidin'), ['raddmuhtar']);
+  // Teks yang sama dalam kitab mazhab lain tidak dianggap rujukan artikel jika kitab itu tidak disebut
+  const { padanKitab } = await import('./src/padan-kitab.js');
+  const nas = 'ومن اشترى دارا ولم يرها ثم رآها بعد ذلك فله الخيار ان شاء امضى البيع وان شاء رده على بائعه';
+  assert.equal(padanKitab([{ id: 1, teks: `Ulama menyatakan: ${nas}.` }], { quduri: [nas] }).size, 0);
+  assert.equal(padanKitab([{ id: 1, teks: `Ulama menyatakan: ${nas}.` }], { muhazzab: [nas] }).get(1)[0].k, 'muhazzab');
+  assert.equal(padanKitab([{ id: 1, teks: `Dalam Mukhtasar al-Quduri: ${nas}.` }], { quduri: [nas] }).get(1)[0].k, 'quduri');
+  console.log('kitab empat mazhab OK');
 }

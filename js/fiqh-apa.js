@@ -24,7 +24,30 @@ const FiqhApa = (() => {
     mughni: [[['Al-Syarbini', 'M. A.']], "Mughni al-muhtaj ila ma'rifah ma'ani alfaz al-Minhaj"],
     raudhah: [[['Al-Nawawi', 'Y. S.']], "Raudhah al-talibin wa 'umdah al-muftin"],
     majmu: [[['Al-Nawawi', 'Y. S.']], "Al-Majmu' syarh al-Muhazzab"],
-    zuhaili: [[['Al-Zuhaili', 'W.']], 'Al-Fiqh al-Islami wa adillatuh']
+    zuhaili: [[['Al-Zuhaili', 'W.']], 'Al-Fiqh al-Islami wa adillatuh'],
+    fathmuin: [[['Al-Malibari', 'Z. A.']], "Fath al-mu'in bi syarh Qurrah al-'ain bi muhimmat al-din"],
+    umdahsalik: [[['Ibn al-Naqib', 'A. L.']], "'Umdah al-salik wa 'uddah al-nasik"],
+    iqna: [[['Al-Syarbini', 'M. A.']], "Al-Iqna' fi hall alfaz Abi Syuja'"],
+    nihayahzain: [[['Nawawi al-Bantani', 'M. U.']], "Nihayah al-zain fi irsyad al-mubtadi'in"],
+    muhazzab: [[['Al-Syirazi', 'I. A.']], "Al-Muhazzab fi fiqh al-Imam al-Syafi'i"],
+    umm: [[["Al-Syafi'i", 'M. I.']], 'Al-Umm'],
+    nihayah: [[['Al-Ramli', 'M. A.']], 'Nihayah al-muhtaj ila syarh al-Minhaj'],
+    tuhfah: [[['Al-Haitami', 'A. M.']], "Tuhfah al-muhtaj fi syarh al-Minhaj wa hawasyi al-Syarwani wa al-'Abbadi"],
+    quduri: [[['Al-Quduri', 'A. M.']], 'Mukhtasar al-Quduri'],
+    nuridah: [[['Al-Syurunbulali', 'H. A.']], 'Nur al-idah wa najah al-arwah'],
+    ikhtiyar: [[['Al-Mausili', 'A. M.']], "Al-Ikhtiyar li ta'lil al-Mukhtar"],
+    hidayah: [[['Al-Marghinani', 'A. A. B.']], 'Al-Hidayah fi syarh Bidayah al-mubtadi'],
+    raddmuhtar: [[["Ibn 'Abidin", 'M. A.']], "Radd al-muhtar 'ala al-Durr al-mukhtar"],
+    risalah: [[['Ibn Abi Zaid al-Qairawani', 'A.']], 'Al-Risalah al-fiqhiyyah'],
+    khalil: [[['Al-Jundi', 'K. I.']], 'Mukhtasar Khalil'],
+    qawanin: [[['Ibn Juzai', 'M. A.']], 'Al-Qawanin al-fiqhiyyah'],
+    fawakih: [[['Al-Nafrawi', 'A. G.']], "Al-Fawakih al-dawani 'ala Risalah Ibn Abi Zaid al-Qairawani"],
+    dasuqi: [[['Al-Dardir', 'A. M.'], ['Al-Dasuqi', 'M. A.']], 'Al-Syarh al-kabir wa hasyiah al-Dasuqi'],
+    zad: [[['Al-Hajjawi', 'M. A.']], "Zad al-mustaqni' fi ikhtisar al-Muqni'"],
+    uddah: [[['Al-Maqdisi', 'A. R. I.']], "Al-'Uddah syarh al-'Umdah"],
+    raudmurbi: [[['Al-Buhuti', 'M. Y.']], "Al-Raudh al-murbi' syarh Zad al-mustaqni'"],
+    kasysyaf: [[['Al-Buhuti', 'M. Y.']], "Kasysyaf al-qina' 'an matn al-Iqna'"],
+    ibnqudamah: [[['Ibn Qudamah', 'A. A.']], 'Al-Mughni']
   };
   // Koleksi hadis di sunnah.com: pengumpul dan tajuk koleksi
   const HADIS = {

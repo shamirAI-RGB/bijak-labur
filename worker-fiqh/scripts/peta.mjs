@@ -31,3 +31,30 @@ export function bina(failOcr, N) {
   }
   return Object.fromEntries(Object.entries(peta).filter(([n]) => +n >= 1 && +n <= N));
 }
+
+/*
+ * Peta gabungan: setiap naskhah dipetakan berasingan (tertib menaik dalam naskhah itu). Naskhah terdahulu diutamakan, tetapi muka surat
+ * yang mempunyai gambar yang disahkan (paparan) sentiasa mengatasi muka surat yang hanya mempunyai pautan PDF.
+ */
+export function gabung(senarai, N) {
+  // senarai = [{ ocr: [{ mukaSurat: [halaman, skor] | 0 } bagi setiap fail], gambar: [true | false bagi setiap fail] }]
+  const peta = {}, bergambar = {};
+  let off = 0;
+  for (const r of senarai) {
+    for (const [n, [f, m]] of Object.entries(bina(r.ocr, N))) {
+      if (peta[n] && !(r.gambar[f] && !bergambar[n])) continue;
+      peta[n] = [off + f, m]; bergambar[n] = !!r.gambar[f];
+    }
+    off += r.ocr.length;
+  }
+  return { peta, gambar: Object.values(bergambar).filter(Boolean).length };
+}
+
+/** Teks setiap muka surat daripada fail _djvu.xml archive.org (satu <OBJECT> bagi satu muka surat) */
+export function teksDjvu(xml) {
+  const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+  return String(xml).split(/<OBJECT\b/).slice(1).map(o => [...o.matchAll(/<WORD\b[^>]*>([^<]*)<\/WORD>/g)].map(m => m[1]).join(' ')
+    .replace(/&(#\d+|#x[\da-f]+|\w+);/gi, (m, e) => e[0] === '#' ? String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : +e.slice(1)) : ENT[e] ?? m)
+    // OCR berbahasa Parsi (item lama) menulis ya dan kaf dengan kod huruf Parsi
+    .replace(/[یې]/g, 'ي').replace(/ک/g, 'ك'));
+}

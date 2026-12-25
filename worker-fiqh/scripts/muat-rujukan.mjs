@@ -10,6 +10,7 @@ import { mkdir, writeFile, readFile, rm, appendFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { SAH, bacaSah, telahSah } from './sah-kitab.mjs';
 import { MODEN, KITAB, MUFTI, buildIndex, muftiDocs, search, expand, normText } from '../src/rujukan.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), OUT = join(ROOT, 'aset'), CACHE = join(ROOT, '.cache', 'shamela');
@@ -79,11 +80,15 @@ async function get(url) {
   }
 }
 
+const sah = await bacaSah();
 async function shamelaBook(b) {
   const file = join(CACHE, `${b.id}.json`);
   let pages = null, tried = [];
   try { const c = JSON.parse(await readFile(file, 'utf8')); pages = c.pages; tried = c.tried || []; } catch {}
   if (!pages) {
+    // Kitab baharu hanya dimuat selepas tajuk dan pengarangnya disahkan (scripts/sah-kitab.mjs)
+    if (!telahSah(sah, b)) throw new Error('ID belum disahkan oleh sah-kitab.mjs');
+    if (Date.now() > DEADLINE) throw new Error('ditangguhkan ke larian seterusnya (had masa)');
     // Sesetengah buku tiada halaman 1; halaman utama buku juga mengandungi pautan ke halaman-halamannya
     let first = await get(`https://shamela.ws/book/${b.id}/1`);
     if (!first || first.status !== 200) {
@@ -142,19 +147,30 @@ for (const d of MODEN) {
   }
 }
 
-for (const b of KITAB) {
+// Kitab Syafie dan perbandingan didahulukan, kemudian mazhab lain; dalam setiap kumpulan kitab yang paling nipis dahulu, supaya had masa
+// Shamela menghasilkan seberapa banyak kitab lengkap yang mungkin. Kitab yang telah ada dalam cache tidak terjejas.
+const giliran = b => ['syafii', 'banding'].includes(b.mazhab) ? 0 : 1;
+for (const b of [...KITAB].sort((x, y) => giliran(x) - giliran(y) || (SAH[x.k]?.hlm || 0) - (SAH[y.k]?.hlm || 0))) {
   console.log(`${b.k}: https://shamela.ws/book/${b.id}`);
   try {
     const pages = await shamelaBook(b);
     const withText = pages.filter(t => t.length > 20).length;
     if (!withText) throw new Error('tiada teks');
     docs[b.k] = pages;
+    const jangka = SAH[b.k]?.hlm;
+    if (jangka && Math.abs(pages.length - jangka) > jangka * 0.35) console.log(`::warning::${b.k}: ${pages.length} halaman, jauh daripada jangkaan ${jangka}`);
     const sample = (pages.find(t => t.length > 200) || '').slice(0, 140).replace(/[|\n]/g, ' ');
     await summary(`| ${b.name} (Shamela) | ${pages.length} | ${withText} | ${sample} |`);
   } catch (e) {
     console.log(`  GAGAL: ${e.message}`);
     await summary(`| ${b.name} (Shamela) | gagal | - | ${e.message} |`);
   }
+}
+
+// Rujukan bab dalam FiqhData.BAB: tajuk bab mesti ada pada halaman Shamela yang dinyatakan (atau halaman bersebelahan)
+for (const bab of globalThis.FiqhData.BAB) for (const [k, n, tajuk] of bab.kitab) {
+  const p = docs[k]; if (!p || tajuk.startsWith('الجزء')) continue;
+  if (![n - 1, n, n + 1].some(i => normText(p[i - 1]).includes(normText(tajuk).split(' ').slice(-2).join(' ')))) console.log(`::warning::Rujukan bab ${bab.k}: "${tajuk}" tidak ditemui pada ${k} halaman ${n}`);
 }
 
 // Laman Jabatan Mufti: artikel fatwa, irsyad dan soal jawab yang telah dimuat turun (scripts/muat-mufti.mjs)
