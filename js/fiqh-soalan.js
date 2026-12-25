@@ -134,7 +134,7 @@ const FiqhPadan = (function () {
   const peta = t => { const o = new Map(); t.trim().split('\n').forEach(b => { const [k, v] = b.split(':'); v.trim().split(/\s+/).forEach(w => o.set(w, k.trim())); }); return o; };
   const set = t => new Set(t.trim().split(/\s+/));
   // Ejaan, singkatan, loghat dan istilah Inggeris bagi perkataan yang SAMA maksudnya sahaja
-  const SAMA = peta(`tidak: x tak tk tdk xde tiada takde takda takdak tanpa bukan bkn dak
+  const SAMA = peta(`tidak: x tak tk tdk xde takde takda takdak tiada tanpa bukan bkn dak
     boleh: blh bleh leh bole buleh
     solat: solah salat shalat sholat sembahyang smbhyg semayang pray prayer
     wuduk: wudhu wudhuk wudu wuduq wudlu udhu
@@ -153,16 +153,16 @@ const FiqhPadan = (function () {
     tarawih: terawih tarawikh terawikh traweh teraweh
     takbir: takbiratul
     fatihah: fatiha
-    tahiyat: tahiyyat tasyahud
+    tahiyat: tahiyyat
     jemaah: jamaah jemah berjemaah berjamaah
     masbuk: masbuq
     akikah: aqiqah aqiqoh
     saie: sai sae
     umrah: umroh
     talak: talaq
-    nikah: menikah menikahi dinikahkan menikahkan mengahwini dikahwini kahwin kawin berkahwin perkahwinan pernikahan kawen married marry
+    nikah: menikah menikahi mengahwini dikahwini kahwin kawin berkahwin perkahwinan pernikahan kawen married marry
     wanita: perempuan pompuan ppuan pmpuan prempuan muslimah cewek
-    lelaki: laki llaki
+    lelaki: llaki
     isteri: istri wife bini
     suami: husband
     jenazah: mayat mayit
@@ -185,7 +185,7 @@ const FiqhPadan = (function () {
     sebelum: sblm sebelom before
     selepas: lepas lps slps selps setelah sesudah after
     lupa: terlupa lupe kelupaan melupakan
-    silap: tersilap tersalah salah tersalahnya
+    silap: tersilap tersalahnya
     sengaja: sgja kesengajaan
     ragu: keraguan meragui
     mati: kematian meninggal
@@ -200,7 +200,7 @@ const FiqhPadan = (function () {
     bukanislam: nonmuslim
     zakat: zkt
     duit: wang cash
-    hutang: utang htg berhutang
+    hutang: utang htg
     pinjam: loan pinjaman meminjam
     kripto: crypto cryptocurrency kriptowang
     bitcoin: btc
@@ -208,13 +208,12 @@ const FiqhPadan = (function () {
     labur: invest melabur pelaburan investment
     insurans: insuran insurance
     kwsp: epf
-    masak: memasak masakan dimasak
-    mandi: memandikan dimandikan mandikan
-    minta: meminta diminta
+    masak: memasak dimasak
+    minta: meminta
     bawa: bwk bwak bawak
     masuk: memasukkan dimasukkan kemasukan
     bersih: membersihkan dibersihkan pembersihan
-    suntik: suntikan menyuntik disuntik
+    suntik: suntikan menyuntik
     mekah: makkah makah
     tertidur: tertido
     hormat: menghormati
@@ -226,9 +225,9 @@ const FiqhPadan = (function () {
     online: dalamtalian
     telefon: phone handphone fon hp telepon smartphone
     gambar: foto photo bergambar
-    peperiksaan: exam periksa
+    peperiksaan: exam
     tiru: meniru
-    pegang: memegang dipegang
+    pegang: memegang
     sijil: cert certificate
     tugasan: assignment
     kumpulan: group berkumpulan
@@ -236,25 +235,25 @@ const FiqhPadan = (function () {
     student: pelajar
     bekerja: kerja keje pekerjaan
     tandas: toilet
-    kawan: member rakan
+    kawan: rakan
     krismas: christmas xmas
     ucap: wish ucapan mengucapkan
     kapalterbang: flight pesawat aeroplane
     keretapi: lrt mrt tren train komuter
-    ubat: ubatan medicine perubatan berubat
+    ubat: ubatan medicine
     mata: eye
     titis: titik
     doktor: doctor
     stokin: sokin sarungkaki
     sentuh: sentuhan bersentuhan bersentuh menyentuh tersentuh
     tidur: tido tdo tidor tidurnya
-    makan: mkn memakan makanan
-    minum: minuman meminum
+    makan: mkn memakan
+    minum: meminum
     baca: membaca bacaan
     ambil: ambik amik mengambil
     bayar: byr membayar pembayaran dibayarkan byrkan bayaran
     ganti: gnti mengganti menggantikan
-    lewat: lambat melewatkan
+    lewat: lambat
     tangguh: menangguhkan
     satu: 1
     dua: 2
@@ -279,15 +278,22 @@ const FiqhPadan = (function () {
     kongsi: berkongsi
     gabung: gabungkan menggabungkan digabungkan serentak
     sengaja: disengajakan
-    iktikaf: beriktikaf itikaf`);
+    iktikaf: beriktikaf itikaf
+    menikahkan: dinikahkan mengahwinkan dikahwinkan nikahkan
+    menggugurkan: digugurkan gugurkan pengguguran abortion
+    meminjamkan: dipinjamkan pinjamkan
+    berhutang: penghutang
+    memandikan: dimandikan mandikan
+    melewatkan: dilewatkan lewatkan`);
   // Rangkai kata yang membawa satu maksud
-  const FRASA = [[/\bair sembahyang\b/g, 'wuduk'], [/\b(?:datang|dtg) bulan\b/g, 'haid'], [/\b(?:bukan|x|tak) islam\b|\bnon muslim\b|\bbukan muslim\b/g, 'bukanislam'],
+  const FRASA = [[/\bgrace period\b/g, 'tempoh tangguh'], [/\blaki (?=(?:dan |dgn |dengan |n )?(?:perempuan|pompuan|ppuan|pmpuan|prempuan|wanita)\b)/g, 'lelaki '],
+    [/\bair sembahyang\b/g, 'wuduk'], [/\b(?:datang|dtg) bulan\b/g, 'haid'], [/\b(?:bukan|x|tak) islam\b|\bnon muslim\b|\bbukan muslim\b/g, 'bukanislam'],
     [/\b(?:buy now pay later|beli (?:dulu|sekarang) bayar (?:kemudian|nanti))\b/g, 'bnpl'], [/\b(?:shopee pay ?later|spay ?later(?: shopee)?|shopee paylater)\b/g, 'spaylater'],
     [/\bkapal terbang\b/g, 'kapalterbang'], [/\bkanak kanak\b/g, 'kanakkanak'], [/\bdalam talian\b/g, 'online'], [/\bmata wang\b/g, 'matawang'], [/\b(?:credit card|kad kredit)\b/g, 'kadkredit'],
     [/\b(?:anak )?(?:luar nikah|(?:tidak|tak|x) sah taraf)\b/g, 'anak luarnikah'], [/\bmandi (?:junub|janabah|hadas besar)\b/g, 'mandi wajibmandi'], [/\bmandi (?:yang )?wajib\b/g, 'mandi wajibmandi'],
     [/\bmenyembahyangkan\b/g, 'solat'], [/\btahun depan\b/g, 'tahun seterusnya'], [/\b(?:puasa|posa) (?:ganti|gnti)\b|\b(?:ganti|gnti) (?:puasa|posa)\b/g, 'qada puasa'], [/\b(?:solat|sembahyang) (?:ganti|gnti)\b|\b(?:ganti|gnti) (?:solat|sembahyang)\b/g, 'qada solat'],
     [/\b(?:x|tak|tidak|tanpa) (?:di)?sengaja(?:kan)?\b/g, 'takdisengajakan'], [/\bmain (?:main|2)\b|\bmain2\b/g, 'gurau'], [/\b(solat|sembahyang|puasa|haji) (?:wajib|fardhu|fardu)\b/g, '$1 fardu'], [/\bfardhu\b/g, 'fardu'], [/\bx ray\b/g, 'xray'], [/(\d) ?x\b/g, '$1 kali'], [/\btrade in\b/g, 'tradein'], [/\bhari (?:raya|jadi)\b/g, m => m.replace(' ', '')],
-    [/\bbilik air\b/g, 'tandas'], [/\bmak ayah|ibu ?bapa(?:nya)?|mak ?bapa?k?|parents\b/g, 'ibu bapa'], [/\bkerja (?:rumah|kursus)\b/g, 'tugasan'], [/\b(?:handphone|telefon) bimbit\b/g, 'telefon'], [/\bpay ?later\b/g, 'bnpl'],
+    [/\bbilik air\b/g, 'bilikair'], [/\bmak ayah|ibu ?bapa(?:nya)?|mak ?bapa?k?|parents\b/g, 'ibu bapa'], [/\bkerja (?:rumah|kursus)\b/g, 'tugasan'], [/\b(?:handphone|telefon) bimbit\b/g, 'telefon'], [/\bpay ?later\b/g, 'bnpl'],
     [/\b(wang|duit|harta|hasil|pendapatan|gaji|sumber) (?:yang )?(?:haram|(?:tidak|tak|x) halal)\b/g, '$1 sumberharam'],
     [/\bboleh ke tidak\b/g, 'boleh ke']];
   // Tidak membezakan soalan: kata tanya, kata ganti, kata hubung dan kata hukum umum yang ditanya. Kata yang mengubah hukum TIDAK boleh berada di sini.
@@ -306,11 +312,12 @@ const FiqhPadan = (function () {
     sunat fardu wajibmandi qada qasar jamak tamam jumaat witir tarawih dhuha subuh zohor asar maghrib isyak musafir imam makmum masbuk jenazah nazar kaffarah fidyah enam fitrah
     lebih kurang sikit banyak lapik nipis bukanislam satu dua tiga empat lima iddah nusyuz taklik kinayah konvensional takaful online belum kecuali malam murtad bujang sumberharam`);
   // Berkait rapat tetapi tidak sama hukumnya: membantu carian sahaja, tidak pernah membenarkan tawaran
-  const HAMPIR = [['cerai', 'talak'], ['riba', 'faedah'], ['vape', 'rokok'], ['vape', 'elektronik'], ['kripto', 'bitcoin'], ['kripto', 'matawang'], ['ganti', 'qada'], ['bayi', 'kandung'], ['student', 'kelas'], ['kelas', 'kuliah'], ['kelas', 'ajar'], ['arwah', 'mati'], ['sentuh', 'pegang'], ['sentuh', 'salam'], ['sentuh', 'salaman'], ['tiru', 'tipu'], ['pinjam', 'hutang'], ['lewat', 'tangguh'], ['lama', 'tempoh'], ['sekali', 'satu'], ['sekali', 'gabung'], ['seterusnya', 'depan'], ['harta', 'pusaka'], ['ragu', 'syak'],
+  const HAMPIR = [['tahiyat', 'tasyahud'], ['nikah', 'menikahkan'], ['gugur', 'menggugurkan'], ['pinjam', 'meminjamkan'], ['pinjam', 'pinjaman'], ['hutang', 'berhutang'], ['masak', 'masakan'], ['mandi', 'memandikan'], ['minta', 'diminta'], ['suntik', 'disuntik'], ['pegang', 'dipegang'], ['lewat', 'melewatkan'], ['makan', 'makanan'], ['minum', 'minuman'], ['ubat', 'berubat'], ['ubat', 'perubatan'], ['tandas', 'bilikair'], ['silap', 'salah'], ['silap', 'tersalah'],
+    ['cerai', 'talak'], ['riba', 'faedah'], ['vape', 'rokok'], ['vape', 'elektronik'], ['kripto', 'bitcoin'], ['kripto', 'matawang'], ['ganti', 'qada'], ['bayi', 'kandung'], ['student', 'kelas'], ['kelas', 'kuliah'], ['kelas', 'ajar'], ['arwah', 'mati'], ['sentuh', 'pegang'], ['sentuh', 'salam'], ['sentuh', 'salaman'], ['tiru', 'tipu'], ['pinjam', 'hutang'], ['lewat', 'tangguh'], ['lama', 'tempoh'], ['sekali', 'satu'], ['sekali', 'gabung'], ['seterusnya', 'depan'], ['harta', 'pusaka'], ['ragu', 'syak'],
     ['bnpl', 'spaylater'], ['suntik', 'cucuk'], ['inhaler', 'asma'], ['telekung', 'tudung'], ['flight', 'kapalterbang'], ['bot', 'perahu'], ['kapal', 'perahu'], ['mimpi', 'mani'], ['couple', 'gaul'], ['rakam', 'gambar'], ['mati', 'jenazah'], ['anjing', 'sertu'], ['jimak', 'mesra'], ['pusaka', 'faraid'], ['pusaka', 'waris'], ['pusaka', 'tinggal'], ['budak', 'anak'], ['pil', 'ubat'], ['tahan', 'cegah'], ['cerai', 'fasakh'], ['duit', 'gaji'], ['hutang', 'riba'], ['bersalin', 'nifas'], ['jumaat', 'khutbah'], ['drip', 'suntik'], ['musafir', 'jamak'], ['musafir', 'qasar'], ['imsak', 'sahur'], ['mandi', 'hadas'], ['berlakon', 'lakon'], ['pelihara', 'bela'], ['main', 'permainan'], ['jual', 'niaga'], ['bisnes', 'niaga'], ['untung', 'laba']];
   const jiran = new Map(); HAMPIR.forEach(([a, b]) => { for (const [x, y] of [[a, b], [b, a]]) { if (!jiran.has(x)) jiran.set(x, []); jiran.get(x).push(y); } });
   const K = /^meng(?=andung|orek|ejut|ira|ongsi|enal|umpul|irim|eluar|afan|urang|uat|awal|unci|eji|ejar)/;
-  const TETAP = set('makkah mekah bersih pelihara masakan perempuan berapa beberapa isteri sendiri ibu bapa imam makmum pakaian perak mengapa kemaluan semula berita kerusi hari raya sunat selepas sebelum pinggan dakwaan tangan jalan ikan bukan belikan lelaki peninggalan terawih bersalin beruban berat beras belangkas besar benar kesan medan badan rakaat wanita talian lapan haiwan hutan makanan mandi kopi nabi babi kaki gigi janji judi besi hati mati pagi tinggi bumi ganti kunci lagi tahi mani mazi wadi haji azan insan rawatan');
+  const TETAP = set('diminta disuntik dipegang makanan minuman berubat perubatan tasyahud bilikair salah tersalah periksa makkah mekah bersih pelihara masakan perempuan berapa beberapa isteri sendiri ibu bapa imam makmum pakaian perak mengapa kemaluan semula berita kerusi hari raya sunat selepas sebelum pinggan dakwaan tangan jalan ikan bukan belikan lelaki peninggalan terawih bersalin beruban berat beras belangkas besar benar kesan medan badan rakaat wanita talian lapan haiwan hutan makanan mandi kopi nabi babi kaki gigi janji judi besi hati mati pagi tinggi bumi ganti kunci lagi tahi mani mazi wadi haji azan insan rawatan');
   SAMA.forEach(v => TETAP.add(v)); PENENTU.forEach(v => TETAP.add(v));   // bentuk piawai tidak dipendekkan lagi
   /* Kata dasar yang ringkas. Imbuhan "ter-" tidak dibuang: "tertinggal" (tidak sengaja) berbeza daripada "meninggalkan". */
   function akar(w) {
