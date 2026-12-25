@@ -1,0 +1,52 @@
+name: Jana kunci lesen Premium
+
+# Dijalankan dengan tangan, sekali sahaja, apabila pelayan Premium belum ada kunci lesen (LICENSE_PRIVATE_JWK).
+# Kunci peribadi dihantar terus ke Cloudflare dan tidak pernah dipaparkan. Hanya kunci awam ditulis dalam ringkasan larian;
+# kemas kini kunci awam itu dalam js/premium.js, worker/src/index.js dan worker-fiqh/src/kuota.js selepas larian ini.
+on:
+  workflow_dispatch:
+    inputs:
+      sah:
+        description: 'Taip JANA untuk mengesahkan'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kunci-lesen
+  cancel-in-progress: false
+
+jobs:
+  jana:
+    if: github.ref == 'refs/heads/main' && inputs.sah == 'JANA'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ADA_GITHUB: ${{ secrets.LICENSE_PRIVATE_JWK != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Pastikan kunci belum ada
+        working-directory: worker
+        run: |
+          if [ "$ADA_GITHUB" = true ]; then echo "::error::LICENSE_PRIVATE_JWK sudah ada dalam GitHub Secrets"; exit 1; fi
+          npx --yes wrangler@3 secret list > "$RUNNER_TEMP/senarai.txt"
+          # Senarai mesti memuatkan rahsia yang diketahui wujud; jika tidak, ia tidak boleh dipercayai
+          grep -q '"TOYYIBPAY_SECRET"' "$RUNNER_TEMP/senarai.txt" || { echo "::error::Senarai rahsia Cloudflare tidak dapat dibaca"; exit 1; }
+          if grep -q '"LICENSE_PRIVATE_JWK"' "$RUNNER_TEMP/senarai.txt"; then echo "::error::Kunci lesen sudah ada di Cloudflare. Tiada apa-apa diubah."; exit 1; fi
+      - name: Jana dan simpan
+        working-directory: worker
+        run: |
+          set -euo pipefail
+          umask 077
+          node ../scripts/gen-license-key.mjs "$RUNNER_TEMP/peribadi.json" > "$RUNNER_TEMP/awam.json"
+          npx --yes wrangler@3 secret put LICENSE_PRIVATE_JWK < "$RUNNER_TEMP/peribadi.json"
+          { echo '### Kunci awam lesen (bukan rahsia)'; echo '```json'; cat "$RUNNER_TEMP/awam.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "KUNCI AWAM: $(cat "$RUNNER_TEMP/awam.json")"
+      - name: Buang fail kunci
+        if: always()
+        run: rm -f "$RUNNER_TEMP/peribadi.json"

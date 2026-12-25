@@ -58,10 +58,11 @@ const tpText = (s, n) => String(s).replace(/[^A-Za-z0-9 _]/g, ' ').replace(/\s+/
 const tpErr = t => String(t || '').replace(/<[^>]*>/g, ' ').replace(/[^\w\s\[\]\-.:]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
 
 // Kunci awam lesen (sama seperti PUBLIC_JWK dalam js/premium.js). Kunci peribadi yang tidak sepadan menghasilkan lesen yang ditolak oleh app.
+// env.LESEN_AWAM hanya digunakan oleh ujian.
 const LESEN_AWAM = { x: 'PopJd-wOskBgsjXRhkdKZwZDEXnwp4JMC3CiOeZNIJs', y: 'BElaqIRYXzSQ595i_PjTkwPSwL6lMCd9Ei2WCyWWdHY' };
 export function keadaanLesen(env) {
   if (!env.LICENSE_PRIVATE_JWK) return 'tiada';
-  try { const k = JSON.parse(env.LICENSE_PRIVATE_JWK); return k.d && k.x === LESEN_AWAM.x && k.y === LESEN_AWAM.y ? 'ok' : 'salah'; } catch { return 'salah'; }
+  try { const k = JSON.parse(env.LICENSE_PRIVATE_JWK), a = env.LESEN_AWAM || LESEN_AWAM; return k.d && k.x === a.x && k.y === a.y ? 'ok' : 'salah'; } catch { return 'salah'; }
 }
 
 async function checkout(req, env, url) {
@@ -79,8 +80,8 @@ async function checkout(req, env, url) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 100) return { status: 400, data: { error: 'E-mel tidak sah.' } };
   if (phone.length < 9 || phone.length > 13) return { status: 400, data: { error: 'Nombor telefon tidak sah.' } };
 
-  // Tanpa kunci lesen, Premium tidak dapat diaktifkan selepas bayaran: jangan ambil wang pembeli
-  if (!env.LICENSE_PRIVATE_JWK) { console.log('checkout ditolak: LICENSE_PRIVATE_JWK tiada'); return { status: 503, data: { error: 'Pembayaran ditutup sementara kerana Premium belum dapat diaktifkan. Tiada caj dikenakan. Sila cuba lagi kemudian.' } }; }
+  // Tanpa kunci lesen yang sepadan, Premium tidak dapat diaktifkan selepas bayaran: jangan ambil wang pembeli
+  if (keadaanLesen(env) !== 'ok') { console.log('checkout ditolak: LICENSE_PRIVATE_JWK', keadaanLesen(env)); return { status: 503, data: { error: 'Pembayaran ditutup sementara kerana Premium belum dapat diaktifkan. Tiada caj dikenakan. Sila cuba lagi kemudian.' } }; }
   const ref = `BL-${b.plan}-${b.period}-${crypto.randomUUID().slice(0, 8)}`;
   if (!env.TOYYIBPAY_SECRET || !env.TOYYIBPAY_CATEGORY) return { status: 503, data: { error: 'Pembayaran belum disediakan sepenuhnya (rahsia ToyyibPay tiada pada pelayan).' } };
   let res;

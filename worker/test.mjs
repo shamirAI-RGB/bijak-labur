@@ -7,6 +7,7 @@ const { privateKey, publicKey } = await crypto.subtle.generateKey({ name: 'ECDSA
 const env = {
   TOYYIBPAY_SECRET: 'sk', TOYYIBPAY_CATEGORY: 'cat', TOYYIBPAY_BASE: 'https://dev.toyyibpay.com',
   LICENSE_PRIVATE_JWK: JSON.stringify(await crypto.subtle.exportKey('jwk', privateKey)),
+  LESEN_AWAM: await crypto.subtle.exportKey('jwk', publicKey),
   SITE_URL: 'https://shamirai-rgb.github.io/bijak-labur/', ALLOWED_ORIGINS: 'https://shamirai-rgb.github.io',
   FIREBASE_PROJECT_ID: 'bijak-labur-test', FIREBASE_API_KEY: 'web-key', MAX_DEVICE_SWITCHES: '2'
 };
@@ -188,12 +189,16 @@ assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com'
   const { keadaanLesen } = await import('./src/index.js');
   const asal = globalThis.fetch; let bil = 0; globalThis.fetch = async (u, i) => { if (String(u).includes('toyyibpay')) bil++; return asal(u, i); };
   const badan = { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + await idToken('ali') }, body: JSON.stringify({ plan: 'lengkap', period: 'm1', name: 'Ali Abu', email: 'ali@mail.com', phone: '0123456789', device: DEV_C }) };
-  const x = await worker.fetch(new Request(W + '/checkout', badan), { ...env, LICENSE_PRIVATE_JWK: '' });
-  assert.equal(x.status, 503); assert.match((await x.json()).error, /Tiada caj/); assert.equal(bil, 0); globalThis.fetch = asal;
+  for (const lain of [{ LICENSE_PRIVATE_JWK: '' }, { LESEN_AWAM: undefined }]) {
+    const x = await worker.fetch(new Request(W + '/checkout', badan), { ...env, ...lain });
+    assert.equal(x.status, 503); assert.match((await x.json()).error, /Tiada caj/); assert.equal(bil, 0);
+  } globalThis.fetch = asal;
   assert.equal((await (await worker.fetch(new Request(W + '/'), { ...env, LICENSE_PRIVATE_JWK: '' })).json()).lesen, 'tiada');
-  assert.equal(keadaanLesen(env), 'salah'); assert.equal(keadaanLesen({ LICENSE_PRIVATE_JWK: '{' }), 'salah');
+  assert.equal(keadaanLesen(env), 'ok'); assert.equal(keadaanLesen({ ...env, LESEN_AWAM: undefined }), 'salah'); assert.equal(keadaanLesen({ LICENSE_PRIVATE_JWK: '{' }), 'salah');
   const awam = (await (await import('node:fs/promises')).readFile(new URL('../js/premium.js', import.meta.url), 'utf8')).match(/PUBLIC_JWK = \{[^}]*x: '([^']+)', y: '([^']+)'/);
   assert.equal(keadaanLesen({ LICENSE_PRIVATE_JWK: JSON.stringify({ d: 'z', x: awam[1], y: awam[2] }) }), 'ok', 'Kunci awam pelayan dan app mesti sama');
+  const fiqh = await (await import('node:fs/promises')).readFile(new URL('../worker-fiqh/src/kuota.js', import.meta.url), 'utf8');
+  assert.ok(fiqh.includes(awam[1]) && fiqh.includes(awam[2]), 'Kunci awam Tanya AI mesti sama');
 }
 
 /* ---------- Langganan Google Play (Google palsu) ---------- */

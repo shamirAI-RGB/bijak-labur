@@ -39,7 +39,7 @@ Kemudian buka http://localhost:8080 (service worker memerlukan http/https, bukan
 Satu pelan sahaja, Premium (RM15 untuk 30 hari), yang membuang had Tanya AI Fiqh (5 soalan percuma bagi setiap akaun selepas log masuk); semua ciri lain percuma. Ia dijual melalui ToyyibPay (FPX dan kad). Pelayan pembayaran kecil dalam `worker/` berjalan di Cloudflare Workers (percuma) dan dipasang oleh `.github/workflows/worker.yml` apabila rahsia ditetapkan. Ia mencipta bil, mengesahkan bayaran dengan ToyyibPay, dan memberikan lesen bertandatangan (ECDSA P-256) yang disahkan dalam peranti oleh `js/premium.js`. Dalam app Android dan iOS, Premium disembunyikan kerana peraturan kedai app.
 
 - Ujian pelayan: `node worker/test.mjs`
-- Kunci lesen baharu: `node scripts/gen-license-key.mjs`
+- Kunci lesen baharu: jalankan aliran kerja "Jana kunci lesen Premium" di GitHub Actions (kunci peribadi tidak pernah dipaparkan), kemudian kemas kini kunci awam
 
 ## Jadual kelas
 
