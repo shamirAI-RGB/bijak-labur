@@ -6,13 +6,14 @@ import '../../js/fiqh-data.js';
 
 const D = globalThis.FiqhData;
 export const SITE = 'https://siswacap.my/';
+const MAZHAB = { syafii: 'mazhab Syafie', hanafi: 'mazhab Hanafi', maliki: 'mazhab Maliki', hanbali: 'mazhab Hanbali', banding: 'fiqh perbandingan mazhab' };
 
 /* Setiap sumber: id tetap, jenis, tajuk, url, teks (yang boleh dipetik). */
 export function buildCorpus() {
   const out = [];
   for (const [k, kb] of Object.entries(D.KITAB)) {
     out.push({ id: `kitab:${k}`, jenis: 'kitab', tajuk: kb.name, ar: kb.ar, url: D.shamela(kb.id), buku: D.shamela(kb.id),
-      teks: `${kb.name} (${kb.ar}) oleh ${kb.by}. Tahap: ${kb.lvl}. Kitab muktabar mazhab Syafie di Al-Maktabah al-Shamela.` });
+      teks: `${kb.name} (${kb.ar}) oleh ${kb.by}. Tahap: ${kb.lvl}. ${kb.lvl === 'Hadis hukum' ? 'Himpunan hadis hukum' : `Kitab ${MAZHAB[kb.mazhab]}`} di Al-Maktabah al-Shamela.` });
   }
   for (const b of D.BAB) {
     for (const [k, p, ch] of b.kitab) {

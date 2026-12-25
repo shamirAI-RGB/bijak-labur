@@ -1,6 +1,6 @@
 /*
  * Carian teks penuh setiap muka surat: dokumen rasmi moden (PDF, FiqhData.MODEN), kitab muktabar
- * mazhab Syafie di Shamela (FiqhData.KITAB) dan artikel fatwa daripada laman web Jabatan Mufti (FiqhData.MUFTI). Nombor muka surat kitab ialah nombor halaman Shamela,
+ * empat mazhab dan perbandingan mazhab di Shamela (FiqhData.KITAB) dan artikel fatwa daripada laman web Jabatan Mufti (FiqhData.MUFTI). Nombor muka surat kitab ialah nombor halaman Shamela,
  * jadi pautan https://shamela.ws/book/ID/N membuka muka surat yang sama.
  *
  * Teks dan indeks dibina semasa pemasangan (scripts/muat-rujukan.mjs) ke dalam folder aset worker:
@@ -16,6 +16,15 @@ import '../../js/fiqh-data.js';
 
 const D = globalThis.FiqhData;
 export const MODEN = D.MODEN;
+/*
+ * Mazhab sesebuah kitab ditentukan oleh metadata kitab (FiqhData.KITAB[k].mazhab) sahaja, tidak sekali-kali oleh model.
+ * Kitab tanpa medan mazhab: 'banding' jika banding: true, jika tidak 'syafii' (senarai kitab asal). Nilai yang tidak dikenali
+ * memulangkan '' supaya kitab itu tidak dilabel dengan mazhab yang salah. Himpunan hadis (Bulugh al-Maram) dilabel 'hadis':
+ * pengarangnya bermazhab Syafi'i, tetapi halamannya memuatkan hadis, jadi ia bukan bukti pandangan mana-mana mazhab.
+ */
+export const MAZHAB = ['syafii', 'hanafi', 'maliki', 'hanbali'];
+export const NAMA_MAZHAB = { syafii: "Syafi'i", hanafi: 'Hanafi', maliki: 'Maliki', hanbali: 'Hanbali' };
+export const mazhabKitab = b => !b || b.jenis !== 'kitab' ? '' : b.lvl === 'Hadis hukum' ? 'hadis' : b.mazhab ? (MAZHAB.includes(b.mazhab) || b.mazhab === 'banding' ? b.mazhab : '') : b.banding ? 'banding' : 'syafii';
 export const KITAB = Object.entries(D.KITAB).map(([k, b]) => ({ ...b, k, jenis: 'kitab', url: D.shamela(b.id) }));
 // Laman web rasmi Jabatan Mufti negeri dan portal fatwa kebangsaan (FiqhData.MUFTI); setiap laman ialah satu "dokumen"
 // yang muka suratnya ialah bahagian artikel fatwa, irsyad atau soal jawab (scripts/muat-mufti.mjs)
@@ -143,7 +152,7 @@ const asset = async (env, path) => {
  * cache selepasnya gagal ("Too many subrequests"). Aset tidak berubah dalam satu pemasangan, jadi kandungannya disimpan
  * dalam memori isolate (paling banyak ASET_MAKS fail, yang paling lama tidak digunakan dibuang dahulu).
  */
-export const ASET_MAKS = 600;
+export const ASET_MAKS = 250;   // purata fail indeks dijangka 0.28 MB dengan kitab empat mazhab; had memori Worker 128 MB
 let memoAset = new WeakMap();   // env.RUJUKAN -> Map(laluan -> Promise)
 /** Untuk ujian yang menukar kandungan aset dalam proses yang sama */
 export const resetAset = () => { memoAset = new WeakMap(); };
@@ -156,20 +165,56 @@ function ingat(env, key, buat) {
   if (m.size > ASET_MAKS) m.delete(m.keys().next().value);
   return v;
 }
-const assetJson = (env, path) => ingat(env, path, async () => { const r = await asset(env, path); return r ? r.json() : null; });
+const dalamMemori = (env, path) => !!memoAset.get(env.RUJUKAN)?.has(path);
+// Memori menyimpan JSON, atau fungsi yang menghurainya apabila pertama kali diperlukan (assetTag)
+const assetJson = async (env, path) => { const v = await ingat(env, path, async () => { const r = await asset(env, path); return r ? r.json() : null; }); return typeof v === 'function' ? v() : v; };
 
+const META = 'rujukan/meta.json', CETAKAN = 'rujukan/cetakan.json';
 /**
  * Cap kandungan (ETag) fail aset, atau '' jika tiada. Digunakan dalam kunci cache jawapan Tanya AI supaya jawapan lama
  * disegarkan apabila rujukan atau peta PDF berubah pada pemasangan baharu (cache Cloudflare tidak dikosongkan oleh pemasangan).
  */
-export async function assetTag(env, path = 'rujukan/cetakan.json') {
+export async function assetTag(env, path = CETAKAN) {
   if (!env.RUJUKAN) return '';
   try {
-    return await ingat(env, 'HEAD ' + path, async () => {
-      const r = await env.RUJUKAN.fetch(new Request(`https://aset/${path}`, { method: 'HEAD' }));
-      return r.ok ? (r.headers.get('etag') || '').replace(/[^\w-]/g, '').slice(0, 40) : '';
+    // Kedua-dua fail ini sentiasa dibaca oleh carian selepas kunci cache dibina, jadi satu GET memberi cap dan kandungannya sekali gus
+    // (HEAD kemudian GET ialah dua permintaan kecil). JSON dihurai hanya apabila diperlukan.
+    return await ingat(env, 'TAG ' + path, async () => {
+      const r = await asset(env, path);
+      if (!r) return '';
+      const teks = await r.text();
+      let isi;
+      ingat(env, path, async () => () => (isi === undefined ? isi = JSON.parse(teks) : isi));
+      return (r.headers.get('etag') || '').replace(/[^\w-]/g, '').slice(0, 40);
     });
   } catch { return ''; }
+}
+
+/*
+ * Perbandingan mazhab: selain halaman utama (Syafi'i, perbandingan, fatwa dan dokumen, tidak berubah), carian menambah paling
+ * banyak satu halaman bagi setiap mazhab lain, kerana itu halaman mazhab lain tidak mengambil tempat Syafi'i atau fatwa.
+ * Halaman itu diberi kepada model sebagai petikan pendek di sekitar istilah soalan (PETIK_MAKS). Ia hanya dimuat selagi jumlah
+ * fail aset yang dibaca oleh satu carian tidak melebihi ASET_SOALAN (had permintaan kecil, lihat ASET_MAKS).
+ */
+export const PETIK_MAKS = 1000;
+export const ASET_SOALAN = 32;
+/** Potongan bersambung teks (paling banyak maks aksara) yang mengandungi paling banyak istilah soalan yang berbeza */
+export function petikSekitar(teks, istilah, maks = PETIK_MAKS) {
+  const t = String(teks || '');
+  if (t.length <= maks) return t;
+  const cari = new Set(istilah), kena = [];
+  for (const m of t.matchAll(/\S+/g)) for (const w of tokens(m[0])) if (cari.has(w)) kena.push([m.index, w]);
+  let mula = 0, terbaik = 0;
+  for (let i = 0; i < kena.length; i++) {
+    const set = new Set();
+    for (let j = i; j < kena.length && kena[j][0] < kena[i][0] + maks * 0.8; j++) set.add(kena[j][1]);
+    if (set.size > terbaik) { terbaik = set.size; mula = kena[i][0]; }
+  }
+  // Mula di awal ayat atau perenggan jika ia dekat, jika tidak di awal perkataan itu
+  const awal = Math.max(0, mula - 150), sebelum = t.slice(awal, mula), s = Math.max(sebelum.lastIndexOf('\n'), sebelum.lastIndexOf('. '));
+  mula = Math.min(awal === 0 && s < 0 ? 0 : s >= 0 ? awal + s + 1 : mula, t.length - maks);
+  const p = t.slice(mula, mula + maks), z = mula + maks < t.length ? p.lastIndexOf(' ') : -1;
+  return (z > 0 ? p.slice(0, z) : p).trim();
 }
 
 /** Teks satu muka surat, atau null */
@@ -186,14 +231,16 @@ const SOAL = new Set('apakah adakah bolehkah bagaimana bagaimanakah kenapa menga
  *  daripada istilah paling jarang dalam soalan itu (cth. "najis" bagi "Adakah sah solat jika terkena najis?") */
 export async function search(env, query, limit = 6, asal = '') {
   if (!env.RUJUKAN) return [];
-  const meta = await assetJson(env, 'rujukan/meta.json');
+  let dibaca = 0;
+  const baca = p => { if (!dalamMemori(env, p)) dibaca++; return assetJson(env, p); };
+  const meta = await baca(META);
   if (!meta || !meta.N) return [];
   const terms = [...new Set(tokens(query))].slice(0, 24);
   if (!terms.length) return [];
   // Paling banyak MAKS_BALDI fail indeks (had permintaan kecil, lihat ASET_MAKS); istilah soalan asal didahulukan dalam query
   const N = meta.N, byBucket = new Map();
   for (const t of terms) { const b = bucket(t); if (!byBucket.has(b) && byBucket.size >= MAKS_BALDI) continue; if (!byBucket.has(b)) byBucket.set(b, []); byBucket.get(b).push(t); }
-  const idx = await Promise.all([...byBucket.keys()].map(b => assetJson(env, `rujukan/i/${b}.json`)));
+  const idx = await Promise.all([...byBucket.keys()].map(b => baca(`rujukan/i/${b}.json`)));
   // Istilah paling jarang dalam soalan asal (separuh daripada istilahnya, sekurang-kurangnya satu); perkataan tanya diabaikan
   const ada = new Map();
   [...byBucket.values()].forEach((ts, i) => { for (const t of ts) if (idx[i] && idx[i][t]) ada.set(t, idx[i][t].length); });
@@ -227,30 +274,44 @@ export async function search(env, query, limit = 6, asal = '') {
   let kitab = ranked.filter(x => DOC[x.k] && DOC[x.k].jenis === 'kitab');
   // Halaman kitab yang mempunyai gambar muka surat cetakan yang disahkan (OCR) diutamakan sedikit; halaman lain tetap diberi
   // dan dipaparkan dengan teks halaman Shamela, dengan nota bahawa gambar cetakannya belum tersedia
-  const cetak = kitab.length ? await muatCetakan(env) : null;
+  const cetak = kitab.length && env.RUJUKAN ? await baca(CETAKAN).catch(() => null) : null;
   if (cetak) kitab = kitab.map(x => adaGambar(cetak, x.k, x.n) ? { ...x, skor: x.skor * 1.15 } : x).sort((a, b) => b.skor - a.skor);
-  // Kitab: utamakan kitab yang berbeza (cth. matan Syafie, syarah dan fiqh perbandingan) sebelum halaman kedua kitab yang sama
+  // Mazhab lain: halaman terbaik setiap mazhab, jika kaitannya setanding dengan halaman kitab terbaik
+  const mz = x => mazhabKitab(DOC[x.k]), bandingan = [];
+  for (const x of kitab) if (['hanafi', 'maliki', 'hanbali'].includes(mz(x)) && x.skor >= kitab[0].skor * 0.4 && !bandingan.some(y => mz(y) === mz(x))) bandingan.push(x);
+  kitab = kitab.filter(x => ['syafii', 'hadis', 'banding'].includes(mz(x)));
+  // Kitab: utamakan kitab yang berbeza (cth. matan, syarah dan kitab moden) sebelum halaman kedua kitab yang sama
   const pelbagai = (list, n) => {
-    const ok = list.filter(x => x.skor >= list[0].skor * 0.4), dulu = [], kemudian = [], ada = new Set();
+    const ok = list.filter(x => x.skor >= kitab[0].skor * 0.4), dulu = [], kemudian = [], ada = new Set();
     for (const x of ok) (ada.has(x.k) ? kemudian : (ada.add(x.k), dulu)).push(x);
     return [...dulu, ...kemudian].slice(0, n);
   };
   // Laman Mufti: artikel berbeza dahulu, dan negeri yang berbeza sebelum artikel kedua dari negeri yang sama.
   // Skor dibandingkan dengan dokumen moden (kedua-duanya teks Melayu), supaya artikel yang lemah kaitannya tidak diberi.
-  const mufti = await pilihMufti(env, muftiSemua, moden[0] ? moden[0].skor : 0);
+  const mufti = await pilihMufti(baca, muftiSemua, moden[0] ? moden[0].skor : 0);
   const nk = kitab.length ? Math.min(mufti.length ? 3 : 4, Math.ceil(limit / 2)) : 0;
-  const top = [...(moden.length ? pick(moden, limit - Math.min(nk, kitab.length) - mufti.length) : []), ...mufti, ...(kitab.length ? pelbagai(kitab, nk) : [])];
-  const chunks = new Map(top.map(x => [chunkPath(x.k, x.n), null]));
-  await Promise.all([...chunks.keys()].map(async p => chunks.set(p, await assetJson(env, p))));
-  const texts = top.map(x => { const l = chunks.get(chunkPath(x.k, x.n)); const t = l && l[(x.n - 1) % PAGES]; return typeof t === 'string' ? t : null; });
+  // Satu tempat sahaja untuk kitab perbandingan selagi ada halaman Syafi'i yang berkaitan
+  const banding = pelbagai(kitab.filter(x => mz(x) === 'banding'), nk);
+  const syafii = pelbagai(kitab.filter(x => mz(x) !== 'banding'), nk - (banding.length ? 1 : 0));
+  const top = [...(moden.length ? pick(moden, limit - Math.min(nk, kitab.length) - mufti.length) : []), ...mufti, ...syafii, ...banding.slice(0, nk - syafii.length)];
   const adaModen = top.some(x => jenisDoc(x.k) === 'dokumen');
-  const gambar = adaModen ? await assetJson(env, 'rujukan/gambar.json') : null;
+  const chunks = new Map(top.map(x => [chunkPath(x.k, x.n), null]));
+  let akan = dibaca + (adaModen && !dalamMemori(env, 'rujukan/gambar.json') ? 1 : 0) + [...chunks.keys()].filter(p => !dalamMemori(env, p)).length;
+  for (const x of bandingan) {
+    const p = chunkPath(x.k, x.n), baru = !chunks.has(p) && !dalamMemori(env, p);
+    if (baru && akan >= ASET_SOALAN) continue;
+    if (baru) akan++;
+    chunks.set(p, null); top.push({ ...x, lain: true });
+  }
+  await Promise.all([...chunks.keys()].map(async p => chunks.set(p, await baca(p))));
+  const texts = top.map(x => { const l = chunks.get(chunkPath(x.k, x.n)); const t = l && l[(x.n - 1) % PAGES]; return typeof t === 'string' ? t : null; });
+  const gambar = adaModen ? await baca('rujukan/gambar.json') : null;
   return top.map((x, i) => {
     const jenis = jenisDoc(x.k), isK = jenis === 'kitab', teks = texts[i] || '';
     if (jenis === 'mufti') return { id: `mufti:${x.k}:${x.n}`, k: x.k, n: x.n, skor: +x.skor.toFixed(2), teks, url: x.url, tajuk: x.tajuk, tarikh: x.tarikh };
     // Dokumen moden: gambar satu muka surat (rujukan/g/<k>/<n>.jpg) jika telah dijana semasa pemasangan
     const g = !isK && gambar && x.n <= (gambar[x.k] || 0);
-    return { id: `${isK ? 'kitab' : 'pdf'}:${x.k}:${x.n}`, k: x.k, n: x.n, skor: +x.skor.toFixed(2), teks, ...(isK ? { cetak: cetakPdf(cetak && cetak[x.k], x.n) } : g ? { gambar: gambarPath(x.k, x.n) } : {}) };
+    return { id: `${isK ? 'kitab' : 'pdf'}:${x.k}:${x.n}`, k: x.k, n: x.n, skor: +x.skor.toFixed(2), teks, ...(x.lain ? { petik: petikSekitar(teks, terms) } : {}), ...(isK ? { cetak: cetakPdf(cetak && cetak[x.k], x.n) } : g ? { gambar: gambarPath(x.k, x.n) } : {}) };
   }).filter(x => x.teks);
 }
 
@@ -258,19 +319,25 @@ const jenisDoc = k => DOC[k] ? DOC[k].jenis : '';
 export const MUFTI_MAKS = 3;
 export const MAKS_BALDI = 14;
 /* Pilih paling banyak MUFTI_MAKS bahagian artikel Mufti: satu bahagian bagi setiap artikel, negeri berbeza didahulukan */
-async function pilihMufti(env, list, skorModen) {
+async function pilihMufti(baca, list, skorModen) {
   if (!list.length) return [];
   const had = Math.max(list[0].skor, skorModen) * 0.4, calon = list.filter(x => x.skor >= had).slice(0, 6);
-  const info = new Map(calon.map(x => [muftiPath(x.k, x.n), null]));
-  await Promise.all([...info.keys()].map(async p => info.set(p, await assetJson(env, p))));
-  const dulu = [], kemudian = [], url = new Set(), negeri = new Set();
-  for (const x of calon) {
-    // Satu bahagian bagi setiap artikel (bahagian PDF berbeza hanya berbeza #page)
-    const a = (info.get(muftiPath(x.k, x.n)) || [])[(x.n - 1) % PAGES], asal = a && a[0].split('#')[0];
-    if (!a || url.has(asal)) continue;
-    url.add(asal);
-    const y = { ...x, url: a[0], tajuk: a[1], tarikh: a[2] };
-    (negeri.has(x.k) ? kemudian : (negeri.add(x.k), dulu)).push(y);
+  let dulu, kemudian;
+  // Maklumat empat calon pertama biasanya mencukupi; dua lagi dimuat hanya jika belum ada MUFTI_MAKS negeri yang berbeza
+  for (const n of [4, 6]) {
+    const L = calon.slice(0, n), info = new Map(L.map(x => [muftiPath(x.k, x.n), null]));
+    await Promise.all([...info.keys()].map(async p => info.set(p, await baca(p))));
+    dulu = []; kemudian = [];
+    const url = new Set(), negeri = new Set();
+    for (const x of L) {
+      // Satu bahagian bagi setiap artikel (bahagian PDF berbeza hanya berbeza #page)
+      const a = (info.get(muftiPath(x.k, x.n)) || [])[(x.n - 1) % PAGES], asal = a && a[0].split('#')[0];
+      if (!a || url.has(asal)) continue;
+      url.add(asal);
+      const y = { ...x, url: a[0], tajuk: a[1], tarikh: a[2] };
+      (negeri.has(x.k) ? kemudian : (negeri.add(x.k), dulu)).push(y);
+    }
+    if (dulu.length >= MUFTI_MAKS || calon.length <= n) break;
   }
   return [...dulu, ...kemudian].slice(0, MUFTI_MAKS);
 }
@@ -280,7 +347,7 @@ export const gambarPath = (k, n) => `/halaman/${k}/${n}.jpg`;
 export const gambarAset = (k, n) => `rujukan/g/${k}/${n}.jpg`;
 
 /** rujukan/cetakan.json (peta halaman Shamela -> muka surat cetakan), atau null jika tiada */
-export const muatCetakan = env => env.RUJUKAN ? assetJson(env, 'rujukan/cetakan.json').catch(() => null) : Promise.resolve(null);
+export const muatCetakan = env => env.RUJUKAN ? assetJson(env, CETAKAN).catch(() => null) : Promise.resolve(null);
 /** Halaman kitab ini mempunyai gambar muka surat cetakan yang disahkan */
 export const adaGambar = (cetak, k, n) => !!(cetak && cetakPdf(cetak[k], n)?.gambar_url);
 
@@ -354,10 +421,25 @@ export function expand(q) {
 
 /* Blok teks untuk model: setiap muka surat dengan id pdf:k:n, kitab:k:n atau mufti:k:n */
 export const PDF_MAX = 3500;
-export const pagesText = hits => hits.map(h => {
-  const d = DOC[h.k];
-  if (d.jenis === 'mufti') return `[${h.id}] (laman rasmi Jabatan Mufti, negeri: ${d.negeri}) ${d.by}: "${h.tajuk}"${h.tarikh ? `, ${h.tarikh}` : ''}. ${h.url}\n${h.teks.slice(0, PDF_MAX)}`;
+// Jumlah teks semua muka surat (dahulu 8 x PDF_MAX = 28,000). Halaman perbandingan mazhab dan arahan "mazhab" dimuatkan dalam
+// saiz lama: hanya apabila jumlah ini dicapai, muka surat yang paling panjang dipendekkan sama rata.
+export const TEKS_MAKS = 25300;
+export function hadTeks(hits) {
+  const baki = TEKS_MAKS - hits.reduce((a, h) => a + (h.petik || '').length, 0);
+  const L = hits.filter(h => !h.petik).map(h => Math.min(h.teks.length, PDF_MAX)).sort((a, b) => a - b);
+  let guna = 0;
+  for (let i = 0; i < L.length; i++) {
+    const rata = Math.floor((baki - guna) / (L.length - i));
+    if (L[i] > rata) return rata;
+    guna += L[i];
+  }
+  return PDF_MAX;
+}
+const LABEL_KITAB = b => { const m = mazhabKitab(b); return m === 'banding' ? 'kitab perbandingan mazhab' : m === 'hadis' ? 'kitab hadis hukum' : m ? `kitab mazhab ${NAMA_MAZHAB[m]}` : 'kitab'; };
+export const pagesText = hits => { const had = hadTeks(hits); return hits.map(h => {
+  const d = DOC[h.k], teks = h.petik || h.teks.slice(0, had);
+  if (d.jenis === 'mufti') return `[${h.id}] (laman rasmi Jabatan Mufti, negeri: ${d.negeri}) ${d.by}: "${h.tajuk}"${h.tarikh ? `, ${h.tarikh}` : ''}. ${h.url}\n${teks}`;
   return d.jenis === 'kitab'
-    ? `[${h.id}] (kitab${d.banding ? ', perbandingan mazhab' : ', mazhab Syafie'}) ${d.name} (${d.ar}), ${d.by}. Halaman Shamela ${h.n}.\n${h.teks.slice(0, PDF_MAX)}`
-    : `[${h.id}] (dokumen) ${d.name}, ${d.by}. Muka surat PDF ${h.n}.\n${h.teks.slice(0, PDF_MAX)}`;
-}).join('\n\n');
+    ? `[${h.id}] (${LABEL_KITAB(d)}) ${d.name} (${d.ar}), ${d.by}. Halaman Shamela ${h.n}.\n${teks}`
+    : `[${h.id}] (dokumen) ${d.name}, ${d.by}. Muka surat PDF ${h.n}.\n${teks}`;
+}).join('\n\n'); };

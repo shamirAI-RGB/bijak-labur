@@ -1,3 +1,5 @@
 # Positif palsu yang disemak (satu cap jari setiap baris). Kunci langganan Web Push rekaan dalam ujian e2e (RFC 8291 lampiran A),
 # sudah diganti dengan nilai berentropi rendah dalam komit seterusnya; komit asal kekal dalam sejarah PR.
 b63fdebc82094474ddafd61e3ee84471ce93c05d:scripts/uji-alat/kes-islam.mjs:generic-api-key:151
+# Baris kod yang membina PEM daripada kunci yang dijana semasa ujian (tiada kunci tersimpan); ditulis semula dalam komit seterusnya.
+8a7282ef9655df353560f9c80bcb0b36ac8fe992:scripts/uji-alat/play-palsu.mjs:private-key:24

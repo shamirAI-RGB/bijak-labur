@@ -12,7 +12,7 @@
   </url>
   <url>
     <loc>https://siswacap.my/siswa.html</loc>
-    <lastmod>2026-10-10</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <image:image><image:loc>https://siswacap.my/images/og-ar-rushd.png</image:loc></image:image>
   </url>
   <url><loc>https://siswacap.my/servis.html</loc><lastmod>2026-11-10</lastmod></url>
@@ -24,4 +24,28 @@
   <url><loc>https://siswacap.my/terma-guna.html</loc><lastmod>2026-10-10</lastmod></url>
   <url><loc>https://siswacap.my/bayaran-balik.html</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://siswacap.my/penafian-ai.html</loc><lastmod>2026-12-24</lastmod></url>
+  <url>
+    <loc>https://siswacap.my/jadual-uitm.html</loc>
+    <lastmod>2026-12-25</lastmod>
+    <image:image><image:loc>https://siswacap.my/images/panduan/jadual-contoh.jpg</image:loc></image:image>
+  </url>
+  <url><loc>https://siswacap.my/jadual-uiam.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://siswacap.my/tanya-fiqh.html</loc><lastmod>2026-12-25</lastmod></url>
+  <!-- waktu-solat: dijana oleh scripts/bina-solat-negeri.mjs -->
+  <url><loc>https://siswacap.my/waktu-solat/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://siswacap.my/waktu-solat/johor.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://siswacap.my/waktu-solat/kedah.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://siswacap.my/waktu-solat/kelantan.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://siswacap.my/waktu-solat/melaka.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://siswacap.my/waktu-solat/negeri-sembilan.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://siswacap.my/waktu-solat/pahang.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://siswacap.my/waktu-solat/perak.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://siswacap.my/waktu-solat/perlis.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://siswacap.my/waktu-solat/pulau-pinang.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://siswacap.my/waktu-solat/sabah.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://siswacap.my/waktu-solat/sarawak.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://siswacap.my/waktu-solat/selangor.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://siswacap.my/waktu-solat/terengganu.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://siswacap.my/waktu-solat/wilayah-persekutuan.html</loc><lastmod>2026-12-25</lastmod></url>
+  <!-- /waktu-solat -->
 </urlset>

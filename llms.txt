@@ -11,12 +11,16 @@ Ar-Rushd (siswacap.my) is a free Malay-language website and app built by a UiTM 
 - [Laman utama](https://siswacap.my/): semua ciri dalam satu app
 - [Tentang Ar-Rushd dan pengasas](https://siswacap.my/tentang.html): pengasas, tujuan, ciri dan soalan lazim
 - [Ar-Rushd untuk siswa](https://siswacap.my/siswa.html): alat percuma untuk siswa dan pelajar universiti Malaysia, dengan soalan lazim
+- [Jadual kelas UiTM](https://siswacap.my/jadual-uitm.html): cara mendapatkan jadual daripada iCress dan menyimpannya sebagai gambar, PDF, skrin kunci atau kalendar
+- [Jadual kelas UIAM](https://siswacap.my/jadual-uiam.html): cara mencari seksyen dalam Course Schedule dan membaca kod harinya
+- [Tanya soalan fiqh](https://siswacap.my/tanya-fiqh.html): bank soalan jabatan mufti, sumber Tanya AI, harga dan had (bukan fatwa)
+- [Waktu solat mengikut negeri](https://siswacap.my/waktu-solat/): jadual sebulan setiap zon JAKIM, dikemas kini setiap bulan
 - [Dasar privasi](https://siswacap.my/privacy.html)
 - [Terma penggunaan](https://siswacap.my/terma.html)
 
 ## Ciri
 
 - Harga pasaran masa nyata: saham dan kripto dengan carta
-- Tanya AI Fiqh: jawapan hanya daripada 13 kitab muktabar (mazhab Syafie, seperti Fath al-Qarib, Minhaj al-Talibin, Mughni al-Muhtaj, Raudhah al-Talibin, Al-Majmu'; dan perbandingan mazhab seperti Bidayah al-Mujtahid dan Al-Fiqh al-Islami wa Adillatuh), Al-Quran, hadis, serta keputusan Muzakarah Jawatankuasa Fatwa Kebangsaan (JAKIM), Majlis Penasihat Syariah SC dan BNM, dan Akademi Fiqh Islam Antarabangsa. Setiap petikan kitab disertakan gambar muka surat cetakan; jika tiada sumber sah, AI menjawab "tidak pasti".
+- Tanya AI Fiqh: jawapan hanya daripada kitab muktabar (mazhab Syafie, seperti Fath al-Qarib, Minhaj al-Talibin, Mughni al-Muhtaj, Raudhah al-Talibin, Al-Majmu'; dan perbandingan mazhab seperti Bidayah al-Mujtahid dan Al-Fiqh al-Islami wa Adillatuh), Al-Quran, hadis, serta keputusan Muzakarah Jawatankuasa Fatwa Kebangsaan (JAKIM), Majlis Penasihat Syariah SC dan BNM, dan Akademi Fiqh Islam Antarabangsa. Setiap petikan kitab disertakan gambar muka surat cetakan; jika tiada sumber sah, AI menjawab "tidak pasti".
 - Waktu solat seluruh Malaysia (semua zon rasmi) dan dunia, arah kiblat
 - Jadual kelas (UiTM dan UIAM automatik, universiti lain diisi sendiri), e-mel pelajar 20 universiti awam, dan wallpaper skrin kunci jadual mingguan

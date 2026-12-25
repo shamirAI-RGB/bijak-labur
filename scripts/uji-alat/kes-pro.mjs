@@ -3,6 +3,7 @@
    Data luar: harga BTC 65000 USD dan USD/MYR 4.2 (data contoh kerangka); kes tertentu menukar jawapan API dengan page.route. */
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { appPlay } from './play-palsu.mjs';
 
 const K = 'Premium';
 
@@ -97,6 +98,60 @@ export default [
     const jadual = await page.$$eval('#proBanding table tr', rs => rs.map(r => [...r.children].map(c => c.textContent.replace(/\s+/g, ' ').trim())));
     pasti(JSON.stringify(jadual.slice(0, 3)) === JSON.stringify([['Ciri', 'Percuma', 'Premium'], ['Harga', 'RM0', 'RM15/30 hari'], ['Tanya AI Fiqh', '5 soalan bagi setiap akaun', 'Tanpa had']]), 'Jadual: ' + JSON.stringify(jadual.slice(0, 3)));
     pasti(jadual.slice(3).every(r => r[1] === 'Ya' && r[2] === 'Ya'), 'Ciri lain patut percuma: ' + JSON.stringify(jadual));
+  } },
+
+  /* ---------- App Android: langganan Google Play disahkan oleh pelayan ---------- */
+  { kumpulan: K, nama: 'Google Play: beli, pelayan mengesahkan dan mengakui, lesen dihantar kepada Tanya AI', premium: false, langkah: async (t, page) => {
+    const g = await appPlay(page);
+    await t.buka('#premium');
+    await t.ada('#planGrid', /RM 15\.00\/bulan.*Langgan/s);
+    pasti(!(await page.isVisible('#proStatus')), 'Tiada status sebelum membeli');
+    await t.klik('[data-buy="lengkap"]');
+    await t.ada('.toast', /Pelan Premium aktif/);
+    await t.ada('#proStatus', /Pelan Premium aktif.*Langganan Google Play, sah hingga .* diperbaharui secara automatik/s);
+    pasti(await page.$eval('[data-buy="lengkap"]', b => b.disabled && b.textContent === 'Langganan aktif'), 'Butang patut menunjukkan langganan aktif');
+    const [[, o]] = await page.evaluate(() => window.__iap.panggil);
+    pasti(o.autoAcknowledgePurchases === false && o.appAccountToken === await g.idKabur('uji-u1') && !/uji-u1|@/.test(o.appAccountToken), 'Pilihan pembelian: ' + JSON.stringify(o));
+    pasti(g.diakui.length === 1, 'Pembelian patut diakui sekali oleh pelayan');
+    pasti(await page.evaluate(async () => !!(await Akaun.kepala())['x-lesen']), 'Lesen patut dihantar kepada Tanya AI');
+    // Buka semula app: lesen kekal dan pembelian tidak diakui semula
+    await t.buka('?semula#premium');
+    await t.ada('#proStatus', /Pelan Premium aktif/);
+    pasti(g.diakui.length === 1, 'Tidak diakui semula');
+  } },
+  { kumpulan: K, nama: 'Google Play: pelayan gagal dinyatakan dengan jujur, kemudian Cuba lagi berjaya', premium: false, langkah: async (t, page) => {
+    const T = 'token-lama-' + 'y'.repeat(30), g = await appPlay(page, { sudahBeli: [T] });
+    g.langgan(T, await g.idKabur('uji-u1')); g.rosak = true;
+    await t.buka('#premium');
+    await t.ada('#proStatus', /Langganan belum disahkan.*pelayan kami belum dapat mengesahkannya.*tidak perlu membeli semula.*Cuba lagi/s);
+    pasti(await page.$eval('[data-buy="lengkap"]', b => b.disabled && b.textContent === 'Menunggu pengesahan'), 'Pembelian kedua tidak patut ditawarkan');
+    pasti(await page.evaluate(() => Premium.plan === null), 'Premium tidak patut didakwa aktif');
+    g.rosak = false;
+    await t.klik('[data-play-semula]');
+    await t.ada('#proStatus', /Pelan Premium aktif/);
+    pasti(!(await page.$('[data-play-semula]')), 'Butang Cuba lagi patut hilang');
+  } },
+  { kumpulan: K, nama: 'Google Play: langganan akaun Ar-Rushd lain, dan Pulihkan pembelian tidak mengakui sebelum pelayan', premium: false, langkah: async (t, page) => {
+    const T = 'token-orang-' + 'w'.repeat(30), g = await appPlay(page, { sudahBeli: [T] });
+    g.langgan(T, await g.idKabur('orang-lain'));
+    await t.buka('#premium');
+    await t.ada('#proStatus', /milik akaun Ar-Rushd lain/);
+    pasti(!(await page.$('[data-play-semula]')), 'Cuba lagi tidak membantu di sini');
+    await t.klik('#storeRestore');
+    await t.ada('.toast', /milik akaun Ar-Rushd lain/);
+    pasti(!(await page.evaluate(() => window.__iap.panggil.length)) && !g.diakui.length, 'Tiada pengakuan');
+  } },
+  { kumpulan: K, nama: 'Google Play: tanpa kunci pelayan pembelian tidak dibuka; bayaran tertunda dinyatakan', premium: false, langkah: async (t, page) => {
+    await appPlay(page, { rahsia: false });
+    await t.buka('#premium');
+    await t.ada('#planGrid', /Langgan/);
+    await page.waitForFunction(() => Akaun.active);
+    await t.klik('[data-buy="lengkap"]');
+    await t.ada('.toast', /belum dibuka/);
+    pasti(!(await page.evaluate(() => window.__iap.panggil.length)), 'Google Play tidak patut dibuka');
+    await page.evaluate(() => { Akaun.info.playSedia = true; window.__iap.ralat = 'Purchase is pending'; });
+    await t.klik('[data-buy="lengkap"]');
+    await t.ada('.toast', /sedang diproses oleh Google Play/);
   } },
 
   /* ---------- 1. Portfolio ---------- */

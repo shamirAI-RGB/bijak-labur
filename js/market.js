@@ -359,8 +359,8 @@
   const SRC_SC_SAHAM = ['Senarai sekuriti patuh Syariah, MPS Suruhanjaya Sekuriti', 'https://www.sc.com.my/development/icm/shariah-compliant-securities'];
   const SRC_SPUS = ['Indeks S&P 500 Shariah (pegangan dana SPUS)', 'https://fintel.io/s/us/spus'];
   const US_PATUH = 'Termasuk dalam indeks S&P 500 Shariah: perniagaan terasnya dibenarkan, dan nisbah hutang serta tunai berfaedah di bawah had saringan. Ini anggaran kerana MPS SC hanya menyaring saham Bursa Malaysia.';
-  const BURSA_PATUH = 'Tersenarai dalam senarai sekuriti patuh Syariah MPS SC: aktiviti teras halal, pendapatan tidak patuh di bawah penanda aras 5% dan 20%, serta nisbah tunai dan hutang konvensional di bawah 33%.';
-  const BANK_KONV = 'Perniagaan teras ialah perbankan konvensional berasaskan faedah (riba), melebihi penanda aras 5% MPS SC. Tiada dalam senarai sekuriti patuh Syariah SC. Pilihan patuh Syariah: saham bank Islam yang tersenarai dalam senarai SC.';
+  const BURSA_PATUH = 'Tersenarai dalam senarai sekuriti patuh Syariah MPS SC: aktiviti teras halal, pendapatan tidak patuh, tunai dan hutang konvensional di bawah had SC.';
+  const BANK_KONV = 'Perniagaan teras ialah perbankan konvensional berasaskan faedah (riba). Tiada dalam senarai sekuriti patuh Syariah SC. Pilihan patuh Syariah: saham bank Islam yang tersenarai dalam senarai SC.';
   const STOCK_SY = {
     AAPL: ['patuh', US_PATUH, SRC_SPUS], NVDA: ['patuh', US_PATUH, SRC_SPUS], MSFT: ['patuh', US_PATUH, SRC_SPUS],
     GOOGL: ['patuh', US_PATUH, SRC_SPUS], TSLA: ['patuh', US_PATUH, SRC_SPUS],
@@ -368,14 +368,14 @@
     META: ['belum', 'Kami belum dapat mengesahkan statusnya dalam indeks Syariah terkini. Status saham AS berubah setiap suku tahun mengikut laporan kewangan.', SRC_SPUS],
     SPY: ['ragu', 'Dana indeks konvensional tanpa saringan Syariah. Ia memegang semua syarikat S&P 500, termasuk bank dan insurans konvensional yang berasaskan riba. Pilihan patuh Syariah: dana indeks Syariah seperti SPUS.', SRC_SPUS],
     QQQ: ['ragu', 'Dana indeks konvensional tanpa saringan Syariah. Nasdaq-100 tidak memasukkan bank, tetapi sebahagian syarikatnya mungkin melebihi had hutang berfaedah atau pendapatan tidak patuh.', SRC_SPUS],
-    FUTU: ['ragu', 'Syarikat pembrokeran yang memperoleh pendapatan faedah besar daripada pembiayaan margin dan pinjaman saham, jadi berkemungkinan melebihi penanda aras 5%. Belum ada keputusan rasmi.', SRC_SC_SAHAM],
+    FUTU: ['ragu', 'Syarikat pembrokeran yang memperoleh pendapatan faedah besar daripada pembiayaan margin dan pinjaman saham, jadi berkemungkinan melebihi had. Belum ada keputusan rasmi.', SRC_SC_SAHAM],
     MAYBANK: ['tidak', BANK_KONV, SRC_SC_SAHAM], PBBANK: ['tidak', BANK_KONV, SRC_SC_SAHAM], CIMB: ['tidak', BANK_KONV, SRC_SC_SAHAM],
     TENAGA: ['patuh', BURSA_PATUH, SRC_SC_SAHAM], PCHEM: ['patuh', BURSA_PATUH, SRC_SC_SAHAM], IHH: ['patuh', BURSA_PATUH, SRC_SC_SAHAM],
     GAMUDA: ['patuh', BURSA_PATUH, SRC_SC_SAHAM], YTLPOWR: ['patuh', BURSA_PATUH, SRC_SC_SAHAM]
   };
   function sySaham(t) {
     const v = STOCK_SY[String(t).split(':').pop()];
-    return v ? { k: v[0], why: v[1], src: v[2] } : { k: 'belum', why: 'Belum ada dalam senarai semakan kami. Untuk saham Bursa, semak senarai SC; untuk saham AS, gunakan kalkulator saringan di bawah dengan angka laporan tahunan.', src: SRC_SC_SAHAM };
+    return v ? { k: v[0], why: v[1], src: v[2] } : { k: 'belum', why: 'Belum ada dalam senarai semakan kami. Untuk saham Bursa, semak senarai SC; untuk saham AS, rujuk penasihat Syariah bertauliah.', src: SRC_SC_SAHAM };
   }
   window.SyariahSaham = sySaham;
   const syBadgeSaham = t => { const k = sySaham(t).k; return `<span class="sy sy-${k}">${SY_LABEL[k]}</span>`; };

@@ -1,7 +1,14 @@
 /* Setiap halaman Ar-Rushd: dibuka tanpa ralat pada telefon dan desktop, tema cerah dan gelap, tiada tatal mendatar,
    tiada gambar atau fail tempatan yang rosak, dan setiap pautan dalaman menuju ke halaman yang wujud. */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT } from './harness.mjs';
+import { bina } from '../bina-solat-negeri.mjs';
+
 const VIEWS = ['utama', 'pasaran', 'solat', 'ibadah', 'alat', 'jadual', 'emel', 'nota', 'komuniti', 'premium', 'soalan', 'demo'];
-const LAMAN = ['siswa.html', 'tentang.html', 'servis.html', 'cara.html', 'terma.html', 'terma-guna.html', 'terma-app.html', 'privacy.html', 'penafian-ai.html', 'bayaran-balik.html', 'padam-data.html', '404.html'];
+const NEGERI = ['johor', 'kedah', 'kelantan', 'melaka', 'negeri-sembilan', 'pahang', 'perak', 'perlis', 'pulau-pinang', 'sabah', 'sarawak', 'selangor', 'terengganu', 'wilayah-persekutuan'];
+const PANDUAN = ['jadual-uitm.html', 'jadual-uiam.html', 'tanya-fiqh.html', 'waktu-solat/', ...NEGERI.map(n => `waktu-solat/${n}.html`)];
+const LAMAN = [...PANDUAN, 'siswa.html', 'tentang.html', 'servis.html', 'cara.html', 'terma.html', 'terma-guna.html', 'terma-app.html', 'privacy.html', 'penafian-ai.html', 'bayaran-balik.html', 'padam-data.html', '404.html'];
 
 // Pantau fail tempatan yang gagal dimuat (404) sepanjang kes
 function pantau404(page) {
@@ -256,6 +263,93 @@ kes.push({ kumpulan: 'Halaman', nama: 'E-mel pelajar: 20 universiti awam, carian
   await t.isi('#emCari', 'zzzz'); await t.ada('#emHasil', /\S/);
   sama(await page.$$eval('.em-uni', l => l.length), 0, 'Tiada padanan');
   if (await page.$('#view-emel input[type=password]')) throw new Error('kata laluan tidak boleh diminta');
+} });
+
+/* Halaman panduan untuk enjin carian: metadata, CSP, data berstruktur dan fakta produk mesti sepadan dengan kod */
+const baca = f => readFileSync(join(ROOT, f), 'utf8');
+kes.push({ kumpulan: 'Panduan', nama: 'Panduan: tajuk, canonical, CSP, JSON-LD dan sitemap', langkah: async (t, page) => {
+  const tajuk = new Set(), peta = baca('sitemap.xml');
+  for (const f of PANDUAN) {
+    await t.buka(f);
+    const d = await page.evaluate(() => {
+      const m = s => document.querySelector(s)?.getAttribute('content') || '', rata = x => x.replace(/\s+/g, ' ').trim();
+      const ld = JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
+      const jawab = Object.fromEntries([...document.querySelectorAll('h3')].map(h => [rata(h.textContent), rata(h.nextElementSibling?.textContent || '')]));
+      return { tajuk: document.title, desc: m('meta[name="description"]'), can: document.querySelector('link[rel="canonical"]').href, og: m('meta[property="og:url"]'), csp: m('meta[http-equiv]'), h1: document.querySelectorAll('h1').length,
+        sebaris: document.querySelectorAll('[style], style, script:not([src]):not([type="application/ld+json"])').length, laluan: ld.find(x => x['@type'] === 'BreadcrumbList').itemListElement.at(-1).item,
+        faqSalah: (ld.find(x => x['@type'] === 'FAQPage')?.mainEntity || []).filter(q => jawab[q.name] !== rata(q.acceptedAnswer.text)).map(q => q.name), butang: !!document.querySelector('a.btn[href^="/#"]') };
+    });
+    const url = 'https://siswacap.my/' + f;
+    sama([d.can, d.og, d.laluan], [url, url, url], f + ' alamat');
+    pastikan(!tajuk.has(d.tajuk) && d.h1 === 1 && d.desc.length > 70, `${f}: tajuk berulang, h1 bukan satu atau penerangan pendek`);
+    tajuk.add(d.tajuk);
+    pastikan(!/unsafe/.test(d.csp) && !d.sebaris, `${f}: CSP longgar atau gaya/skrip sebaris`);
+    sama(d.faqSalah, [], f + ' FAQ JSON-LD tidak sepadan dengan teks');
+    pastikan(d.butang, `${f}: tiada butang ke alat`);
+    pastikan(peta.includes(`<loc>${url}</loc>`), `${f}: tiada dalam sitemap`);
+  }
+  if (page.konsol.length) throw new Error('ralat konsol: ' + page.konsol[0]);
+} });
+
+kes.push({ kumpulan: 'Panduan', nama: 'Panduan: had, harga, kitab dan kuliyyah sepadan dengan kod', langkah: async (t, page) => {
+  await t.buka('#utama');
+  const D = await page.evaluate(() => ({ kitab: Object.values(FiqhData.KITAB).map(k => k.name), mufti: FiqhData.MUFTI.length, moden: FiqhData.MODEN.length }));
+  pastikan(/HAD_AKAUN = 5;/.test(baca('worker-fiqh/src/kuota.js')) && /MAX_Q = 500;/.test(baca('worker-fiqh/src/app.js')) && /MAX_PICKS = 15;/.test(baca('worker-jadual/src/index.js')), 'had pelayan berubah: kemas kini tanya-fiqh.html atau jadual-uitm.html');
+  pastikan(/COUNT=14/.test(baca('js/jadual.js')) && /-PT15M/.test(baca('js/jadual.js')), 'kalendar berubah: kemas kini jadual-uitm.html');
+  sama([D.mufti, D.moden], [15, 4], 'Bilangan sumber dalam tanya-fiqh.html');
+  await t.buka('tanya-fiqh.html');
+  await t.ada('main', /5 soalan percuma[^]*RM15 untuk 30 hari/);
+  sama(await page.$$eval('.tindan tbody th', x => x.map(e => e.textContent)), D.kitab, 'Senarai kitab');
+  await t.buka('jadual-uiam.html');
+  const { KULIYYAH } = await import('../../worker-jadual/src/uiam.js');
+  sama(await page.$$eval('.ws-negeri b', x => x.map(e => e.textContent)), KULIYYAH.map(k => k.text), 'Senarai kuliyyah');
+} });
+
+// Setiap waktu yang dicetak dibandingkan semula dengan JSON melalui Intl pelayar (bukan kiraan skrip penjana)
+kes.push({ kumpulan: 'Panduan', nama: 'Waktu solat negeri: semua waktu sepadan dengan data JSON, hari ini ditandakan', langkah: async (t, page) => {
+  const zon = new Set();
+  for (const n of NEGERI) {
+    await page.clock.setFixedTime(new Date('2030-01-01T00:00:00Z'));
+    await t.buka(`waktu-solat/${n}.html`);
+    pastikan(await page.isVisible('#wsLuput'), `${n}: halaman lapuk tidak memberi amaran`);
+    const bulan = await page.$eval('table.ws', e => e.dataset.bulan);
+    // 20:00 UTC pada 14 hari bulan sudah 15 hari bulan di Malaysia
+    await page.clock.setFixedTime(new Date(`${bulan}-14T20:00:00Z`));
+    await page.reload();
+    // Dibaca di sini kerana CSP halaman (connect-src 'none') menyekat fetch. Halaman bulan lama yang datanya sudah dibuang tidak dibandingkan.
+    const data = Object.fromEntries((await page.$$eval('table.ws', x => x.map(e => `${e.dataset.zon}-${e.dataset.bulan}`))).map(k => { try { return [k, JSON.parse(baca(`data/solat/${k}.json`)).prayers]; } catch { return [k, null]; } }));
+    const r = await page.evaluate(data => {
+      const f = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kuching', hour: 'numeric', minute: '2-digit' }), salah = [], kod = [];
+      for (const e of document.querySelectorAll('table.ws')) {
+        const P = data[`${e.dataset.zon}-${e.dataset.bulan}`];
+        kod.push(e.dataset.zon);
+        if (!P) continue;
+        if (P.length !== e.tBodies[0].rows.length) salah.push(e.dataset.zon + ' bilangan hari');
+        P.forEach((p, i) => { const c = [...e.tBodies[0].rows[i].querySelectorAll('td:not(.hj)')].map(x => x.textContent);
+          ['fajr', 'syuruk', 'dhuhr', 'asr', 'maghrib', 'isha'].forEach((k, j) => { if (c[j] !== '–' && c[j] !== f.format(new Date(p[k] * 1000)).replace(/\s*[AP]M$/, '')) salah.push(`${e.dataset.zon} ${p.day} ${k} ${c[j]}`); }); });
+      }
+      return { salah, kod, tanda: [...document.querySelectorAll('tr.hari-ini b')].map(x => x.textContent), tajuk: document.getElementById('wsHari').textContent, zon: document.querySelectorAll('.ws-zon li').length };
+    }, data);
+    sama(r.salah, [], n);
+    pastikan(r.tanda.length === r.zon && r.tanda.every(x => x === '15') && /^Hari ini,.*15/.test(r.tajuk), `${n}: hari ini tidak ditandakan dengan betul (${r.tanda})`);
+    r.kod.forEach(k => zon.add(k));
+  }
+  sama([...zon].sort(), JSON.parse(baca('data/solat/zones.json')).map(z => z.jakimCode).sort(), 'Zon yang diliputi');
+} });
+
+kes.push({ kumpulan: 'Panduan', nama: 'Penjana waktu solat menolak data yang tiada, tersasar zon waktu atau rosak', langkah: async (t, page) => {
+  await t.buka('waktu-solat/johor.html');
+  const ym = await page.$eval('table.ws', e => e.dataset.bulan), fail = `data/solat/JHR02-${ym}.json`;
+  const cuba = ubah => bina({ tarikh: ym + '-10', baca: f => { if (f !== fail) return baca(f); if (!ubah) throw new Error('tiada'); const j = JSON.parse(baca(f)); ubah(j); return JSON.stringify(j); } });
+  const K = ['imsak', 'fajr', 'syuruk', 'dhuha', 'dhuhr', 'asr', 'maghrib', 'isha'], anjak = s => j => j.prayers.forEach(p => K.forEach(k => { p[k] += s; }));
+  const elok = cuba(() => {});
+  sama([elok.fail.size, elok.ralat], [15, []], 'Data asal');
+  for (const [nama, ubah] of [['fail tiada', null], ['sejam awal', anjak(-3600)], ['setengah jam lewat', anjak(1800)], ['sehari hilang', j => j.prayers.pop()], ['zon lain', j => { j.zone = 'JHR01'; }], ['hari pertama silap', j => { j.prayers[0].asr -= 3600; }], ['waktu tiada', j => { j.prayers[4].isha = null; }]]) {
+    const r = cuba(ubah);
+    pastikan(r.ralat.length === 1 && !r.fail.has('waktu-solat/johor.html') && !r.fail.has('waktu-solat/index.html') && r.fail.has('waktu-solat/kedah.html'), `${nama}: sepatutnya ditolak`);
+  }
+  const satu = cuba(j => { j.prayers[9].asr -= 3600; }).fail.get('waktu-solat/johor.html');
+  pastikan(/Asar pada 10 \S+ \d{4} tidak dipaparkan/.test(satu), 'nilai terpencil yang silap masih dipaparkan');
 } });
 
 export default kes;

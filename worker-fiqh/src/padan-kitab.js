@@ -4,15 +4,27 @@
  * yang dipetiknya. Hanya padanan teks yang jelas diterima; nombor jilid dan halaman yang ditulis dalam artikel tidak digunakan
  * kerana ia bergantung pada edisi cetakan.
  */
-import { normText } from './rujukan.js';
+import { normText, KITAB } from './rujukan.js';
 
 // Nama kitab dalam tulisan Rumi seperti yang ditulis dalam artikel (selepas normText)
 const NAMA = {
   majmu: /\bal majm(?:u|uk|oo)?\b/, mughni: /\bmughni al muhtaj\b/, raudhah: /\b(?:raudhah|raudah|raudhat|raudat|rawdah|rawdat) (?:al|at) ?t?h?(?:alibin|olibin)\b/,
   ianah: /\bi ?anah (?:al|at)? ?t?h?(?:alibin|olibin)\b/, zuhaili: /\bfiqh al islami? wa ?adillatuh/, manhaji: /\bfiqh al manhaji\b/, kifayah: /\bkifayah al akhyar\b/,
   minhaj: /\bminhaj (?:al|at) t?h?(?:alibin|olibin)\b/, asybah: /\b(?:asybah|ashbah) wa (?:al|an) ?na/, bulugh: /\bbulugh al maram\b/, bidayah: /\bbidayah al mujtahid\b/,
-  fathqarib: /\bfath al qarib\b/, abisyuja: /\b(?:matan? abi syuja|ghayah wa (?:al|at) ?taqrib)/
+  fathqarib: /\bfath al qarib\b/, abisyuja: /\b(?:matan? abi syuja|ghayah wa (?:al|at) ?taqrib)/,
+  // Mazhab Syafie (tambahan)
+  fathmuin: /\bfath al ?mu ?in\b/, umdahsalik: /\bumdah al ?salik\b|\bumdat (?:al|as) ?salik\b/, iqna: /\bal iqna fi (?:hall|halli) alfaz\b/, nihayahzain: /\bnihaya[ht] (?:al|az) ?zain\b/,
+  muhazzab: /(?<!syarh )(?<!syarah )\bal muha(?:zz|dhdh|dzdz|zdz)ab\b/, umm: /\bal umm\b/, nihayah: /\bnihaya[ht] al muhtaj\b/, tuhfah: /\btuhfa[ht] al muhtaj\b/,
+  // Mazhab Hanafi
+  quduri: /\bmukhtasar al (?:quduri|qaduri)\b/, nuridah: /\bnur al ?id(?:h)?ah\b/, ikhtiyar: /\bikhtiyar li ta ?lil\b/, hidayah: /\bal hidayah (?:fi )?(?:syarh|syarah|sharh)\b/, raddmuhtar: /\brad+ (?:al )?muhtar\b|\bhasyia[ht] ibn a?bidin\b/,
+  // Mazhab Maliki
+  risalah: /\brisalah (?:ibn )?abi zaid al qa[iy]r[ao]?wani\b/, khalil: /\bmukhtasar (?:al )?khalil\b/, qawanin: /\bqawanin al fiqhiyyah\b/, fawakih: /\bfawakih al dawani\b/, dasuqi: /\bhasyia[ht] al (?:dasuqi|dusuqi)\b/,
+  // Mazhab Hanbali. "Al-Mughni" sahaja ialah Ibn Qudamah; Mughni al-Muhtaj ialah kunci mughni
+  zad: /\bzad al mustaqni\b/, uddah: /\bal uddah (?:syarh|syarah|sharh)\b/, raudmurbi: /\braud(?:h|ah)? al murbi\b/, kasysyaf: /\bka(?:sy|sh|ss)+(?:y|h)?af al qina\b/, ibnqudamah: /\bal mughni\b(?! al muhtaj)/
 };
+// Kitab mazhab lain hanya dipadankan jika artikel itu menyebut namanya: teks yang sama dalam kitab mazhab lain bukan rujukan mufti
+const MAZHAB = Object.fromEntries(KITAB.map(b => [b.k, b.mazhab]));
+const perluSebut = k => ['hanafi', 'maliki', 'hanbali'].includes(MAZHAB[k]);
 export const kitabDisebut = teks => { const t = normText(String(teks || '').replace(/['‘’`ʿ]/g, ' ')); return Object.keys(NAMA).filter(k => NAMA[k].test(t)); };
 
 const N = 5;          // perkataan berturutan dalam satu kunci
@@ -65,7 +77,7 @@ export function padanKitab(entri, kitab) {
   const hasil = new Map();
   for (const p of P) {
     // Kitab yang disebut dalam artikel didahulukan; kitab lain hanya jika hampir keseluruhan petikan panjang itu ada di situ
-    const c = p.calon.map(x => ({ ...x, sebut: p.sebut.has(x.k) })).filter(x => x.sebut || p.hadis ? x.liput >= 0.4 || x.kira >= 25 : x.liput >= 0.8 && x.kira >= 12)
+    const c = p.calon.map(x => ({ ...x, sebut: p.sebut.has(x.k) })).filter(x => (x.sebut || !perluSebut(x.k)) && (x.sebut || p.hadis ? x.liput >= 0.4 || x.kira >= 25 : x.liput >= 0.8 && x.kira >= 12))
       .sort((a, b) => b.sebut - a.sebut || b.kira - a.kira)[0];
     if (!c) continue;
     const L = hasil.get(p.id) || []; hasil.set(p.id, L);

@@ -7,6 +7,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, panggilanAI, logMasuk, TANYA } from './harness.mjs';
 import { verify } from '../../worker-fiqh/src/app.js';
+import { DOC } from '../../worker-fiqh/src/rujukan.js';
 import { bankSoalan } from '../../worker-fiqh/src/soalan.js';
 
 const K = 'Ibadah & Hidup';
@@ -108,7 +109,10 @@ const SOAL_WP = n => [`https://www.muftiwp.gov.my/ms/artikel/irsyad-hukum/umum/$
   `Umum\nJumlah paparan: 4299\nSoalan\nAssalamualaikum. Bolehkah saya menjamak solat di pejabat apabila hendak bermusafir pada waktu petang?\nRingkasan Jawapan\nHukum menjamak solat sebelum memulakan perjalanan adalah tidak dibenarkan dalam mazhab Syafie.\nHuraian Jawapan\nPerjalanan mesti telah bermula dengan keluar daripada kawasan mukim dan tidak memadai dengan niat untuk bermusafir.\nالطُّهُورُ شَطْرُ الإيمانِ\nMaksudnya: "Kebersihan ialah separuh daripada keimanan."\nRiwayat Muslim (223)\nImam al-Nawawi menyebut dalam al-Majmu':\n${NAS_KITAB}\nMaksudnya: anak kambing itu halal dimakan menurut pandangan yang asah.\n(Rujuk: Al-Majmu' Syarh al-Muhazzab, 3/413)\nPerkara ini turut disentuh dalam al-Quran.\n(Surah al-Baqarah: 275)`];
 const SOAL_SEL = ['https://emusykil.muftiselangor.gov.my/index.php/site/jawapan?id=77', 'x', '', `Soalan:\nSaya memandu e-hailing dan pelanggan membawa <b>kucing</b> peliharaan. Adakah saya perlu menyucikan tempat duduk itu?\nJawapan:\n${'Tempat duduk itu tidak perlu dibasuh jika tiada kesan najis yang jelas dan yakin. '.repeat(70)}`];
 export const env = { RUJUKAN: { fetch: async req => { const p = new URL(req.url).pathname.slice(1), f = BANK.files.get(p); return f ? new Response(f) : new Response('', { status: 404 }); } } };
-const BANK = bankSoalan({ wp: Array.from({ length: 25 }, (_, i) => SOAL_WP(i + 1)), selangor: [SOAL_SEL] }, { majmu: ['', `فرع ${NAS_KITAB} والله أعلم`], manhaji: [...Array(39).fill(''), 'كيفية التطير من النجاسات:\nالنجاسة إما مغلظة'] });
+// Dua soalan yang hampir sama tetapi berbeza hukumnya: terlupa dan sengaja
+const SOAL_PUASA = (n, tajuk) => [`https://www.muftiwp.gov.my/ms/artikel/irsyad-hukum/umum/${n}-irsyad-hukum-siri-ke-${n}-x`, `IRSYAD HUKUM SIRI KE-${n}: ${tajuk}`, '2025-05-23',
+  `Soalan\nApakah hukumnya?\nJawapan\n${'Penjelasan ini adalah contoh untuk ujian sahaja dan tidak mengandungi hukum yang sebenar. '.repeat(5)}`];
+const BANK = bankSoalan({ wp: [...Array.from({ length: 25 }, (_, i) => SOAL_WP(i + 1)), SOAL_PUASA(7001, 'HUKUM MAKAN KETIKA PUASA KERANA TERLUPA'), SOAL_PUASA(7002, 'HUKUM MAKAN KETIKA PUASA DENGAN SENGAJA')], selangor: [SOAL_SEL] }, { majmu: ['', `فرع ${NAS_KITAB} والله أعلم`], manhaji: [...Array(39).fill(''), 'كيفية التطير من النجاسات:\nالنجاسة إما مغلظة'] });
 BANK.files.set('rujukan/cetakan.json', JSON.stringify({ majmu: { penerbit: 'Dar al-Fikr', edisi: '', fail: ['https://archive.org/download/x/x.pdf'], peta: { 2: [0, 31] }, paparan: [{ gambar: 'https://archive.org/download/x/page/n{n}_w800.jpg', lihat: 'https://archive.org/details/x/page/n{n}', off: -1 }] } }));
 
 export const fixture = [
@@ -228,6 +232,23 @@ function jawapanBersumber() {
       { url: 'https://contoh.com/fatwa-palsu', petikan: 'teks palsu' }  // domain tidak dibenarkan: mesti dibuang
     ] };
   return verify(ans, new Map(), docs, CETAK);
+}
+/* Perbandingan mazhab: kitab Hanafi dan Maliki contoh (metadata dan teks rekaan untuk ujian), disahkan oleh verify() sebenar.
+   Pandangan Hanbali daripada "model" tidak memetik apa-apa muka surat, jadi pelayan mesti membuangnya. */
+export function jawapanMazhab() {
+  const B = { ujihanafi: ['hanafi', 'Kitab Contoh Hanafi', 990001, 'باب نواقض الوضوء. ومس المرأة لا ينقض الوضوء عندنا مطلقا سواء كان بشهوة أو بغيرها.'], ujimaliki: ['maliki', 'Kitab Contoh Maliki', 990002, 'باب نواقض الوضوء. ولمس المرأة ينقض الوضوء إن قصد اللذة أو وجدها.'] };
+  for (const [k, [mazhab, name, id]] of Object.entries(B)) DOC[k] = { k, jenis: 'kitab', mazhab, name, ar: 'كتاب', by: 'Pengarang Contoh', id, url: `https://shamela.ws/book/${id}` };
+  const FQ = 'فصل في نواقض الوضوء. ولمس الرجل المرأة الأجنبية ينقض الوضوء من غير حائل. [الجزء: ١ ¦ الصفحة: ٤٠]';
+  const gambar = n => ({ penerbit: 'Penerbit Contoh', edisi: '', pdf: n, pdf_url: `https://archive.org/download/contoh/x.pdf#page=${n}`, gambar_url: `https://archive.org/download/contoh/page/n${n}.jpg`, lihat_url: `https://archive.org/details/contoh/page/n${n}` });
+  const docs = [{ id: 'kitab:fathqarib:21', k: 'fathqarib', n: 21, teks: FQ, cetak: gambar(25) }, { id: 'kitab:ujihanafi:9', k: 'ujihanafi', n: 9, teks: B.ujihanafi[3], cetak: gambar(12) }, { id: 'kitab:ujimaliki:5', k: 'ujimaliki', n: 5, teks: B.ujimaliki[3], cetak: null }];
+  const d = verify({ status: 'jawab', ringkasan: 'Menurut mazhab Syafie, bersentuh kulit lelaki dan perempuan ajnabi tanpa lapik membatalkan wuduk.', huraian: ['Fath al-Qarib menyenaraikan sentuhan ini antara perkara yang membatalkan wuduk.'], sumber: [
+    { id: 'kitab:ujimaliki:5', petikan: 'ولمس المرأة ينقض الوضوء إن قصد اللذة أو وجدها', maksud: 'Menyentuh wanita membatalkan wuduk jika bertujuan kelazatan atau merasainya.' },
+    { id: 'kitab:fathqarib:21', petikan: 'ولمس الرجل المرأة الأجنبية ينقض الوضوء من غير حائل', maksud: 'Sentuhan lelaki terhadap perempuan ajnabi tanpa lapik membatalkan wuduk.' },
+    { id: 'kitab:ujihanafi:9', petikan: 'ومس المرأة لا ينقض الوضوء عندنا مطلقا', maksud: 'Menyentuh wanita tidak membatalkan wuduk di sisi kami secara mutlak.' }, { id: 'quran:4:43' }],
+  mazhab: [{ mazhab: 'maliki', pandangan: 'Batal jika bertujuan kelazatan atau merasainya.', sumber: ['kitab:ujimaliki:5'] }, { mazhab: 'syafii', pandangan: 'Batal jika tanpa lapik.', sumber: ['kitab:fathqarib:21'] },
+    { mazhab: 'hanafi', pandangan: 'Tidak batal, dengan syahwat atau tidak.', sumber: ['kitab:ujihanafi:9'] }, { mazhab: 'hanbali', pandangan: 'Pandangan rekaan tanpa muka surat.', sumber: ['kitab:tiada:1'] }] }, new Map(), docs);
+  for (const k of Object.keys(B)) delete DOC[k];
+  return d;
 }
 // Jawapan /tanya digantikan pada halaman ini sahaja; OPTIONS (preflight) diteruskan ke pelayan dalam proses
 const tanyaPalsu = (page, fn) => page.route('https://fiqh.siswacap.my/tanya', r => r.request().method() === 'POST' ? fn(r) : r.fallback());
@@ -936,6 +957,58 @@ const KES = [
     await tiadaLimpahan(page);
   } },
 
+  ...[390, 1280].map(lebar => ({ kumpulan: K, nama: `Tanya AI: perbandingan empat mazhab dengan muka surat kitab (${lebar} px)`, lebar, langkah: async (t, page) => {
+    await masa(page); await masukTanya(page);
+    await page.route('https://archive.org/**', r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
+    const jaw = jawapanMazhab(); await tanyaPalsu(page, r => json(r, 200, jaw));
+    await t.buka('#ibadah/fiqh/tanya');
+    await t.isi('#fqAsk', 'Adakah batal wuduk jika menyentuh isteri selepas mandi?'); await page.evaluate(() => { FiqhBank.cari = () => []; }); await t.klik('[data-fq-ask]');
+    await t.ada('#fqBandingH', /^Perbandingan mazhab$/);
+    // Susunan tetap, label teks, kitab, muka surat dan gambar di bawah mazhab yang betul
+    sama(await page.$$eval('.fq-banding-b h4', x => x.map(e => e.textContent.trim())), ["Mazhab Syafi'i", 'Mazhab Hanafi', 'Mazhab Maliki', 'Mazhab Hanbali'], 'Susunan mazhab');
+    await t.ada('#fqMz-syafii', /Batal jika tanpa lapik\..*Fath al-Qarib.*juz 1, hlm\. 40.*Muka surat 25 dalam cetakan/s);
+    await t.ada('#fqMz-hanafi', /Tidak batal, dengan syahwat atau tidak\..*Kitab Contoh Hanafi.*Muka surat 12 dalam cetakan/s);
+    await t.ada('#fqMz-maliki', /Kitab Contoh Maliki.*Teks digital Shamela, halaman 5/s);
+    sama(await page.$eval('#fqMz-hanafi img', i => [i.getAttribute('src'), i.alt]), ['https://archive.org/download/contoh/page/n12.jpg', 'Muka surat 12 dalam cetakan, Kitab Contoh Hanafi, Mazhab Hanafi'], 'Gambar kitab Hanafi');
+    // Tiada muka surat: dinyatakan dengan jelas, dan pandangan rekaan tidak sampai ke pelayar
+    await t.ada('#fqMz-hanbali', /Belum ada muka surat kitab mazhab Hanbali yang dijumpai dan disahkan untuk soalan ini\./);
+    pastikan(!(await t.teks('#fqAns')).includes('rekaan'), 'Pandangan tanpa petikan dipaparkan');
+    await t.ada('.fq-banding .note', /bukan untuk memilih pendapat yang paling mudah.*rujuk Jabatan Mufti negeri anda/);
+    // Senarai rujukan: utama dahulu, kemudian mazhab lain; setiap kad kitab berlabel, gambar tidak diulang dalam keadaan terbuka
+    sama(await page.$$eval('.fq-ai-ans h3.fq-sec', x => x.map(e => e.textContent)), ['Perbandingan mazhab', 'Rujukan', 'Rujukan mazhab lain', 'Senarai rujukan (APA 7)'], 'Tajuk bahagian');
+    sama(await page.$$eval('.fq-ai-src .fq-ai-kepala .fq-mz', x => x.map(e => e.textContent)), ["Mazhab Syafi'i", 'Mazhab Hanafi', 'Mazhab Maliki'], 'Label kad rujukan');
+    sama(await page.$$eval('.fq-ai-src details[open]', x => x.length), 0, 'Muka surat berulang');
+    const kotak = () => page.$$eval('.fq-banding-b', x => x.map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top + scrollY), Math.round(r.right)]; }));
+    const k0 = await kotak();
+    pastikan(k0.every(k => k[1] === k0[0][1]) && k0[1][0] >= k0[0][2], `Kad tidak sebaris: ${JSON.stringify(k0)}`);
+    if (lebar === 390) {
+      // Telefon: kad seterusnya kelihatan di tepi, dan butang mazhab membawa ke kadnya
+      pastikan(k0[1][0] < 390, 'Kad kedua tidak kelihatan');
+      await page.focus('[data-fq-mz="maliki"]'); await page.keyboard.press('Enter');
+      await page.waitForFunction(() => { const r = document.querySelector('#fqMz-maliki').getBoundingClientRect(); return r.left >= 0 && r.left < 60; });
+    } else pastikan(k0[3][2] <= 1280 && !(await page.isVisible('.fq-banding-nav')), 'Empat lajur di desktop');
+    const s = await salin(page, '[data-fq-copyai]');
+    for (const x of ["- Mazhab Syafi'i: Batal jika tanpa lapik. (Fath al-Qarib al-Mujib, juz 1, hlm. 40 · Shamela 21)", '- Mazhab Hanbali: belum ada muka surat kitab yang disahkan']) pastikan(s.includes(x), `Salinan tiada "${x}": ${s}`);
+    await tiadaLimpahan(page);
+  } })),
+
+  { kumpulan: K, nama: 'Tanya AI: jawapan lama tanpa medan mazhab, dan perpustakaan kitab mengikut mazhab', langkah: async (t, page) => {
+    await masa(page); await masukTanya(page);
+    const jaw = jawapanBersumber(); delete jaw.mazhab; for (const s of jaw.sumber) delete s.mazhab;
+    await tanyaPalsu(page, r => json(r, 200, jaw));
+    await t.buka('#ibadah/fiqh/tanya');
+    await t.isi('#fqAsk', 'Apakah hukum trading forex secara individu?'); await t.klik('[data-fq-ask]');
+    await t.ada('.fq-ai-st', /^8 rujukan, 6 petikan disemak$/);
+    sama(await page.$$eval('.fq-banding', x => x.length), 0, 'Tiada bahagian perbandingan bagi jawapan lama');
+    sama(await page.$$eval('.fq-ai-src .fq-mz', x => x.map(e => e.textContent)), ["Mazhab Syafi'i", "Mazhab Syafi'i"], 'Mazhab daripada ID kitab Shamela');
+    await lompat(page, '#ibadah/fiqh'); await t.ada('.fq-pustaka h3', /^Mazhab Syafi'i\d+ kitab$/);
+    // Setiap kitab dipaparkan sekali, di bawah mazhab dalam metadatanya
+    const [papar, sah] = await page.evaluate(() => [[...document.querySelectorAll('.fq-pustaka')].flatMap(s => [...s.querySelectorAll('.fq-kitab b')].map(b => `${s.querySelector('.fq-mz').className.split('fq-mz-')[1]}|${b.textContent}`)).sort(),
+      Object.values(FiqhData.KITAB).map(b => `${b.lvl === 'Hadis hukum' ? 'hadis' : b.mazhab || (b.banding ? 'banding' : 'syafii')}|${b.name}`).sort()]);
+    sama(papar, sah, 'Kitab mengikut mazhab');
+    await tiadaLimpahan(page);
+  } },
+
   { kumpulan: K, nama: 'Tanya AI: ralat pelayan, tiada sambungan dan butang aktif semula', langkah: async (t, page) => {
     await masa(page); await masukTanya(page);
     let mod = 'ralat';
@@ -991,21 +1064,34 @@ const KES = [
     await t.isi('#fqAsk', 'pelanggan bawa kucing dalam e-hailing');
     await t.ada('#fqSerupa .fq-bank-baris', /^Adakah saya perlu menyucikan tempat duduk itu\?Saya memandu e-hailing dan pelanggan membawa <b>kucing<\/b>/);
     // Butang Tanya: soalan serupa ditawarkan dahulu tanpa AI; soalan lain, atau "Tetap tanya AI", meneruskan ke log masuk
+    // Padanan sebahagian sahaja kekal sebagai cadangan: butang Tanya terus ke Tanya AI (log masuk)
     await t.isi('#fqAsk', 'pelanggan membawa kucing dalam e-hailing');
+    await t.klik('[data-fq-ask]'); await page.waitForSelector('dialog[open]'); await page.keyboard.press('Escape');
+    sama(await page.$$eval('.fq-tawar', x => x.length), 0, 'Padanan sebahagian tidak ditawarkan');
+    await t.isi('#fqAsk', 'pelanggan e-hailing bwk kucing peliharaan, kena sucikan tempat duduk ke');
     await t.klik('[data-fq-ask]');
     await t.ada('.fq-tawar', /Soalan serupa sudah dijawab oleh jabatan mufti[\s\S]*kucing[\s\S]*Tetap tanya AI/);
     sama(await page.$$eval('.fq-tawar .fq-bank-baris', x => [x.length, x[0].getAttribute('href').startsWith('#ibadah/fiqh/soalan/')]), [1, true], 'Tawaran memaut ke jawapan');
     sama(await page.$$eval('.fq-tawar .fq-bank-konteks b', x => x.length), 0, 'HTML dilepaskan dalam tawaran');
     await tiadaLimpahan(page);
     await t.klik('.fq-tawar [data-fq-lanjut]'); await page.waitForSelector('dialog[open]'); await page.keyboard.press('Escape');
+    // Singkatan difahami, dan hanya soalan dengan keadaan yang sama ditawarkan (terlupa, bukan sengaja)
+    await t.isi('#fqAsk', 'mkn masa posa sbb terlupa blh ke'); await t.klik('[data-fq-ask]');
+    await t.ada('.fq-tawar .fq-bank-baris', /^Hukum makan ketika puasa kerana terlupa/);
+    sama(await page.$$eval('.fq-tawar .fq-bank-baris', x => x.length), 1, 'Hanya soalan yang sama keadaannya ditawarkan');
+    // Keadaan tidak dinyatakan: tiada tawaran, terus ke Tanya AI (log masuk)
+    await t.isi('#fqAsk', 'apa hukum makan ketika puasa di sekolah'); await t.klik('[data-fq-ask]');
+    await page.waitForSelector('dialog[open]'); await page.keyboard.press('Escape');
+    sama(await page.$$eval('.fq-tawar', x => x.length), 0, 'Tiada tawaran apabila keadaan berbeza');
     await t.klik('.fq-bank-cta');
-    await t.ada('#fbJumlah', /^26 soal jawab dan fatwa yang ditulis oleh jabatan mufti\./);
+    await t.ada('#fbJumlah', /^28 soal jawab dan fatwa yang ditulis oleh jabatan mufti\./);
     // Bab solat dahulu, 20 baris dan butang tunjuk lagi
     sama(await page.$$eval('#fbSenarai .fq-bank-baris', x => x.length), 20, 'Baris pertama');
     await t.klik('[data-fb-lagi]');
     sama(await page.$$eval('#fbSenarai .fq-bank-baris', x => x.length), 25, 'Semua baris bab');
-    await t.klik('[data-fb-bab="puasa"]'); await t.ada('#fbSenarai', /^Tiada soalan dalam bab ini\.$/);
+    await t.klik('[data-fb-bab="haji"]'); await t.ada('#fbSenarai', /^Tiada soalan dalam bab ini\.$/);
     await t.isi('#fbCari', 'zzz tiada'); await t.ada('#fbSenarai', /^Tiada soalan yang sepadan dengan "zzz tiada"/);
+    await t.isi('#fbCari', 'smbhyg jamak kat ofis bhgn'); await t.ada('#fbSenarai .fq-bank-baris', /^Hukum solat jamak di pejabat bahagian/);
     await t.isi('#fbCari', 'kucing e-hailing'); await t.ada('#fbSenarai', /^1 soalan sepadan/);
     await tiadaLimpahan(page);
     // Teks luar dilepaskan (tiada HTML), dan jawapan panjang memaut ke laman asal
@@ -1043,7 +1129,7 @@ const KES = [
     await t.buka('#ibadah/fiqh/soalan');
     await t.ada('#fbSenarai .note', /^Tidak dapat menghubungi pelayan\. Semak sambungan internet anda\.$/);
     gagal = false; await t.klik('[data-fb-semula]');
-    await t.ada('#fbJumlah', /^26 soal jawab/);
+    await t.ada('#fbJumlah', /^28 soal jawab/);
   } },
 
   { kumpulan: K, nama: 'Soalan sedia ada: setiap soalan berpaut pada masalah dan fatwa yang wujud, tiada pendua, dan carian menemuinya', langkah: async (t, page) => {

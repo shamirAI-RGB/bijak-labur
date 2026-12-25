@@ -101,8 +101,8 @@ input, select, textarea { border-radius: 2px !important; }
 .km-tab, .km-tabs, .lev-sim, .lv, .nav-pop, .nt-drop, .nt-msg, .nt-prev, .nt-qr img, .nt-qr-box, .pay-amt,
 .pm-img, .pr-bell, .pr-ico,
 .prayer-card, .prayer-card.sky, .prayer-card.sky .pc-row, .prayer-rows, .prayer-rows li, .q-hero, .q-link,
-.q-mini, .quiz-opt, .rajah img, .ref-preview, .say-hd, .say-lang, .sc-ico, .segmented, .sg-form fieldset,
-.sg-test, .sg-verdict, .sh-health, .sh-macro > div, .sh-pend img, .solat-hero, .solat-panel, .st-out img,
+.q-mini, .quiz-opt, .rajah img, .ref-preview, .say-hd, .say-lang, .sc-ico, .segmented,
+.sh-health, .sh-macro > div, .sh-pend img, .solat-hero, .solat-panel, .st-out img,
 .st-stage, .st-thumb, .stat, .sugg, .tip, .tk-out, .toast, .tool-card .sc-ico { border-radius: var(--radius); }
 
 /* ---------- Kepala takwim (halaman utama) ---------- */

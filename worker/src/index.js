@@ -5,6 +5,7 @@
  * GET  /return    (ToyyibPay hantar pembeli ke sini)    -> 302 ke laman web dengan kod bil
  * POST /callback  (pemberitahuan pelayan ToyyibPay)     -> "OK"
  * POST /claim     { billcode, email, device }           -> { licence, plan, exp }  (perlu log masuk)
+ * POST /play/sahkan { token, device }                   -> { licence, plan, exp, play }  langganan Google Play, lihat google-play.js
  * POST /akaun/... akaun dan had satu peranti, lihat akaun.js
  * GET  /tts?t=teks&v=ms-f&r=1                          -> audio/mpeg  Suara HD (Azure Speech neural, peringkat F0 percuma)
  * POST /komuniti/...  GET /komuniti/gambar/:id         Komuniti (rakan, sembang, acara, servis), lihat komuniti.js
@@ -13,6 +14,7 @@
  * dan lesen untuk peranti aktif ditandatangani (ECDSA P-256) supaya app boleh mengesahkannya tanpa talian.
  */
 import { Akaun, handleAkaun, authed, callDO, licenceFor } from './akaun.js';
+import { handlePlay, playSedia } from './google-play.js';
 import { Komuniti, handleKomuniti } from './komuniti.js';
 export { Akaun, Komuniti };
 
@@ -219,6 +221,10 @@ export default {
         const r = await handleAkaun(req, env, url.pathname, sign);
         return json(r.data, r.status, h);
       }
+      if (req.method === 'POST' && url.pathname.startsWith('/play/')) {
+        const r = await handlePlay(req, env, url.pathname, sign);
+        return json(r.data, r.status, h);
+      }
       if (req.method === 'GET' && url.pathname === '/tts') return await tts(req, env, url, h);
       if (url.pathname.startsWith('/komuniti/')) {
         // Hanya laman dan app Ar-Rushd (kecuali gambar, yang dipaparkan dalam <img>)
@@ -226,7 +232,7 @@ export default {
         const r = await handleKomuniti(req, env, url.pathname, authed);
         return r.response || json(r.data, r.status, h);
       }
-      if (url.pathname === '/') return json({ ok: true, service: 'bijak-labur-premium', tts: !!env.AZURE_SPEECH_KEY, akaun: !!(env.FIREBASE_PROJECT_ID && env.AKAUN), komuniti: !!env.KOMUNITI }, 200, h);
+      if (url.pathname === '/') return json({ ok: true, service: 'bijak-labur-premium', tts: !!env.AZURE_SPEECH_KEY, akaun: !!(env.FIREBASE_PROJECT_ID && env.AKAUN), komuniti: !!env.KOMUNITI, play: playSedia(env) }, 200, h);
       return json({ error: 'Tidak dijumpai' }, 404, h);
     } catch (e) {
       console.log('ralat', e && e.stack || e);

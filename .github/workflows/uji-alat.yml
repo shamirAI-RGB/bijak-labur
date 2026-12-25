@@ -6,9 +6,9 @@ name: Uji semua alat
 on:
   push:
     branches: [main]
-    paths: ['*.html', 'js/**', 'css/**', 'data/**', 'icons/**', 'worker-fiqh/src/**', 'scripts/uji-alat/**', '.github/workflows/uji-alat.yml']
+    paths: ['*.html', 'waktu-solat/**', 'scripts/bina-solat-negeri.mjs', 'js/**', 'css/**', 'data/**', 'icons/**', 'worker-fiqh/src/**', 'worker/src/**', 'scripts/uji-alat/**', '.github/workflows/uji-alat.yml']
   pull_request:
-    paths: ['*.html', 'js/**', 'css/**', 'data/**', 'icons/**', 'worker-fiqh/src/**', 'scripts/uji-alat/**', '.github/workflows/uji-alat.yml']
+    paths: ['*.html', 'waktu-solat/**', 'scripts/bina-solat-negeri.mjs', 'js/**', 'css/**', 'data/**', 'icons/**', 'worker-fiqh/src/**', 'worker/src/**', 'scripts/uji-alat/**', '.github/workflows/uji-alat.yml']
   workflow_dispatch:
 
 permissions:

@@ -201,19 +201,33 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
   // Data JAKIM terbina dalam laman (tanpa rangkaian luar): dipaparkan serta-merta sementara pelayan dihubungi
   async function sementara(z, y, m) {
     if (z === 'GL' || store.get(`solat_${z}_${y}_${m}`, null)) return null;
-    try { const r = await fetch(terbina(z, y, m)); const j = r.ok ? await r.json() : null; return j && j.prayers && j.prayers.length ? j : null; } catch { return null; }
+    try { const r = await fetch(terbina(z, y, m)); const j = r.ok ? betulkanSejam(await r.json()) : null; return j && j.prayers && j.prayers.length ? j : null; } catch { return null; }
+  }
+  /* Kesilapan sejam dalam data sumber pada satu hari sahaja (cth. Asar WLY02, 10 Januari 2027): kedua-dua hari jiran sepadan
+     antara satu sama lain, tetapi hari itu berbeza 55 hingga 65 minit. Nilai diganti dengan purata hari jiran. */
+  function betulkanSejam(j) {
+    const S = 86400;
+    (j && j.prayers || []).forEach((p, i, L) => {
+      const a = L[i - 1], b = L[i + 1];
+      if (!a || !b || a.day !== p.day - 1 || b.day !== p.day + 1) return;
+      for (const k of ['fajr', 'syuruk', 'dhuhr', 'asr', 'maghrib', 'isha']) {
+        const x = a[k] + S, y = b[k] - S, beza = Math.abs(p[k] - (x + y) / 2);
+        if (Math.abs(x - y) <= 300 && beza >= 3300 && beza <= 3900) p[k] = Math.round((x + y) / 120) * 60;
+      }
+    });
+    return j;
   }
   async function fetchMonth(z, y, m) {
     const key = z === 'GL' ? `solat_GL_${city.lat.toFixed(2)}_${city.lon.toFixed(2)}_${y}_${m}` : `solat_${z}_${y}_${m}`;
     const cached = store.get(key, null);
-    if (cached && cached.prayers && cached.prayers.length) return cached;
+    if (cached && cached.prayers && cached.prayers.length) return betulkanSejam(cached);
     if (z === 'GL') { const j = await fetchGlobal(city, y, m); store.set(key, j); pruneCache(); return j; }
     const urls = [`${API}/v2/solat/${z}?year=${y}&month=${m}`, terbina(z, y, m)];
     for (const u of urls) {
       try {
         const r = await fetch(u, { signal: hadMasa(8000) });
         if (!r.ok) continue;
-        const j = await r.json();
+        const j = betulkanSejam(await r.json());
         if (j.prayers && j.prayers.length) { store.set(key, j); pruneCache(); return j; }
       } catch {}
     }
