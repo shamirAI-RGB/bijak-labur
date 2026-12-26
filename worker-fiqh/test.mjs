@@ -1670,6 +1670,22 @@ console.log('Semua ujian Tanya AI lulus');
   assert.deepEqual(gabung([{ ocr: [ocr], gambar: [false] }, { ocr: [lain], gambar: [true] }], 4), { peta: { 1: [0, 1], 2: [1, 11], 3: [1, 12], 4: [1, 13] }, gambar: 3 });
   assert.deepEqual(gabung([{ ocr: [ocr], gambar: [true] }, { ocr: [lain], gambar: [true] }], 4).peta, { 1: [0, 1], 2: [0, 2], 3: [0, 3], 4: [1, 13] });
   assert.deepEqual(gabung([{ ocr: [ocr], gambar: [false] }, { ocr: [lain], gambar: [false] }], 4), { peta: { 1: [0, 1], 2: [0, 2], 3: [0, 3], 4: [1, 13] }, gambar: 0 });
+  // Padanan rangka huruf: OCR cetakan lama yang mencantum perkataan dan tersilap titik huruf masih dikenali; kitab lain tidak
+  {
+    const { indeksHuruf, padanHuruf } = await import('./scripts/huruf.mjs'), { bina } = await import('./scripts/peta.mjs');
+    let b = 7; const rawak = n => (b = (b * 48271) % 2147483647) % n, H = 'ابتثجحخدذرزسشصضطظعغفقكلمنهوي', TITIK = { ب: 'ت', ف: 'ق', ح: 'ج', ص: 'ض', د: 'ذ' };
+    const kata = () => Array.from({ length: 3 + rawak(4) }, () => H[rawak(H.length)]).join(''), hlm = n => Array.from({ length: n }, kata).join(' ');
+    const kitab = Array.from({ length: 40 }, () => hlm(200)), I = indeksHuruf(kitab);
+    const rosak = t => [...t.replace(/ /g, () => rawak(3) ? '' : ' ')].map(c => rawak(12) ? TITIK[c] || c : H[rawak(H.length)]).join('');
+    for (const i of [0, 17, 39]) assert.equal(padanHuruf(rosak(kitab[i]), I)?.n, i + 1);
+    assert.equal(padanHuruf(hlm(200), I), null);
+    assert.equal(padanHuruf(kitab[3] + kitab[30], I), null, 'dua halaman yang berjauhan sama kuat: tidak pasti');
+    // Tiga halaman pendek pada satu muka surat: ketiga-tiganya dipetakan
+    const pendek = Array.from({ length: 40 }, () => hlm(30)), m = padanHuruf(pendek.slice(9, 12).join(' '), indeksHuruf(pendek));
+    assert.deepEqual([m.n, ...m.lain.map(x => x[0])].sort((x, y) => x - y), [10, 11, 12]);
+    assert.deepEqual(bina([{ 5: [11, 0.9, [10, 0.8], [12, 0.4]], 6: [13, 0.9, [12, 0.7]], 7: [14, 0.9] }], 20), { 10: [0, 5], 11: [0, 5], 12: [0, 6], 13: [0, 6], 14: [0, 7] });
+    assert.deepEqual(bina([{ 5: [10, 0.9, [13, 0.8]] }], 20), { 10: [0, 5], 11: [0, 5], 12: [0, 5], 13: [0, 5] });
+  }
   assert.deepEqual(teksDjvu('<BODY><OBJECT data="a"><WORD coords="1">باب</WORD> <WORD>الصلوة&amp;&#1575;</WORD></OBJECT><OBJECT data="b"/><OBJECT><WORD>کتاب</WORD></OBJECT></BODY>'), ['باب الصلوة&ا', '', 'كتاب']);
   const lip = kiraLiputan(['a', '', 'c', 'd'], { peta: { 1: [0, 1], 3: [1, 5], 4: [1, 6] }, paparan: [null, { gambar: 'x' }] });
   assert.deepEqual(lip, { hlm: 4, teks: 3, pdf: 3, gambar: 2 });
