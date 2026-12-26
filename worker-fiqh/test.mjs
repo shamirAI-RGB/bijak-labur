@@ -276,6 +276,15 @@ assert.equal(d.penyedia, 'claude');
   assert.equal(d.penyedia, 'openrouter');
   d = await (await worker.fetch(new Request(W + '/'), { ...oenv, ...env })).json();
   assert.equal(d.penyedia, 'claude');
+  // TANYA_AI tanpa "claude": Claude tidak dicuba walaupun kuncinya ada; dengan "claude" ia diutamakan semula
+  for (const [TANYA_AI, p] of [['openrouter', 'openrouter'], ['claude,openrouter', 'claude']]) {
+    d = await (await worker.fetch(new Request(W + '/'), { ...oenv, ...env, TANYA_AI })).json();
+    assert.equal(d.penyedia, p);
+  }
+  sent = [];
+  d = await (await call({ q: 'Apakah hukum forex runcit menurut fatwa semasa?' }, 'https://bijaklabur.my', { ...oenv, ...env, TANYA_AI: 'openrouter' })).json();
+  assert.equal(d.status, 'jawab'); assert.deepEqual(sent.map(x => x.b.model), [m1]);
+  assert.equal(TANYA.openrouter.model.length, 2, 'Satu model utama dan satu simpanan');
 
   // Model pertama dihadkan, model kedua ditarik balik atau hanya untuk app tertentu, model ketiga menjawab
   const tiga = { ...oenv, TANYA_OPENROUTER_MODEL: 'a/satu:free,b/dua:free,c/tiga:free' };

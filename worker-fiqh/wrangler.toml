@@ -15,6 +15,8 @@ ALLOWED_ORIGINS = "https://siswacap.my,https://www.siswacap.my,capacitor://local
 PUSAT_URL = "https://pusat.siswacap.my"
 # Tanya AI memerlukan log masuk: token akaun disahkan untuk projek Firebase ini (src/kuota.js)
 FIREBASE_PROJECT_ID = "bijak-labur"
+# Tanya AI: model percuma OpenRouter dahulu (arahan pemilik, 26 Disember 2026); DeepSeek hanya jika kuncinya ada. Untuk mengutamakan Claude semula apabila akaunnya ada kredit: "claude,openrouter"
+TANYA_AI = "openrouter,deepseek"
 
 # Kiraan soalan percuma Tanya AI: satu objek SQLite bagi setiap akaun (pelan percuma)
 [[durable_objects.bindings]]
