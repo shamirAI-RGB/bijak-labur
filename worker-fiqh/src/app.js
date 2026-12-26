@@ -335,12 +335,15 @@ export const TANYA = {
   // Model percuma OpenRouter (had: 20 permintaan seminit; 50 sehari, atau 1,000 sehari selepas akaun pernah membeli kredit 10 USD).
   // Sepuluh model (arahan pemilik, 26 Disember 2026): satu utama dan sembilan simpanan, yang paling baik dahulu mengikut soalan sebenar
   // (aliran kerja "Banding model Tanya AI"). Jika model ditarik balik oleh OpenRouter, jalankan perbandingan itu semula.
+  // Model kedua ialah versi berbayar model utama: digunakan hanya apabila versi percuma gagal, dan dilangkau (ralat 402) jika akaun
+  // OpenRouter tiada kredit. Korpus yang sama untuk setiap soalan kekal di hadapan input supaya dikira pada harga cache.
   openrouter: {
     model: [
-      'prime-intellect/intellect-4:free', 'nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'nvidia/nemotron-3.5-lightning:free',
+      'prime-intellect/intellect-4:free', 'prime-intellect/intellect-4',
+      'nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'nvidia/nemotron-3.5-lightning:free',
       'z-ai/glm-5.3:free', 'particle-ai/particle-1:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free',
-      // Gagal dalam perbandingan 26 Disember 2026 (tamat masa; jawapan kosong): cubaan terakhir sahaja
-      'recursive/flint-v1.1:free', 'liquid/lfm-3-1.7b:free'
+      // Gagal dalam perbandingan 26 Disember 2026 (tamat masa): cubaan terakhir sahaja
+      'recursive/flint-v1.1:free'
     ],
     badan: e => e === 'none' ? { reasoning: { enabled: false } } : { reasoning: { effort: e } }
   },
