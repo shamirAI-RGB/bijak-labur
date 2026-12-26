@@ -104,7 +104,8 @@ export default [
   { kumpulan: K, nama: 'Google Play: beli, pelayan mengesahkan dan mengakui, lesen dihantar kepada Tanya AI', premium: false, langkah: async (t, page) => {
     const g = await appPlay(page);
     await t.buka('#premium');
-    await t.ada('#planGrid', /RM 15\.00\/bulan.*Langgan/s);
+    await t.ada('#planGrid', /RM 17\.90\/bulan.*Langgan/s);
+    pasti(!/RM ?15/.test(await page.innerText('#view-premium')), 'Harga laman web tidak patut dipaparkan dalam app');
     pasti(!(await page.isVisible('#proStatus')), 'Tiada status sebelum membeli');
     await t.klik('[data-buy="lengkap"]');
     await t.ada('.toast', /Pelan Premium aktif/);
@@ -158,7 +159,8 @@ export default [
   { kumpulan: K, nama: 'App Store: beli, pelayan mengesahkan dengan Apple, lesen dihantar kepada Tanya AI', premium: false, langkah: async (t, page) => {
     const g = await appPlay(page, { ios: true });
     await t.buka('#premium');
-    await t.ada('#planGrid', /RM 15\.00\/bulan.*Langgan/s);
+    await t.ada('#planGrid', /RM 17\.90\/bulan.*Langgan/s);
+    pasti(!/RM ?15/.test(await page.innerText('#view-premium')), 'Harga laman web tidak patut dipaparkan dalam app');
     await page.waitForFunction(() => Akaun.active);
     await t.klik('[data-buy="lengkap"]');
     await t.ada('.toast', /Pelan Premium aktif/);

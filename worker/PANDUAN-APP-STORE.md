@@ -37,7 +37,7 @@ Jika Bundle ID tiada dalam senarai, daftarkan `com.arrushd.app` dan `com.arrushd
 
 4. GitHub > **Actions > iOS > Run workflow**. App yang ditandatangani dihantar ke TestFlight.
 
-## Langkah 4: Langganan RM15
+## Langkah 4: Langganan RM17.90
 1. App Ar-Rushd > **Monetization > Subscriptions**. Cipta kumpulan `Ar-Rushd Premium`, kemudian langganan:
 
 | Ruang | Isi tepat seperti ini |
@@ -45,7 +45,7 @@ Jika Bundle ID tiada dalam senarai, daftarkan `com.arrushd.app` dan `com.arrushd
 | Reference name | Ar-Rushd Premium |
 | Product ID | `bl.lengkap.bulanan` |
 | Duration | 1 month |
-| Price | Malaysia: RM15 (atau titik harga paling hampir) |
+| Price | Malaysia: RM17.90 (atau titik harga paling hampir) |
 
 2. Percubaan (pilihan): **Introductory offer > Free > 3 days**.
 3. **Users and Access > Integrations > In-App Purchase > +**. Ini kunci yang **berbeza** daripada kunci Langkah 3.
@@ -70,4 +70,4 @@ Jika Bundle ID tiada dalam senarai, daftarkan `com.arrushd.app` dan `com.arrushd
 - **App Privacy:** nama, e-mel, ID pengguna, ID peranti, lokasi tepat, gambar, kandungan pengguna dan sejarah pembelian. Semua "App Functionality", dipautkan kepada pengguna, **tiada** penjejakan. Padankan dengan `ios/App/App/PrivacyInfo.xcprivacy`.
 - **Privacy Policy URL:** `https://siswacap.my/privacy.html`
 - **Sign-in information:** beri Apple satu akaun ujian (e-mel dan kata laluan) yang dicipta khas untuk mereka.
-- Lampirkan langganan RM15 pada versi pertama yang dihantar.
+- Lampirkan langganan itu pada versi pertama yang dihantar.
