@@ -333,10 +333,14 @@ Mod korpus: alat web_search dan web_fetch TIDAK tersedia. Gunakan hanya sumber 2
  */
 export const TANYA = {
   // Model percuma OpenRouter (had: 20 permintaan seminit; 50 sehari, atau 1,000 sehari selepas akaun pernah membeli kredit 10 USD).
-  // Dua model sahaja (arahan pemilik, 26 Disember 2026): satu utama dan satu simpanan pada hos lain, dipilih dengan soalan sebenar
+  // Sepuluh model (arahan pemilik, 26 Disember 2026): satu utama dan sembilan simpanan, yang paling baik dahulu mengikut soalan sebenar
   // (aliran kerja "Banding model Tanya AI"). Jika model ditarik balik oleh OpenRouter, jalankan perbandingan itu semula.
   openrouter: {
-    model: ['prime-intellect/intellect-4:free', 'nvidia/nemotron-3.5-super-vl:free'],
+    model: [
+      'prime-intellect/intellect-4:free', 'nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3.5-lightning:free', 'recursive/flint-v1.1:free',
+      'z-ai/glm-5.3:free', 'particle-ai/particle-1:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free',
+      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'liquid/lfm-3-1.7b:free'
+    ],
     badan: e => e === 'none' ? { reasoning: { enabled: false } } : { reasoning: { effort: e } }
   },
   deepseek: {
@@ -363,10 +367,10 @@ export async function tanyaGenerate(env, body) {
   let err;
   for (const [i, [id, model]] of cuba.entries()) {
     // Jangan biarkan pengguna menunggu lebih daripada TANYA_MASA apabila model percuma lambat atau sibuk. Model pertama
-    // (paling laju, biasanya 15 hingga 40 saat) diberi 60 saat jika ada model lain, supaya model seterusnya sempat menjawab.
+    // (paling laju) diberi 45 saat jika ada model lain, supaya model seterusnya sempat menjawab.
     const baki = TANYA_MASA - (Date.now() - mula);
     if (err && baki < 20000) break;
-    const had = Math.min(i === 0 && cuba.length > 1 ? 60000 : 90000, Math.max(baki, 20000));
+    const had = Math.min(i === 0 && cuba.length > 1 ? 45000 : 80000, Math.max(baki, 20000));
     try { return await penyediaGenerate(env, id, body, { model, badan: TANYA[id].badan(effort), maxTokens: 16000, timeout: had }); }
     catch (e) { console.log('tanya', id, model, e && e.status, String(e && e.message || e).slice(0, 200)); err = e; }
   }
