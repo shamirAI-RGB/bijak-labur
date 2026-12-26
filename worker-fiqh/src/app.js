@@ -337,9 +337,10 @@ export const TANYA = {
   // (aliran kerja "Banding model Tanya AI"). Jika model ditarik balik oleh OpenRouter, jalankan perbandingan itu semula.
   openrouter: {
     model: [
-      'prime-intellect/intellect-4:free', 'nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3.5-lightning:free', 'recursive/flint-v1.1:free',
+      'prime-intellect/intellect-4:free', 'nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'nvidia/nemotron-3.5-lightning:free',
       'z-ai/glm-5.3:free', 'particle-ai/particle-1:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free',
-      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'liquid/lfm-3-1.7b:free'
+      // Gagal dalam perbandingan 26 Disember 2026 (tamat masa; jawapan kosong): cubaan terakhir sahaja
+      'recursive/flint-v1.1:free', 'liquid/lfm-3-1.7b:free'
     ],
     badan: e => e === 'none' ? { reasoning: { enabled: false } } : { reasoning: { effort: e } }
   },
