@@ -30,23 +30,36 @@
 
   // Kemaskan tanda Uthmani supaya terletak betul tanpa bergantung pada ciri khas fon
   // (Safari/iPhone tidak menjalankan semua peraturan Amiri Quran, lalu tanda bertindih).
-  // - Tanwin bertingkat: Tanzil menulis tanwin + mim kecil (U+06ED), Quran.com menulis
-  //   U+0657/065E/0656. Kedua-duanya ditukar ke kod Unicode rasmi U+08F0-08F2.
-  // - Iqlab (tanwin sebelum ب): satu baris + mim kecil, seperti Mushaf Madinah.
+  // - Tanwin bertingkat: Tanzil menulis fathah/dammah + U+06ED dan kasrah + U+06E2; teks KFGQPC
+  //   di Quran.com menulis U+0657/065E/0656. Semuanya ditukar ke kod Unicode rasmi U+08F0-08F2.
+  // - Iqlab (fathah/dammah + U+06E2, kasrah + U+06ED): satu baris + mim kecil, seperti Mushaf Madinah,
+  //   termasuk di hujung ayat apabila ayat berikutnya bermula dengan ب (cth. 37:11).
   // - Tanda waqaf (ۖ ۗ ۚ ج ...) dilekatkan pada huruf akhir kalimah sebelumnya. Sebelum
   //   ini ia berdiri di atas ruang kosong, terapung dan boleh jatuh ke awal baris baharu.
-  // - Alif kecil (ٰ) tidak lagi ditindih baris atas; alif kecil + mad diletak atas tatwil
-  //   (هَـٰٓؤُلَآءِ, ٱلۡمَلَـٰٓئِكَةِ) supaya tidak bertimbun pada satu huruf.
+  // - Alif kecil (ٰ) selepas huruf bersambung diletak atas tatwil seperti teks Tanzil, supaya
+  //   tidak bertindih dengan baris atas. Fathah tidak dibuang: ia ada dalam Tanzil dan Mushaf Madinah.
+  // - BETUL: kesilapan teks api.alquran.cloud yang disahkan dengan Tanzil dan KFGQPC.
   const OPEN = { '\u064B': '\u08F0', '\u064C': '\u08F1', '\u064D': '\u08F2', '\u0657': '\u08F0', '\u065E': '\u08F1', '\u0656': '\u08F2' };
-  const IQLAB = { '\u064B': '\u064E\u06E2', '\u064C': '\u064F\u06E2', '\u064D': '\u0650\u06ED' };
+  const IQLAB = { '\u064B': '\u064E', '\u064C': '\u064F', '\u064D': '\u0650' };
+  const BETUL = [
+    [/\u0635\u064E\u0649\u0670\u062D/g, '\u0635\u064E\u0670\u062D'],                                      // 12:39, 12:41: ى berlebihan
+    [/(\u0628\u064E\u0639\u0652\u062F\u064E)(\u0645\u064E\u0627)(?=\s)/g, '$1 $2'],                            // 2:181, 8:6, 13:37: dua kalimah
+    [/\u06E6(?=[\u0645\u0646\u0650\u0651])/g, '\u0640\u06E7']                                          // 38 kalimah, cth. 2:124: ya kecil di atas, huruf bersambung
+  ];
   const JOIN = '\u0628\u062A-\u062E\u0633-\u063A\u0641-\u0647\u064A\u0626';
-  const tidy = t => String(t || '')
-    .replace(/([\u064B-\u064D])[\u06E2\u06ED](?=[\u0627\u0649\u06DF\u06E5\u06E6]*\s*(?:[\u06D6-\u06DB]\s*)?\u0628)/g, (m, h) => IQLAB[h])
-    .replace(/([\u064B-\u064D])\u06ED/g, (m, h) => OPEN[h])
+  const tidy = t => BETUL.reduce((s, [a, b]) => s.replace(a, b), String(t || ''))
+    .replace(/([\u064B\u064C])(?=\u06E2)|\u064D(?=\u06ED)/g, h => IQLAB[h])
+    .replace(/([\u064B\u064C])\u06ED|\u064D\u06E2/g, m => OPEN[m[0]])
     .replace(/[\u0657\u065E\u0656]/g, c => OPEN[c])
     .replace(/\s+(?=[\u06D6-\u06DB])/g, '')
-    .replace(new RegExp(`([${JOIN}]\u064E)(\u0670\u0653)`, 'g'), '$1\u0640$2')
-    .replace(/\u064E(?=\u0670)/g, '');
+    .replace(new RegExp(`([${JOIN}\u0640][\u0651\u0654]?\u064E)(?=\u0670)`, 'g'), '$1\u0640');
+  // text_uthmani Quran.com tidak membezakan tanwin bertingkat; bentuknya diambil mengikut turutan
+  // daripada teks KFGQPC (text_qpc_hafs) ayat yang sama.
+  function tanwin(u, q) {
+    const U = /[\u064B-\u064D](?![\u06E2\u06ED])/g, Q = String(q || '').match(/[\u064B-\u064D\u0656\u0657\u065E]/g) || [];
+    let i = 0;
+    return (String(u || '').match(U) || []).length === Q.length ? String(u || '').replace(U, h => { const b = Q[i++]; return OPEN[b] === OPEN[h] ? (b === h ? h : OPEN[h]) : h; }) : u;
+  }
 
   // Bismillah hanya dipaparkan sebagai kepala surah (tengah atas), bukan dalam ayat 1,
   // kecuali Al-Fatihah (Bismillah ialah ayat 1) dan At-Taubah (tiada Bismillah).
@@ -95,17 +108,17 @@
   async function qcVerses(path) {
     const out = [];
     for (let page = 1; page < 20; page++) {
-      const j = await get(`${QC}/verses/${path}?translations=${QC_MS}&fields=text_uthmani&per_page=50&page=${page}`);
+      const j = await get(`${QC}/verses/${path}?translations=${QC_MS}&fields=text_uthmani,text_qpc_hafs&per_page=50&page=${page}`);
       out.push(...j.verses);
       if (!j.pagination || !j.pagination.next_page) break;
     }
     return out;
   }
   const aqAyahs = (n, ar, ms) => ar.ayahs.map((a, i) => ({ k: a.numberInSurah, g: a.number, ar: strip(a.text), ms: ms.ayahs[i] ? ms.ayahs[i].text : '' }));
-  // Kunci "s2-" supaya surah lama dalam storan (dengan Bismillah dalam ayat 1) dibaca semula
-  const surah = n => once('s' + n, async () => (await kept('s2-' + n, () => first(
+  // Kunci "s3-" supaya surah lama dalam storan (tanpa bentuk tanwin KFGQPC) dibaca semula
+  const surah = n => once('s' + n, async () => (await kept('s3-' + n, () => first(
     async () => { const [ar, ms] = await aq(`/surah/${n}/editions/quran-uthmani,ms.basmeih`); return aqAyahs(n, ar, ms); },
-    async () => (await qcVerses(`by_chapter/${n}`)).map(v => ({ k: v.verse_number, g: v.id, ar: v.text_uthmani, ms: cleanTr(v.translations && v.translations[0] && v.translations[0].text) })),
+    async () => (await qcVerses(`by_chapter/${n}`)).map(v => ({ k: v.verse_number, g: v.id, ar: tanwin(v.text_uthmani, v.text_qpc_hafs), ms: cleanTr(v.translations && v.translations[0] && v.translations[0].text) })),
     // Sandaran ketiga: dua permintaan kecil berasingan ke alquran.cloud
     async () => { const [ar, ms] = await Promise.all([aq(`/surah/${n}/quran-uthmani`), aq(`/surah/${n}/ms.basmeih`)]); return aqAyahs(n, ar, ms); }
   ))()).map(a => { const d = dropBasmalah(n, a); return { ...d, ar: tidy(d.ar) }; }));
@@ -119,9 +132,9 @@
       return { ar: tidy(d.ar), ms: d.ms, surah: nama(ar.surah.number, ar.surah.englishName), s: ar.surah.number, a: ar.numberInSurah };
     },
     async () => {
-      const v = (await get(`${QC}/verses/by_key/${ref}?translations=${QC_MS}&fields=text_uthmani`)).verse;
+      const v = (await get(`${QC}/verses/by_key/${ref}?translations=${QC_MS}&fields=text_uthmani,text_qpc_hafs`)).verse;
       const [s, a] = v.verse_key.split(':').map(Number);
-      return { ar: tidy(v.text_uthmani), ms: cleanTr(v.translations && v.translations[0] && v.translations[0].text), surah: nama(s), s, a };
+      return { ar: tidy(tanwin(v.text_uthmani, v.text_qpc_hafs)), ms: cleanTr(v.translations && v.translations[0] && v.translations[0].text), surah: nama(s), s, a };
     }
   ));
 
@@ -154,7 +167,7 @@
     el.dataset.ayat = ref;
     el.innerHTML = `<p class="ref">${esc(rujuk)}</p>`;
     try {
-      const [d] = await kept('ayat-' + ref, async () => [await ayah(ref)])();
+      const [d] = await kept('ayat2-' + ref, async () => [await ayah(ref)])();
       if (el.dataset.ayat !== ref) return;
       el.innerHTML = `<p class="ar" lang="ar" dir="rtl">${esc(d.ar)}</p><p class="tr">${esc(d.ms)}</p><p class="ref">${esc(rujuk)} · Tafsir Pimpinan Ar-Rahman</p>${pautan}`;
     } catch { if (el.dataset.ayat === ref) el.innerHTML = `<p class="ref">${esc(rujuk)}</p><p class="muted small">Teks ayat memerlukan internet kali pertama.</p>${pautan}`; }
