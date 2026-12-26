@@ -31,6 +31,30 @@
   .solat-hero.sky { min-height: 500px; }
 }
 .sky-body { position: relative; }
+/* Bulan: naik di kiri, melintas di belakang menara dan kubah, turun di kanan. Topeng langit sejajar dengan gambar, jadi
+   masjid sentiasa di hadapan bulan. Hanya transform dianimasikan, dan lapisan gelap kekal di atasnya supaya teks jelas. */
+.bulan { --topeng: url(../images/langit/topeng.webp); --saiz: 34px; --rendah: 40%; --puncak: 9%; display: none; position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  -webkit-mask: var(--topeng) 78% 58% / cover no-repeat; mask: var(--topeng) 78% 58% / cover no-repeat; }
+.sky[data-sky="night"] .bulan, .sky[data-sky="dawn"] .bulan, .sky[data-sky="dusk"] .bulan { display: block; }
+.sky[data-sky="dawn"] .bulan, .sky[data-sky="dusk"] .bulan { opacity: .8; }
+.bulan i, .bulan b { position: absolute; inset: 0; display: block; }
+.bulan i { animation: bulan-x 80s linear -14s infinite; }
+.bulan b { animation: bulan-y 80s -14s infinite; }
+.bulan b::before { content: ""; position: absolute; left: 0; top: 0; width: var(--saiz); height: var(--saiz); border-radius: 50%; background: url(../images/langit/bulan.webp) center / 100% 100% no-repeat;
+  box-shadow: 0 0 14px 3px rgba(255, 244, 214, .42), 0 0 56px 20px rgba(196, 214, 255, .2); }
+/* Halaman Solat: laluan di antara butang zon dan teks, supaya bulan tidak melintas di belakang tulisan */
+.solat-hero .bulan { --rendah: 15%; --puncak: 12%; }
+@keyframes bulan-x { from { transform: translateX(-12%); } to { transform: translateX(104%); } }
+@keyframes bulan-y {
+  0% { transform: translateY(var(--rendah)); animation-timing-function: cubic-bezier(.33, .55, .67, 1); }
+  50% { transform: translateY(var(--puncak)); animation-timing-function: cubic-bezier(.33, 0, .67, .45); }
+  100% { transform: translateY(var(--rendah)); }
+}
+@media (max-width: 719px) {
+  .bulan { --topeng: url(../images/langit/topeng-t.webp); --saiz: 30px; --rendah: 46%; --puncak: 27.5%; -webkit-mask-position: 50% 100%; mask-position: 50% 100%; }
+  .solat-hero .bulan { --saiz: 26px; --rendah: 13.5%; --puncak: 11%; }
+}
+@media (prefers-reduced-motion: reduce) { .bulan i, .bulan b { animation-play-state: paused; } }
 .sky .num { text-shadow: 0 1px 12px rgba(0, 0, 0, .18); }
 
 /* Kad solat di halaman utama */
