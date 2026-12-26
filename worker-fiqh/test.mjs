@@ -284,7 +284,8 @@ assert.equal(d.penyedia, 'claude');
   sent = [];
   d = await (await call({ q: 'Apakah hukum forex runcit menurut fatwa semasa?' }, 'https://bijaklabur.my', { ...oenv, ...env, TANYA_AI: 'openrouter' })).json();
   assert.equal(d.status, 'jawab'); assert.deepEqual(sent.map(x => x.b.model), [m1]);
-  assert.equal(TANYA.openrouter.model.length, 2, 'Satu model utama dan satu simpanan');
+  assert.equal(TANYA.openrouter.model.length, 10, 'Satu model utama dan sembilan simpanan');
+  assert.equal(new Set(TANYA.openrouter.model).size, 10); assert.ok(TANYA.openrouter.model.every(m => m.endsWith(':free')), 'Model percuma sahaja');
 
   // Model pertama dihadkan, model kedua ditarik balik atau hanya untuk app tertentu, model ketiga menjawab
   const tiga = { ...oenv, TANYA_OPENROUTER_MODEL: 'a/satu:free,b/dua:free,c/tiga:free' };
@@ -361,7 +362,7 @@ assert.equal(d.penyedia, 'claude');
   d = await (await call({ q: 'Hukum emas digital menurut fatwa kebangsaan?' }, 'https://bijaklabur.my', tiga)).json();
   await call({ q: 'Hukum emas digital menurut fatwa negeri?' }, 'https://bijaklabur.my', { ...oenv, TANYA_OPENROUTER_MODEL: 'c/tiga:free' });
   AbortSignal.timeout = tamat;
-  assert.equal(d.status, 'jawab'); assert.deepEqual(masa, [60000, 90000, 90000, 90000]);
+  assert.equal(d.status, 'jawab'); assert.deepEqual(masa, [45000, 80000, 80000, 80000]);
 
   // Istilah carian daripada penghala percuma (bukan model Tanya AI dan bukan Gemini), supaya had harian model Tanya AI
   // digunakan untuk jawapan sahaja
