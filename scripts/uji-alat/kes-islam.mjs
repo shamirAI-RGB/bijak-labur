@@ -573,7 +573,7 @@ const KES = [
     await t.ada('#inspire .in-ayat .ref', /^Surah .+, ayat \d+ · Tafsir Pimpinan Ar-Rahman$/);
     await t.ada('#inspire .in-ayat .ar', /\S/); await t.ada('#inspire .in-ayat .tr', /\S/);
     pastikan(/^#ibadah\/quran\/\d+\/\d+$/.test(await page.$eval('#inspire a', a => a.getAttribute('href'))), 'Pautan ayat');
-    await page.evaluate(() => Object.keys(localStorage).filter(k => /ayat-/.test(k)).forEach(k => localStorage.removeItem(k)));
+    await page.evaluate(() => Object.keys(localStorage).filter(k => /ayat2?-/.test(k)).forEach(k => localStorage.removeItem(k)));
     await blok(page, /api\.alquran\.cloud|api\.quran\.com|cdn\.jsdelivr\.net/);
     await page.reload();
     await t.ada('#inspire .in-ayat', /^Surah .+, ayat \d+\s*Teks ayat memerlukan internet/);
