@@ -149,7 +149,8 @@ async function claim(req, env) {
   if (rec.data.by && rec.data.by !== who.uid) return { status: 403, data: { error: 'Bil ini dicipta oleh akaun lain. Log masuk dengan akaun yang membuat pembayaran.' } };
   const { plan, period, sen } = rec.data;
   if (!ownKey(PERIODS, period)) return { status: 400, data: { error: 'Rekod bil tidak sah.' } };
-  const tx = await toyyib(env, 'getBillTransactions', { billCode: code });
+  // Tanpa userSecretKey, ToyyibPay memulangkan billEmail kosong dan pembeli yang sudah membayar akan ditolak
+  const tx = await toyyib(env, 'getBillTransactions', { billCode: code, userSecretKey: env.TOYYIBPAY_SECRET });
   const list = Array.isArray(tx) ? tx : [];
   const paid = list.find(t => String(t.billpaymentStatus) === '1');
   if (!paid) {
