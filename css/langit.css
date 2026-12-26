@@ -154,7 +154,7 @@
 .inspire { background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 9%, var(--surface)), var(--surface) 60%); }
 .inspire .eyebrow { display: flex; align-items: center; gap: 6px; color: var(--gold); }
 .inspire .eyebrow .ic { width: 15px; height: 15px; }
-.inspire .ar { font-family: "Amiri", "Scheherazade New", "Noto Naskh Arabic", "Geeza Pro", "Traditional Arabic", serif; font-size: 1.45rem; line-height: 2; direction: rtl; text-align: right; margin: 6px 0 8px; color: var(--text); }
+.inspire .ar { font-family: var(--ar-font); font-size: 1.45rem; line-height: 2; direction: rtl; text-align: right; margin: 6px 0 8px; color: var(--text); }
 .inspire .tr { font-size: .95rem; margin: 0 0 6px; }
 .inspire .ref { font-size: .78rem; color: var(--muted); margin: 0; }
 
