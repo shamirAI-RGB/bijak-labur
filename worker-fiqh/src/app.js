@@ -4,7 +4,7 @@
  * POST /tanya  { q }  -> { status, ringkasan, huraian[], mazhab[4], khilaf, nasihat, sumber[] }
  * GET  /             -> { ok, ai }
  *
- * AI (Claude jika ANTHROPIC_API_KEY ditetapkan, jika tidak model percuma OpenRouter (lihat TANYA di bawah), dan jika tiada
+ * AI (Claude jika ANTHROPIC_API_KEY ditetapkan dan TANYA_AI membenarkannya, jika tidak model percuma OpenRouter (lihat TANYA di bawah), dan jika tiada
  * kunci OpenRouter, Gemini percuma) hanya boleh menjawab dengan rujukan:
  *  1. Korpus rujukan Fiqh Ar-Rushd yang telah disemak (js/fiqh-data.js).
  *  2. Halaman yang benar-benar dibuka semasa soalan itu dijawab, dari senarai domain yang dibenarkan sahaja
@@ -324,6 +324,7 @@ Mod korpus: alat web_search dan web_fetch TIDAK tersedia. Gunakan hanya sumber 2
 /*
  * Model mod korpus untuk Tanya AI (arahan pemilik, 12 Oktober 2026: bukan Gemini percuma, tetapi model percuma yang bagus).
  * TANYA_AI ([vars], pilihan) = penyedia penghala yang dicuba mengikut susunan; lalai "openrouter,deepseek".
+ * Claude hanya digunakan jika TANYA_AI tidak ditetapkan atau mengandungi "claude" (cth. "claude,openrouter").
  * Penyedia tanpa kunci dilangkau, jadi DeepSeek (berbayar) hanya digunakan jika DEEPSEEK_API_KEY ditetapkan.
  * Setiap penyedia mencuba model Tanya AI-nya mengikut susunan (TANYA di bawah, atau TANYA_<ID>_MODEL dengan beberapa
  * model dipisahkan koma). Jika semuanya gagal, pengguna diminta mencuba lagi; Gemini tidak digunakan.
@@ -332,10 +333,18 @@ Mod korpus: alat web_search dan web_fetch TIDAK tersedia. Gunakan hanya sumber 2
  */
 export const TANYA = {
   // Model percuma OpenRouter (had: 20 permintaan seminit; 50 sehari, atau 1,000 sehari selepas akaun pernah membeli kredit 10 USD).
-  // Susunan mengikut perbandingan dengan soalan sebenar (diag-tanya.mjs, 13 Oktober 2026): paling laju dahulu, kemudian
-  // model pada hos lain (model pada hos yang sama cenderung sibuk serentak), kemudian model yang paling banyak sumber.
+  // Sepuluh model (arahan pemilik, 26 Disember 2026): satu utama dan sembilan simpanan, yang paling baik dahulu mengikut soalan sebenar
+  // (aliran kerja "Banding model Tanya AI"). Jika model ditarik balik oleh OpenRouter, jalankan perbandingan itu semula.
+  // Model kedua ialah versi berbayar model utama: digunakan hanya apabila versi percuma gagal, dan dilangkau (ralat 402) jika akaun
+  // OpenRouter tiada kredit. Korpus yang sama untuk setiap soalan kekal di hadapan input supaya dikira pada harga cache.
   openrouter: {
-    model: ['nvidia/nemotron-3-super-120b-a12b:free', 'apodex/apodex-1.1-mini:free', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free'],
+    model: [
+      'prime-intellect/intellect-4:free', 'prime-intellect/intellect-4',
+      'nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'nvidia/nemotron-3.5-lightning:free',
+      'z-ai/glm-5.3:free', 'particle-ai/particle-1:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free',
+      // Gagal dalam perbandingan 26 Disember 2026 (tamat masa): cubaan terakhir sahaja
+      'recursive/flint-v1.1:free'
+    ],
     badan: e => e === 'none' ? { reasoning: { enabled: false } } : { reasoning: { effort: e } }
   },
   deepseek: {
@@ -351,7 +360,9 @@ const tanyaModel = (env, id) => {
   const v = env[`TANYA_${id.toUpperCase()}_MODEL`];
   return v ? String(v).split(',').map(s => s.trim()).filter(Boolean) : TANYA[id].model;
 };
-const provider = env => env.ANTHROPIC_API_KEY ? 'claude' : tanyaRantai(env)[0] || (aiSedia(env) ? 'gemini' : '');
+// Jika TANYA_AI ditetapkan tanpa "claude", Claude tidak dicuba walaupun kuncinya ada
+const guna = env => !env.TANYA_AI || /\bclaude\b/i.test(env.TANYA_AI);
+const provider = env => env.ANTHROPIC_API_KEY && guna(env) ? 'claude' : tanyaRantai(env)[0] || (aiSedia(env) ? 'gemini' : '');
 
 /** Jawapan Tanya AI daripada rantaian penyedia dan model Tanya AI. Ralat terakhir dilontar jika semuanya gagal. */
 export async function tanyaGenerate(env, body) {
@@ -360,10 +371,10 @@ export async function tanyaGenerate(env, body) {
   let err;
   for (const [i, [id, model]] of cuba.entries()) {
     // Jangan biarkan pengguna menunggu lebih daripada TANYA_MASA apabila model percuma lambat atau sibuk. Model pertama
-    // (paling laju, biasanya 15 hingga 40 saat) diberi 60 saat jika ada model lain, supaya model seterusnya sempat menjawab.
+    // (paling laju) diberi 45 saat jika ada model lain, supaya model seterusnya sempat menjawab.
     const baki = TANYA_MASA - (Date.now() - mula);
     if (err && baki < 20000) break;
-    const had = Math.min(i === 0 && cuba.length > 1 ? 60000 : 90000, Math.max(baki, 20000));
+    const had = Math.min(i === 0 && cuba.length > 1 ? 45000 : 80000, Math.max(baki, 20000));
     try { return await penyediaGenerate(env, id, body, { model, badan: TANYA[id].badan(effort), maxTokens: 16000, timeout: had }); }
     catch (e) { console.log('tanya', id, model, e && e.status, String(e && e.message || e).slice(0, 200)); err = e; }
   }
@@ -454,7 +465,8 @@ export async function kataKunci(env, q) {
 }
 
 /*
- * Claude diutamakan jika kuncinya ada (arahan pemilik, 24 Oktober 2026: "utamakan claude"):
+ * Claude diutamakan jika kuncinya ada dan TANYA_AI membenarkannya (arahan pemilik, 24 Oktober 2026: "utamakan claude";
+ * 26 Disember 2026: model percuma sahaja buat masa ini, lihat TANYA_AI dalam wrangler.toml):
  *  1. Claude dengan alat web (Shamela, laman Mufti).
  *  2. Jika gagal (sibuk, had token seminit, ralat sambungan), Claude sekali lagi dalam mod korpus: tanpa alat web,
  *     satu panggilan, korpus dalam cache segera, jadi jauh lebih ringan dan jarang dihadkan.
