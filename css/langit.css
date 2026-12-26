@@ -1,52 +1,70 @@
 /* Ar-Rushd: langit waktu solat, kiblat, rekod solat dan kemasan navigasi */
 
-/* Langit mengikut waktu: warna berubah dari Subuh hingga Isyak */
+/* Langit mengikut waktu: gambar masjid di gurun, cahayanya berubah dari Subuh hingga Isyak.
+   --s1 ialah warna langit di bahagian atas gambar, supaya kad yang tinggi bersambung tanpa garisan. */
 .sky {
-  --s1: #1d5aa0; --s2: #3d86c6; --s3: #86bde3;
-  --orb: #fff6d8; --orb-glow: rgba(255, 236, 170, .55); --orb-x: 88%; --orb-y: 34%; --orb-size: 38px;
-  --hill1: rgba(9, 52, 43, .38); --hill2: rgba(7, 42, 35, .62); --hill3: #08281f;
-  --stars: 0;
+  --s1: #2a2530; --s2: #6b4a3a; --foto: none; --gelap: .3;
   position: relative; isolation: isolate; overflow: hidden; color: #fff;
-  background: linear-gradient(180deg, var(--s1) 0%, var(--s2) 58%, var(--s3) 100%);
-  transition: background .8s ease;
+  background: linear-gradient(180deg, var(--s1), var(--s2)); text-shadow: 0 1px 10px rgba(0, 0, 0, .45);
 }
-.sky[data-sky="night"]     { --s1: #070b1f; --s2: #121a3d; --s3: #253462; --orb: #f2ecd9; --orb-glow: rgba(242, 236, 217, .28); --orb-x: 12%; --orb-y: 34%; --orb-size: 30px; --stars: 1; }
-.sky[data-sky="dawn"]      { --s1: #182452; --s2: #5a4c8a; --s3: #e0957a; --orb: #ffd9a8; --orb-glow: rgba(255, 190, 140, .55); --orb-x: 12%; --orb-y: 86%; --stars: .35; }
-.sky[data-sky="morning"]   { --s1: #1f5c9f; --s2: #4a91cc; --s3: #a6d0ea; --orb-x: 12%; --orb-y: 40%; }
-.sky[data-sky="day"]       { --s1: #164f93; --s2: #2f7fc4; --s3: #78b6e2; --orb-x: 88%; --orb-y: 30%; }
-.sky[data-sky="afternoon"] { --s1: #23508a; --s2: #6f8fb0; --s3: #e5b673; --orb: #fff1c9; --orb-glow: rgba(255, 210, 130, .55); --orb-x: 88%; --orb-y: 52%; }
-.sky[data-sky="dusk"]      { --s1: #1c1840; --s2: #6c3767; --s3: #e47157; --orb: #ffc38a; --orb-glow: rgba(255, 140, 90, .5); --orb-x: 88%; --orb-y: 86%; --stars: .5; }
-.sky-stars, .sky-orb, .skyline { position: absolute; pointer-events: none; z-index: -1; }
-.sky-stars {
-  inset: 0; opacity: var(--stars); transition: opacity .8s;
-  background-image:
-    radial-gradient(1.2px 1.2px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 28% 42%, #fff 50%, transparent 51%),
-    radial-gradient(1.4px 1.4px at 44% 12%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 61% 30%, #fff 50%, transparent 51%),
-    radial-gradient(1.2px 1.2px at 78% 10%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 90% 36%, #fff 50%, transparent 51%),
-    radial-gradient(1px 1px at 8% 52%, #fff 50%, transparent 51%), radial-gradient(1.3px 1.3px at 36% 26%, #fff 50%, transparent 51%),
-    radial-gradient(1px 1px at 70% 50%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 54% 56%, rgba(255,255,255,.7) 50%, transparent 51%);
+.sky[data-sky="night"]     { --s1: #040d1c; --s2: #121a2c; --foto: url(../images/langit/night.webp); --gelap: .1; }
+.sky[data-sky="dawn"]      { --s1: #1d2e5a; --s2: #2a2c44; --foto: url(../images/langit/dawn.webp); --gelap: .12; }
+.sky[data-sky="morning"]   { --s1: #94acc6; --s2: #8a725c; --foto: url(../images/langit/morning.webp); --gelap: .46; }
+.sky[data-sky="day"]       { --s1: #b0b6b5; --s2: #9a8468; --foto: url(../images/langit/day.webp); --gelap: .52; }
+.sky[data-sky="afternoon"] { --s1: #a18771; --s2: #8a5a2c; --foto: url(../images/langit/afternoon.webp); --gelap: .42; }
+.sky[data-sky="dusk"]      { --s1: #3d2239; --s2: #5a2a22; --foto: url(../images/langit/dusk.webp); --gelap: .14; }
+.sky::before, .sky::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.sky::before { background: var(--foto) 78% 58% / cover no-repeat; }
+/* Lapisan gelap di belakang teks sahaja; masjid dan pasir dibiarkan penuh kontras */
+.sky::after { background: linear-gradient(180deg, rgba(14, 10, 8, calc(var(--gelap) + .1)), rgba(14, 10, 8, var(--gelap)) 45%, rgba(14, 10, 8, .05) 75%); }
+/* Telefon: gambar menegak skala besar, teks di langit dan masjid di bawahnya */
+@media (max-width: 719px) {
+  .sky[data-sky="night"]     { --foto: url(../images/langit/night-t.webp); }
+  .sky[data-sky="dawn"]      { --foto: url(../images/langit/dawn-t.webp); }
+  .sky[data-sky="morning"]   { --foto: url(../images/langit/morning-t.webp); }
+  .sky[data-sky="day"]       { --foto: url(../images/langit/day-t.webp); }
+  .sky[data-sky="afternoon"] { --foto: url(../images/langit/afternoon-t.webp); }
+  .sky[data-sky="dusk"]      { --foto: url(../images/langit/dusk-t.webp); }
+  .sky::before { background-position: 50% 100%; }
+  .prayer-card.sky .sky-body { display: flex; flex-direction: column; min-height: 400px; }
+  .prayer-card.sky .pc-row { margin-top: auto; }
+  .solat-hero.sky { min-height: 500px; }
 }
-.sky-orb {
-  width: var(--orb-size); height: var(--orb-size); border-radius: 50%; left: var(--orb-x); top: var(--orb-y);
-  transform: translate(-50%, -50%); background: var(--orb);
-  box-shadow: 0 0 0 10px color-mix(in srgb, var(--orb-glow) 40%, transparent), 0 0 60px 26px var(--orb-glow);
-  transition: left 1s ease, top 1s ease, background .8s;
-}
-.sky[data-sky="night"] .sky-orb { box-shadow: inset -9px -4px 0 0 #c9c2ad, 0 0 40px 10px var(--orb-glow); }
-.skyline { left: 0; right: 0; bottom: 0; width: 100%; height: 92px; }
 .sky-body { position: relative; }
+/* Bulan: naik di kiri, melintas di belakang menara dan kubah, turun di kanan. Topeng langit sejajar dengan gambar, jadi
+   masjid sentiasa di hadapan bulan. Hanya transform dianimasikan, dan lapisan gelap kekal di atasnya supaya teks jelas. */
+.bulan { --topeng: url(../images/langit/topeng.webp); --saiz: 34px; --rendah: 40%; --puncak: 9%; display: none; position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  -webkit-mask: var(--topeng) 78% 58% / cover no-repeat; mask: var(--topeng) 78% 58% / cover no-repeat; }
+.sky[data-sky="night"] .bulan, .sky[data-sky="dawn"] .bulan, .sky[data-sky="dusk"] .bulan { display: block; }
+.sky[data-sky="dawn"] .bulan, .sky[data-sky="dusk"] .bulan { opacity: .8; }
+.bulan i, .bulan b { position: absolute; inset: 0; display: block; }
+.bulan i { animation: bulan-x 80s linear -14s infinite; }
+.bulan b { animation: bulan-y 80s -14s infinite; }
+.bulan b::before { content: ""; position: absolute; left: 0; top: 0; width: var(--saiz); height: var(--saiz); border-radius: 50%; background: url(../images/langit/bulan.webp) center / 100% 100% no-repeat;
+  box-shadow: 0 0 14px 3px rgba(255, 244, 214, .42), 0 0 56px 20px rgba(196, 214, 255, .2); }
+/* Halaman Solat: laluan di antara butang zon dan teks, supaya bulan tidak melintas di belakang tulisan */
+.solat-hero .bulan { --rendah: 15%; --puncak: 12%; }
+@keyframes bulan-x { from { transform: translateX(-12%); } to { transform: translateX(104%); } }
+@keyframes bulan-y {
+  0% { transform: translateY(var(--rendah)); animation-timing-function: cubic-bezier(.33, .55, .67, 1); }
+  50% { transform: translateY(var(--puncak)); animation-timing-function: cubic-bezier(.33, 0, .67, .45); }
+  100% { transform: translateY(var(--rendah)); }
+}
+@media (max-width: 719px) {
+  .bulan { --topeng: url(../images/langit/topeng-t.webp); --saiz: 30px; --rendah: 46%; --puncak: 27.5%; -webkit-mask-position: 50% 100%; mask-position: 50% 100%; }
+  .solat-hero .bulan { --saiz: 26px; --rendah: 13.5%; --puncak: 11%; }
+}
+@media (prefers-reduced-motion: reduce) { .bulan i, .bulan b { animation-play-state: paused; } }
 .sky .num { text-shadow: 0 1px 12px rgba(0, 0, 0, .18); }
 
 /* Kad solat di halaman utama */
 .prayer-card.sky { color: #fff; padding: 18px 18px 14px; border-radius: 22px; box-shadow: 0 18px 40px -22px rgba(14, 40, 80, .55); }
 .prayer-card.sky .pc-top { opacity: .9; }
-.prayer-card.sky .sky-orb { left: 50%; top: 24%; width: 24px; height: 24px; }
-.prayer-card.sky[data-sky="night"] .sky-orb { box-shadow: inset -6px -3px 0 0 #c9c2ad, 0 0 30px 8px var(--orb-glow); }
 .pc-zone { display: inline-flex; align-items: center; gap: 4px; }
 .pc-zone .ic { width: 14px; height: 14px; }
 .prayer-card.sky .pc-main { margin: 10px 0 22px; }
 .prayer-card.sky .pc-count { color: #fff; font-weight: 600; }
-.prayer-card.sky .pc-row { border-top: 0; padding: 8px 4px; border-radius: 14px; background: rgba(0, 0, 0, .22); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.prayer-card.sky .pc-row { border-top: 0; padding: 8px 4px; border-radius: 14px; background: rgba(12, 9, 7, .55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .prayer-card.sky .pc-row li { opacity: .78; }
 .prayer-card.sky .pc-row li.past { opacity: .5; }
 .prayer-card.sky .pc-row li.next { opacity: 1; color: #ffe2a0; }
@@ -56,6 +74,13 @@
 @media (min-width: 900px) { .solat-layout { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; } }
 .solat-hero { border-radius: 26px; padding: 16px 16px 92px; margin-bottom: 14px; min-height: 330px; box-shadow: 0 22px 50px -28px rgba(14, 40, 80, .6); }
 @media (max-width: 600px) { .solat-hero { margin: 0 -8px 14px; } }
+/* Halaman Solat: tarikh dan zon duduk di atas kubah, jadi lapisan gelap turun lebih rendah */
+.solat-hero.sky::after { background: linear-gradient(180deg, rgba(14, 10, 8, calc(var(--gelap) * .7 + .16)), rgba(14, 10, 8, calc(var(--gelap) * .55 + .36)) 38%, rgba(14, 10, 8, calc(var(--gelap) * .55 + .36)) 50%, rgba(14, 10, 8, .04) 74%); }
+.solat-hero.sky .sh-date, .solat-hero.sky .sh-zone { opacity: 1; }
+@media (min-width: 720px) {
+  .solat-hero.sky::after { background: rgba(14, 10, 8, calc(var(--gelap) * .75 + .24)); }
+  .prayer-card.sky::after { background: linear-gradient(90deg, rgba(14, 10, 8, calc(var(--gelap) + .14)), rgba(14, 10, 8, calc(var(--gelap) * .7)) 55%, rgba(14, 10, 8, calc(var(--gelap) + .1))); }
+}
 .sh-top { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
 .loc-pill {
   position: relative; display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 62%;
@@ -165,7 +190,7 @@
 .tabbar a .ic { width: 22px; height: 22px; margin-top: 2px; }
 .tabbar a.active .ic { stroke-width: 2.2; }
 
-@media (prefers-reduced-motion: reduce) { .sky, .sky-orb, .sky-stars, #qiblaRose, #qiblaNeedle, .sh-track > div { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #qiblaRose, #qiblaNeedle, .sh-track > div { transition: none; } }
 
 /* Carian bandar luar Malaysia */
 .city-dlg { width: min(460px, calc(100vw - 32px)); border: 1px solid var(--border); border-radius: 16px; padding: 20px; background: var(--surface); color: var(--text); }

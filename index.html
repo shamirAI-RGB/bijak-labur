@@ -174,7 +174,6 @@
       <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z"/></symbol>
       <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
       <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
-      <symbol id="langit-bukit" viewBox="0 0 400 90" preserveAspectRatio="xMidYMax slice"><path style="fill:var(--hill1)" d="M0 58c40-14 82-20 128-10 34 7 58 4 92-8 46-16 96-18 180 4v46H0z"/><path style="fill:var(--hill2)" d="M278 44h3v-8a14 14 0 0 1 9-13l3-6 3 6a14 14 0 0 1 9 13v8h3v46h-30zM262 30h5v60h-5zM264.5 24l2 6h-4zM321 34h5v56h-5zM323.5 28l2 6h-4zM240 50h96v40h-96z"/><path style="fill:var(--hill3)" d="M0 74c56-12 104-12 156-4 50 8 96 6 140-4 40-9 76-8 104-2v26H0z"/></symbol>
       <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
       <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.5v15l12-7.5z"/></symbol>
       <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" stroke-linejoin="round"/><path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" stroke-linecap="round"/></symbol>
@@ -283,9 +282,8 @@
   <main id="main" tabindex="-1">
     <!-- UTAMA -->
     <section class="view" id="view-utama" aria-labelledby="greet">
-      <a class="prayer-card sky" data-sky="day" href="#solat" aria-label="Waktu solat seterusnya">
-        <span class="sky-stars" aria-hidden="true"></span><span class="sky-orb" aria-hidden="true"></span>
-        <svg class="skyline" aria-hidden="true"><use href="#langit-bukit"/></svg>
+      <a class="prayer-card sky" href="#solat" aria-label="Waktu solat seterusnya">
+        <span class="bulan" aria-hidden="true"><i><b></b></i></span>
         <div class="sky-body">
           <div class="pc-top"><span>Solat seterusnya</span><span class="pc-zone"><svg class="ic"><use href="#i-pin"/></svg><span id="homeZone">&nbsp;</span></span></div>
           <div class="pc-main">
@@ -563,9 +561,8 @@
       <h1 id="h-solat" class="sr-only">Waktu solat</h1>
       <div class="solat-layout">
         <div class="solat-main">
-          <div class="solat-hero sky" id="solatHero" data-sky="day">
-            <span class="sky-stars" aria-hidden="true"></span><span class="sky-orb" aria-hidden="true"></span>
-            <svg class="skyline" aria-hidden="true"><use href="#langit-bukit"/></svg>
+          <div class="solat-hero sky" id="solatHero">
+            <span class="bulan" aria-hidden="true"><i><b></b></i></span>
             <div class="sky-body">
               <div class="sh-top">
                 <label class="loc-pill">
