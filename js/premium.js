@@ -157,13 +157,14 @@ const Premium = (function () {
       <p class="muted small">${isNative ? 'Harga mengikut kedai app anda dan diperbaharui secara automatik.' : 'Dibayar sekali untuk 30 hari, tiada caj automatik.'}</p></div>`;
   }
 
-  const LEAD = { normal: '', launch: 'Semua bahagian percuma semasa pelancaran. Log masuk untuk bertanya kepada Tanya AI Fiqh.' };
+  // Dalam app, harga RM15 (laman web) tidak dipaparkan: harga app ditetapkan dalam kedai dan boleh berbeza
+  const LEAD = { normal: isNative ? 'Bertanya sebanyak mana yang anda perlukan. Semua bahagian lain Ar-Rushd percuma untuk semua orang.' : '', launch: 'Semua bahagian percuma semasa pelancaran. Log masuk untuk bertanya kepada Tanya AI Fiqh.' };
   function render() {
     const p = api.plan, open = salesOpen() || !!p, free = launchFree();
     $$('[data-premium-entry]').forEach(el => el.classList.toggle('hidden', !open));
     const lead = $('#view-premium .lead'), sub = $('[data-premium-sub]');
     if (lead) { LEAD.normal = LEAD.normal || lead.textContent; lead.textContent = free ? LEAD.launch : LEAD.normal; }
-    if (sub) { sub.dataset.normal = sub.dataset.normal || sub.textContent; sub.textContent = free ? 'Percuma semasa pelancaran' : sub.dataset.normal; }
+    if (sub) { sub.dataset.normal = sub.dataset.normal || (isNative ? 'Tanya AI Fiqh tanpa had soalan' : sub.textContent); sub.textContent = free ? 'Percuma semasa pelancaran' : sub.dataset.normal; }
 
     $('#proStatus').innerHTML = statusHTML();
     $('#proStatus').classList.toggle('hidden', !$('#proStatus').innerHTML);
