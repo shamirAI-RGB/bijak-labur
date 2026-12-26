@@ -1079,6 +1079,10 @@ const KES = [
     await t.isi('#fqAsk', 'mkn masa posa sbb terlupa blh ke'); await t.klik('[data-fq-ask]');
     await t.ada('.fq-tawar .fq-bank-baris', /^Hukum makan ketika puasa kerana terlupa/);
     sama(await page.$$eval('.fq-tawar .fq-bank-baris', x => x.length), 1, 'Hanya soalan yang sama keadaannya ditawarkan');
+    // Soalan yang sudah ada jawapannya dalam app ditawarkan bersama, dan dibuka terus tanpa AI
+    await t.isi('#fqAsk', 'mcm mana cara mandi wajib'); await t.klik('[data-fq-ask]');
+    await t.ada('.fq-tawar', /Soalan serupa sudah ada jawapannya[\s\S]*Bagaimana cara mandi wajib\?/);
+    await t.klik('.fq-tawar [data-fq-soal]'); await t.ada('#fqAns .fq-ai-q', /^Bagaimana cara mandi wajib\?$/);
     // Keadaan tidak dinyatakan: tiada tawaran, terus ke Tanya AI (log masuk)
     await t.isi('#fqAsk', 'apa hukum makan ketika puasa di sekolah'); await t.klik('[data-fq-ask]');
     await page.waitForSelector('dialog[open]'); await page.keyboard.press('Escape');
@@ -1141,7 +1145,7 @@ const KES = [
         carian: S.filter(s => !FiqhSoalan.cari(s.q).includes(s)).map(s => s.q),
         luar: ['Apakah hukum vape?', 'Bolehkah pakai jam emas untuk lelaki?', 'hukum main muzik', 'constructor', 'boleh ke'].filter(q => FiqhSoalan.cari(q).length) };
     });
-    pastikan(r.jum >= 80, `Bilangan soalan: ${r.jum}`);
+    pastikan(r.jum >= 180, `Bilangan soalan: ${r.jum}`);
     sama([r.rosak, r.pendua, r.tiada, r.carian], [[], 0, [], []], 'Semakan soalan sedia ada');
     sama(r.luar.filter(q => q !== 'Bolehkah pakai jam emas untuk lelaki?'), [], 'Soalan luar tidak dipadankan');
   } },

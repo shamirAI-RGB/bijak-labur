@@ -333,16 +333,19 @@
   let menyemak = false;
   async function tawarBank(q, box) {
     if (menyemak) return true;
-    if (FiqhPadan.huraikan(q).kata.length < 2) return false;
+    const siap = FiqhSoalan.serupa(q);
+    if (FiqhPadan.huraikan(q).kata.length < 2 && !siap.length) return false;
     menyemak = true; const my = ++seq;
-    try { await Promise.race([FiqhBank.muat(), new Promise((_, x) => setTimeout(x, 4000))]); } catch { return false; } finally { menyemak = false; }
+    // Bank mufti yang gagal dimuat tidak menghalang jawapan sedia ada dalam app
+    let bankSedia = true;
+    try { await Promise.race([FiqhBank.muat(), new Promise((_, x) => setTimeout(x, 4000))]); } catch { bankSedia = false; } finally { menyemak = false; }
     if (my !== seq || !box.isConnected) return true;
-    const L = FiqhBank.tawaran(q).slice(0, 3); if (!L.length) return false;
+    const L = bankSedia ? FiqhBank.tawaran(q).slice(0, 3) : []; if (!L.length && !siap.length) return false;
     box._ans = null;
     box.innerHTML = `<section class="card fq-tawar" aria-labelledby="fqTawarH">
-      <h3 id="fqTawarH" tabindex="-1">Soalan serupa sudah dijawab oleh jabatan mufti</h3>
+      <h3 id="fqTawarH" tabindex="-1">${L.length && !siap.length ? 'Soalan serupa sudah dijawab oleh jabatan mufti' : 'Soalan serupa sudah ada jawapannya'}</h3>
       <p class="muted small">Buka jawapannya terus, tanpa menunggu AI dan tanpa mengurangkan baki soalan anda. Pastikan soalan itu sama dengan keadaan anda.</p>
-      <div class="list">${L.map(FiqhBank.baris).join('')}</div>
+      <div class="list">${siap.map(barisSoalan).join('')}${L.map(FiqhBank.baris).join('')}</div>
       <div class="actions"><button type="button" class="btn sm ghost" data-fq-lanjut="${esc(q)}">${icon('search')}Tetap tanya AI</button></div>
     </section>`;
     $('#fqSerupa').innerHTML = '';

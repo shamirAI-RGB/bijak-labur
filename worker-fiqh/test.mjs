@@ -1447,6 +1447,17 @@ console.log('Semua ujian Tanya AI lulus');
     assert.ok(h.satu / h.n >= satu && h.lima / h.n >= lima && h.tawarBetul / h.n >= tawar, `${set}: ${h.satu} ${h.lima} ${h.tawarBetul} / ${h.n}`);
     assert.deepEqual([h.salah, h.kena], [[], []], `${set}: tiada tawaran yang salah`);
   }
+  // Soalan sedia ada dalam app (FiqhSoalan.serupa): ejaan lain ditawarkan, keadaan yang berbeza tidak
+  const { readFileSync } = await import('node:fs'), { runInNewContext } = await import('node:vm');
+  const FS = runInNewContext(`${readFileSync(new URL('../js/fiqh-soalan.js', import.meta.url), 'utf8').replace(/^if \(typeof module.*$/m, '')}\nFiqhSoalan`, {});
+  const siap = q => Array.from(FS.serupa(q), s => s.q);
+  for (const [q, j] of [['mcm mana cara mandi wajib', 'Bagaimana cara mandi wajib?'], ['trading forex haram ke', 'Apakah hukum trading forex?'], ['tidur batal wuduk tak', 'Adakah tidur membatalkan wuduk?'], ['hukum dropship', 'Apakah hukum dropship?'], ['apa itu riba', 'Apakah maksud riba?'], ['zakat fitrah berapa', 'Berapakah kadar zakat fitrah?'], ['niat puasa ganti bila', 'Bilakah waktu niat puasa qada?']]) assert.equal(siap(q)[0], j, q);
+  for (const q of ['makan sengaja batal puasa', 'hukum tak bayar zakat', 'hukum tak solat jumaat', 'kenapa riba haram', 'berapa rakaat solat jumaat', 'mandi wajib sebelum haid habis', 'mandi wajib tanpa niat', 'sahkah wuduk tanpa niat', 'boleh solat jumaat di rumah', 'isteri wajib bayar zakat fitrah', 'menyentuh kemaluan bayi batal wuduk', 'boleh ke jual emas tanpa serah', 'tidur ketika puasa', 'adakah muntah membatalkan puasa', 'boleh ke']) assert.deepEqual(siap(q), [], q);
+  // Soalan berlabel bank mufti (termasuk perangkapnya): hanya tiga yang memang dijawab oleh soalan sedia ada boleh ditawarkan
+  assert.deepEqual([...DATA.soalan, ...DATA.perangkap].map(([q]) => [q, ...siap(q)]).filter(x => x.length > 1).sort(), [
+    ['beli emas secara ansuran', 'Bolehkah membeli emas secara ansuran?'],
+    ['jamak qasar x bermalam', 'Bolehkah jamak dan qasar jika tidak bermalam?'],
+    ['suami isteri tersentuh batal air sembahyang ke', 'Adakah bersentuh kulit suami isteri membatalkan wuduk?']]);
   assert.ok(DATA.perangkap.some(x => setBagi(x[0]) === 'simpanan'));
   const M = mutasi(); assert.ok(M.length > 250);
   assert.deepEqual(M.filter(([q, no]) => bank.tawaran(q).some(s => +s.id === no)).map(x => x[0]), [], 'satu perkataan penentu yang berbeza menghalang tawaran');
