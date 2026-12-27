@@ -236,3 +236,9 @@ button.fq-soal:first-child { border-top: 0; }
 .fq-bank-isi p { margin: 0 0 .8em; }
 .fq-bank-ruj { margin: 0 0 14px; padding-left: 1.2em; font-size: .92rem; line-height: 1.6; overflow-wrap: anywhere; }
 .fq-bank-ayat .ar { font-family: var(--ar-font); font-size: calc(var(--ar-size) * .82); line-height: 2; text-align: right; }
+
+/* Jawapan dan tawaran tidak terlindung di bawah pengepala selepas skrol */
+#fqAns { scroll-margin-top: calc(72px + env(safe-area-inset-top, 0px)); }
+#fqAns + .fq-ai-rules { margin-top: 18px; }
+#fqSerupa .fq-soal b, #fqSerupa .fq-bank-konteks { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#fqSerupa .fq-bank-konteks { -webkit-line-clamp: 1; }

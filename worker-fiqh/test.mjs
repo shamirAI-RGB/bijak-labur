@@ -1447,6 +1447,57 @@ console.log('Semua ujian Tanya AI lulus');
     assert.ok(h.satu / h.n >= satu && h.lima / h.n >= lima && h.tawarBetul / h.n >= tawar, `${set}: ${h.satu} ${h.lima} ${h.tawarBetul} / ${h.n}`);
     assert.deepEqual([h.salah, h.kena], [[], []], `${set}: tiada tawaran yang salah`);
   }
+  // Soalan sedia ada dalam app (FiqhSoalan.serupa): ejaan lain ditawarkan, keadaan yang berbeza tidak
+  const { readFileSync } = await import('node:fs'), { runInNewContext } = await import('node:vm');
+  const FS = runInNewContext(`${readFileSync(new URL('../js/fiqh-soalan.js', import.meta.url), 'utf8').replace(/^if \(typeof module.*$/m, '')}\nFiqhSoalan`, {});
+  FS.tambah(JSON.parse(readFileSync(new URL('../data/fiqh/soalan-mufti.json', import.meta.url), 'utf8')));
+  const siap = q => Array.from(FS.serupa(q), s => s.q);
+  for (const [q, j] of [['mcm mana cara mandi wajib', 'Bagaimana cara mandi wajib?'], ['trading forex haram ke', 'Apakah hukum trading forex?'], ['tidur batal wuduk tak', 'Adakah tidur membatalkan wuduk?'], ['hukum dropship', 'Apakah hukum dropship?'], ['apa itu riba', 'Apakah maksud riba?'], ['zakat fitrah berapa', 'Berapakah kadar zakat fitrah?'], ['hukum tak bayar zakat', 'Bagaimana jika tidak membayar zakat harta bertahun-tahun?'], ['ketam halal x', 'Halalkah makan ketam?'], ['niat puasa ganti bila', 'Bilakah waktu niat puasa qada?']]) assert.equal(siap(q)[0], j, q);
+  for (const q of ['makan sengaja batal puasa', 'hukum tak solat jumaat', 'kenapa riba haram', 'berapa rakaat solat jumaat', 'mandi wajib sebelum haid habis', 'mandi wajib tanpa niat', 'sahkah wuduk tanpa niat', 'boleh solat jumaat di rumah', 'isteri wajib bayar zakat fitrah', 'menyentuh kemaluan bayi batal wuduk', 'boleh ke jual emas tanpa serah', 'adakah muntah membatalkan puasa', 'boleh ke']) assert.deepEqual(siap(q), [], q);
+  // Soalan berlabel bank mufti (termasuk perangkapnya): hanya yang memang dijawab oleh soalan sedia ada boleh ditawarkan (senarai disemak satu persatu)
+  assert.deepEqual([...DATA.soalan, ...DATA.perangkap].map(([q]) => [q, ...siap(q)]).filter(x => x.length > 1).sort(), [
+    ['adik angkat jd wali nikah', 'Sahkah nikah jika adik angkat menjadi wali?'],
+    ['akaun 3 kwsp kena zakat ke', 'Adakah Akaun Fleksibel (Akaun 3) KWSP wajib dizakatkan?'],
+    ['anak byrkan zakat fitrah mak ayah', 'Bolehkah anak membayar zakat fitrah untuk ibu bapanya?'],
+    ['atok buat akikah utk cucu', 'Bolehkah datuk melakukan akikah untuk cucunya?'],
+    ['baca quran dlm phone tanpa wuduk', 'Bolehkah membaca al-Quran dalam telefon tanpa wuduk?'],
+    ['beli emas secara ansuran', 'Bolehkah membeli emas secara ansuran?'],
+    ['beza darah period dgn istihadah', 'Bagaimana membezakan haid dan istihadah jika darah melebihi 15 hari?'],
+    ['bleach rambut', 'Apakah hukum melunturkan (bleach) warna rambut yang masih hitam?'],
+    ['bnpl buy now pay later haram x', 'Apakah hukum beli sekarang bayar kemudian (BNPL)?'],
+    ['gaji kerja dpt sbb meniru exam', 'Halalkah gaji jika kerja itu diperoleh dengan sijil hasil meniru dalam peperiksaan?'],
+    ['guna ubat mata batal puasa x', 'Adakah ubat titis mata membatalkan puasa?'],
+    ['hibah lari dr faraid', 'Adakah hibah dianggap helah untuk lari daripada faraid?'],
+    ['hukum aqiqah untuk diri sendiri', 'Bolehkah orang dewasa melakukan akikah untuk diri sendiri?'],
+    ['hukum wanita memakai emas', 'Bolehkah wanita memakai jam tangan emas?'],
+    ['hukum wasiat kepada waris', 'Adakah wasiat kepada ahli waris perlu dilaksanakan?'],
+    ['inhaler masa puasa', 'Adakah inhaler asma membatalkan puasa?'],
+    ['isteri bagi zakat kat suami', 'Bolehkah isteri memberi zakat hartanya kepada suami?', 'Bolehkah isteri membayar zakat kepada suaminya yang layak menerima zakat?'],
+    ['jamak qasar x bermalam', 'Bolehkah jamak dan qasar jika tidak bermalam?'],
+    ['kaki perempuan aurat ke', 'Adakah kaki perempuan aurat?'],
+    ['kejut org tidur utk solat', 'Bilakah wajib mengejutkan orang yang tidur untuk solat?'],
+    ['kongsi lembu korban dan akikah', 'Bolehkah seekor lembu dikongsi untuk korban dan akikah?'],
+    ['larian anjuran bank konvensional', 'Bolehkah menyertai acara larian anjuran bank konvensional?'],
+    ['makan emas gold halal x', 'Bolehkah makan emas yang dihias pada makanan (edible gold)?'],
+    ['mcm mana nak tau darah haid ke istihadah', 'Bagaimana membezakan haid dan istihadah jika darah melebihi 15 hari?'],
+    ['minyak wangi ada alkohol', 'Bolehkah memakai minyak wangi yang mengandungi alkohol?'],
+    ['mkn pil tahan period utk puasa penuh', 'Bolehkah wanita makan pil tahan haid untuk puasa penuh Ramadan?'],
+    ['muntah dengan sengaja batal puasa', 'Adakah muntah dengan sengaja membatalkan puasa?'],
+    ['period blh saie tak', 'Sahkah sa\'i jika dilakukan ketika haid?'],
+    ['pil penahan haid masa haji', 'Bolehkah mengambil pil penahan haid ketika haji?'],
+    ['pompuan haid mandikan mayat', 'Bolehkah wanita haid memandikan dan mengkafankan jenazah?'],
+    ['pompuan istihadah blh solat jemaah x', 'Bolehkah wanita istihadah solat berjemaah?'],
+    ['sambut halloween', 'Bolehkah orang Islam menyambut Halloween?'],
+    ['sertu guna sabun', 'Sahkah sertu menggunakan sabun taharah yang sudah tamat tempoh?'],
+    ['sertu tanpa tanah', 'Bagaimana menyertu jika tiada tanah, contohnya ketika bekerja di tengah laut?'],
+    ['solat atas flight', 'Perlukah mengqada solat hormat waktu yang dilakukan dalam kapal terbang?'],
+    ['solat tanpa telekung sah x', 'Sahkah solat wanita yang tidak memakai telekung?'],
+    ['suami isteri tersentuh batal air sembahyang ke', 'Adakah bersentuh kulit suami isteri membatalkan wuduk?'],
+    ['tawaf masa period', 'Sahkah tawaf ketika haid?'],
+    ['tiru dlm exam', 'Halalkah gaji jika kerja itu diperoleh dengan sijil hasil meniru dalam peperiksaan?'],
+    ['ubat titik telinga batal posa tak', 'Adakah ubat titis telinga membatalkan puasa?'],
+    ['zakat kwsp', 'Bilakah wang KWSP perlu dizakatkan?'],
+    ['ziarah kubor hari raya', 'Bolehkah menziarahi kubur pada hari raya?']]);
   assert.ok(DATA.perangkap.some(x => setBagi(x[0]) === 'simpanan'));
   const M = mutasi(); assert.ok(M.length > 250);
   assert.deepEqual(M.filter(([q, no]) => bank.tawaran(q).some(s => +s.id === no)).map(x => x[0]), [], 'satu perkataan penentu yang berbeza menghalang tawaran');
