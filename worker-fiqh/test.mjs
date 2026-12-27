@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import worker, { readJson, NOTA_PDF, kataKunci, verify, collectRetrieved, norm, normUrl, parseAnswer, MODEL, GEMINI_MODEL, GEMINI_FALLBACKS, DOMAINS, TANYA, TANYA_EFFORT } from './src/app.js';
 import { akaunUji, PROJEK } from './uji-akaun.mjs';
-import { HAD_AKAUN, sahLesen } from './src/kuota.js';
+import { HAD_AKAUN, HAD_PREMIUM, Kuota, ambil, lihat, sahLesen } from './src/kuota.js';
 import { BY_ID, CORPUS_TEXT } from './src/corpus.js';
 import { resetAset, ASET_MAKS, MAKS_BALDI } from './src/rujukan.js';
 import { MAZHAB, mazhabKitab, petikSekitar, hadTeks, TEKS_MAKS, PETIK_MAKS, ASET_SOALAN, MODEN, KITAB, MUFTI, DOC, buildIndex, muftiDocs, potong, bahagianPdf, search, expand, pageUrl, pagesText, tokens, cetakan, cetakPdf, assetTag } from './src/rujukan.js';
@@ -169,6 +169,20 @@ assert.equal(r.status, 429);
   const L = { p: 'lengkap', u: 'kira', x: Date.now() / 1000 + 999 };
   assert.equal(await sahLesen(await lesen(L), 'kira', jwk), true);
   for (const [p, u, k] of [[L, 'lain', jwk], [{ ...L, x: 1 }, 'kira', jwk], [{ ...L, p: 'constructor' }, 'kira', jwk], [L, 'kira', undefined], [{ ...L, u: undefined }, undefined, jwk]]) assert.equal(await sahLesen(await lesen(p), u, k), false);
+  // Premium: HAD_PREMIUM soalan sehari; soalan yang gagal dipulangkan; hari baharu bermula semula
+  {
+    const simpan = new Map(), objekKuota = new Kuota({ storage: { get: async k => simpan.get(k), put: async (k, v) => { simpan.set(k, v); } } });
+    const e = { KUOTA: { idFromName: n => n, get: () => ({ fetch: (u, i) => objekKuota.fetch(new Request(u, i)) }) } }, s = { uid: 'p', premium: true, sah: true };
+    assert.deepEqual(await lihat(e, s), { premium: true, had: HAD_PREMIUM, baki: HAD_PREMIUM, sah: true });
+    for (let i = 1; i <= HAD_PREMIUM; i++) assert.equal((await ambil(e, s)).baki, HAD_PREMIUM - i);
+    const lebih = await ambil(e, s);
+    assert.deepEqual([lebih.ok, lebih.status, lebih.kod], [false, 429, 'had-hari']);
+    simpan.get('p').hari = '2000-01-01';
+    const esok = await ambil(e, s);
+    assert.equal(esok.baki, HAD_PREMIUM - 1);
+    await esok.pulang();
+    assert.equal((await lihat(e, s)).baki, HAD_PREMIUM);
+  }
   // Asal asing ditolak
   assert.equal((await baki(h, penuh, 'https://jahat.example'))[0], 403);
   globalThis.fetch = asal;
