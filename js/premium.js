@@ -19,7 +19,7 @@ const Premium = (function () {
   };
   const FOR_SALE = Object.keys(PLANS).filter(k => !PLANS[k].old);
   // Soalan Tanya AI percuma bagi setiap akaun, secara keseluruhan. Dikira oleh pelayan (HAD_AKAUN dalam worker-fiqh/src/kuota.js).
-  const HAD_TANYA = 5;
+  const HAD_TANYA = 3;
   const rmFmt = v => 'RM' + (v % 1 ? v.toFixed(2) : v);
   // Hanya bulanan dijual (RM15, arahan pemilik 22 Dis 2026). Lesen dan langganan tahunan lama masih diiktiraf.
   const PERIOD = { m1: '30 hari' };
@@ -49,7 +49,7 @@ const Premium = (function () {
   // Percuma semasa pelancaran: selagi bayaran belum dibuka (web: ToyyibPay, app: produk kedai),
   // semua alat Premium dibuka untuk semua orang tanpa akaun. Tukar ke false untuk mengunci semula.
   // Premium hanya membuka had Tanya AI Fiqh; alat dan amaran harga percuma untuk semua.
-  // Tanya AI tidak termasuk dalam pelancaran percuma: pelayan memerlukan log masuk dan mengira 5 soalan bagi setiap akaun.
+  // Tanya AI tidak termasuk dalam pelancaran percuma: pelayan memerlukan log masuk dan mengira 3 soalan bagi setiap akaun.
   const LAUNCH_FREE = true;
   const launchFree = () => LAUNCH_FREE && (isNative ? Object.keys(products).length === 0 : !PAY_API);
   const now = () => Date.now() / 1000;

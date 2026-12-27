@@ -7,7 +7,7 @@
  * Kiraan dibuat di pelayan supaya memadam data pelayar atau menukar peranti tidak memulangkan soalan percuma.
  * Satu Durable Object (SQLite, pelan percuma) bagi setiap akaun; hanya nombor kiraan disimpan, bukan soalan.
  */
-export const HAD_AKAUN = 5;
+export const HAD_AKAUN = 3;
 export const HAD_PREMIUM = 20;
 const hariIni = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
 
