@@ -413,8 +413,17 @@ if (cache.lengkap !== LENGKAP) {
   }
   cache.lengkap = LENGKAP;
 }
-// Halaman kitab ini pendek (satu hadis), jadi kitab syarahnya juga mengandungi teks penuh setiap halaman: hanya cetakan matan digunakan
-const SYARAH = { bulugh: /شرح|سبل السلام|توضيح|منحة|فتح|فقه|نيل|إعلام|اعلام|إبانة|تخريج|مختصر|ملخص|الإفهام|تقريب|البدر|مسك|shar[ah]|subul/i };
+// Karya lain yang memuatkan teks matan (syarah, hasyiah, jadual ringkasan) lulus padanan teks, tetapi muka suratnya bukan muka surat
+// kitab ini. Bagi kitab matan, hanya cetakan kitab itu sendiri digunakan (disemak pada tajuk item).
+const SYARAH = {
+  bulugh: /شرح|سبل السلام|توضيح|منحة|فتح|فقه|نيل|إعلام|اعلام|إبانة|تخريج|مختصر|ملخص|الإفهام|تقريب|البدر|مسك|shar[ah]|subul/i,
+  abisyuja: /شرح|شروح|حاشية|كفاية|التذهيب|تقريب متن/,
+  minhaj: /شرح|اصطلاح|سراج|حاشية|مغني|تحفة|نهاية/,
+  nuridah: /شرح|شروحات|حاشية|مراقي|سبيل/,
+  khalil: /شرح|حاشية|مواهب|جواهر/,
+  risalah: /شرح|حاشية|الفواكه|الثمر|كفاية/,
+  bidayah: /الجداول/
+};
 const simpan = async () => { await mkdir(CACHE, { recursive: true }); await writeFile(join(CACHE, 'cetakan.json'), JSON.stringify(cache)); };
 await mkdir(TMP, { recursive: true });
 await summary('### PDF cetakan kitab (padanan OCR)\n\n| Kitab | Penerbit | Edisi | PDF | Halaman Shamela dipetakan | Bergambar |\n|---|---|---|---|---|---|');
