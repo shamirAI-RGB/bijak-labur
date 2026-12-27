@@ -529,6 +529,10 @@ assert.equal(cetakPdf(null, 1), null);
   const P = { ...CET, paparan: [{ gambar: 'https://archive.org/download/x/page/n{n}_w800.jpg', lihat: 'https://archive.org/details/x/page/n{n}/mode/1up', off: -1 }, null] };
   assert.deepEqual(cetakPdf(P, 143), { ...cetakPdf(CET, 143), gambar_url: 'https://archive.org/download/x/page/n146_w800.jpg', lihat_url: 'https://archive.org/details/x/page/n146/mode/1up' });
   assert.deepEqual(cetakPdf(P, 900), cetakPdf(CET, 900));
+  // Jilid bernama Arab: gambar dibaca terus daripada _jp2.zip, dengan nombor fail empat digit
+  const Z = { ...CET, paparan: [{ gambar: 'https://archive.org/download/x/%D8%AC_jp2.zip/%D8%AC_jp2%2F%D8%AC_{n4}.jp2&ext=jpg', lihat: 'https://archive.org/details/x/%D8%AC/page/n{n}/mode/1up', off: -1 }, null] };
+  assert.equal(cetakPdf(Z, 143).gambar_url, 'https://archive.org/download/x/%D8%AC_jp2.zip/%D8%AC_jp2%2F%D8%AC_0146.jp2&ext=jpg');
+  assert.equal(cetakPdf(Z, 143).lihat_url, 'https://archive.org/details/x/%D8%AC/page/n146/mode/1up');
 }
 // Peta OCR: padanan yang melanggar tertib dibuang, muka surat pertama diambil, jurang kecil yang konsisten diisi
 {
