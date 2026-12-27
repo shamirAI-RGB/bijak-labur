@@ -906,7 +906,7 @@ const KES = [
     const s = await salin(page, '[data-fq-copyai]');
     await t.ada('.toast', /^Jawapan disalin$/);
     pastikan(s.startsWith('Soalan: Apakah hukum trading forex secara individu?') && s.trim().endsWith('Dijana oleh Tanya AI Ar-Rushd. Bukan fatwa; semak sumber asal.'), `Jawapan disalin: ${s}`);
-    await t.ada('#fqBaki', /^Baki 4 daripada 5 soalan percuma\./);
+    await t.ada('#fqBaki', /^Baki 2 daripada 3 soalan percuma\./);
   } },
 
   { kumpulan: K, nama: 'Tanya AI: jawapan bersumber dengan kad rujukan, gambar muka surat, APA 7 dan butang salin', lebar: 1280, langkah: async (t, page) => {
@@ -1027,7 +1027,7 @@ const KES = [
     await masa(page);
     const minta = []; page.on('request', r => { if (r.url().includes('/tanya')) minta.push(r.url()); });
     await t.buka('#ibadah/fiqh/tanya');
-    await t.ada('#fqBaki', /^Log masuk untuk bertanya\. Setiap akaun mendapat 5 soalan percuma\. Log masuk$/);
+    await t.ada('#fqBaki', /^Log masuk untuk bertanya\. Setiap akaun mendapat 3 soalan percuma\. Log masuk$/);
     await t.ada('[data-fq-ask]', /^Log masuk untuk bertanya$/);
     await t.isi('#fqAsk', 'Adakah boleh pakai jam emas untuk lelaki?'); await t.klik('[data-fq-ask]');
     await t.tunggu('#akaunDlg[open]'); await t.klik('#akaunDlg .ak-x');
@@ -1151,21 +1151,21 @@ const KES = [
     sama(r.luar, [], 'Soalan luar tidak dipadankan');
   } },
 
-  { kumpulan: K, nama: 'Tanya AI: 5 soalan bagi setiap akaun dikira oleh pelayan, kemudian Premium ditawarkan', premium: false, langkah: async (t, page) => {
+  { kumpulan: K, nama: 'Tanya AI: 3 soalan bagi setiap akaun dikira oleh pelayan, kemudian Premium ditawarkan', premium: false, langkah: async (t, page) => {
     await masa(page); await masukTanya(page);
     await t.buka('#ibadah/fiqh/tanya');
-    await t.ada('#fqBaki', /^Baki 5 daripada 5 soalan percuma\. 20 sehari, RM15 sebulan$/);
-    for (let i = 1; i <= 5; i++) {
+    await t.ada('#fqBaki', /^Baki 3 daripada 3 soalan percuma\. 20 sehari, RM15 sebulan$/);
+    for (let i = 1; i <= 3; i++) {
       await t.isi('#fqAsk', `Soalan ujian akaun nombor ${i}?`); await t.klik('[data-fq-ask]');
       await t.ada('.fq-ai-q', new RegExp(`nombor ${i}\\?$`), 20000);
-      await t.ada('#fqBaki', i < 5 ? new RegExp(`^Baki ${5 - i} daripada 5`) : /^Kesemua 5 soalan percuma telah digunakan\./);
+      await t.ada('#fqBaki', i < 3 ? new RegExp(`^Baki ${3 - i} daripada 3`) : /^Kesemua 3 soalan percuma telah digunakan\./);
     }
     const n = panggilanAI.length;
-    await t.isi('#fqAsk', 'Soalan ujian akaun nombor enam?'); await t.klik('[data-fq-ask]');
-    await t.ada('#fqAns .note', /^Anda telah menggunakan kesemua 5 soalan percuma.*Langgan Premium/);
+    await t.isi('#fqAsk', 'Soalan ujian akaun nombor empat?'); await t.klik('[data-fq-ask]');
+    await t.ada('#fqAns .note', /^Anda telah menggunakan kesemua 3 soalan percuma.*Langgan Premium/);
     // Memadam data pelayar tidak memulangkan soalan
     await page.evaluate(() => localStorage.clear()); await page.reload();
-    await t.ada('#fqBaki', /^Kesemua 5 soalan percuma telah digunakan\./);
+    await t.ada('#fqBaki', /^Kesemua 3 soalan percuma telah digunakan\./);
     sama(panggilanAI.length, n, 'Panggilan AI selepas had');
   } },
 

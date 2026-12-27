@@ -298,7 +298,7 @@ kes.push({ kumpulan: 'Panduan', nama: 'Panduan: had, harga, kitab dan kuliyyah s
   pastikan(/COUNT=14/.test(baca('js/jadual.js')) && /-PT15M/.test(baca('js/jadual.js')), 'kalendar berubah: kemas kini jadual-uitm.html');
   sama([D.mufti, D.moden], [15, 4], 'Bilangan sumber dalam tanya-fiqh.html');
   await t.buka('tanya-fiqh.html');
-  await t.ada('main', /5 soalan percuma[^]*RM15 untuk 30 hari/);
+  await t.ada('main', /3 soalan percuma[^]*RM15 untuk 30 hari/);
   sama(await page.$$eval('.tindan tbody th', x => x.map(e => e.textContent)), D.kitab, 'Senarai kitab');
   await t.buka('jadual-uiam.html');
   const { KULIYYAH } = await import('../../worker-jadual/src/uiam.js');
