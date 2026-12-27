@@ -343,7 +343,7 @@
   }
   function baki() {
     const n = $('#fqBaki'), btn = $('[data-fq-ask]'); if (!n || !sediaAkaun()) return;
-    const lgn = Premium.native ? 'Lihat Premium' : '50 sehari, RM15 sebulan';
+    const lgn = Premium.native ? 'Lihat Premium' : '20 sehari, RM15 sebulan';
     if (!Akaun.active) {
       n.innerHTML = Akaun.state === 'loading' ? 'Menyemak akaun'
         : `<span>Log masuk untuk bertanya. Setiap akaun mendapat ${had5()} soalan percuma.</span> <button type="button" class="link-btn" data-akaun-open>Log masuk</button>`;

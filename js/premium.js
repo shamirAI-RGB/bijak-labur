@@ -1,4 +1,4 @@
-/* Ar-Rushd Premium (Tanya AI Fiqh 50 soalan sehari): pelan, percubaan 1 hari (web) atau 3 hari (kedai app), bayaran web (ToyyibPay) dan langganan app (Google Play / App Store).
+/* Ar-Rushd Premium (Tanya AI Fiqh 20 soalan sehari): pelan, percubaan 1 hari (web) atau 3 hari (kedai app), bayaran web (ToyyibPay) dan langganan app (Google Play / App Store).
    Premium terikat pada akaun dan peranti aktif (js/akaun.js). Tetamu tidak mendapat Premium. */
 const Premium = (function () {
   // true selepas ToyyibPay disediakan pada pelayan. URL pelayan ditetapkan dalam js/akaun.js (API).
@@ -15,7 +15,7 @@ const Premium = (function () {
     pelajar: { name: 'Pelajar', m1: 5, y1: 39, old: true, feats: [] },
     pelabur: { name: 'Pelabur', m1: 12, y1: 89, old: true, feats: [] },
     lengkap: { name: 'Premium', m1: 15, blurb: 'Untuk anda yang kerap bertanya. Bahagian lain Ar-Rushd percuma untuk semua.',
-      feats: ['Tanya AI Fiqh 50 soalan sehari', 'Jawapan bersama muka surat kitab, fatwa dan hadis', 'Senarai rujukan APA 7 siap disalin'] }
+      feats: ['Tanya AI Fiqh 20 soalan sehari', 'Jawapan bersama muka surat kitab, fatwa dan hadis', 'Senarai rujukan APA 7 siap disalin'] }
   };
   const FOR_SALE = Object.keys(PLANS).filter(k => !PLANS[k].old);
   // Soalan Tanya AI percuma bagi setiap akaun, secara keseluruhan. Dikira oleh pelayan (HAD_AKAUN dalam worker-fiqh/src/kuota.js).
@@ -118,7 +118,7 @@ const Premium = (function () {
     } else if (isNative && !isTrialLic()) sub = `Dibeli melalui laman web, sah hingga ${dateMs(lic.e || lic.x)}.`;
     else if (api.trialing) {
       const left = (lic.e || lic.x) - now(), d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600);
-      sub = `Percubaan percuma: tinggal ${d ? d + ' hari ' : ''}${h} jam. Langgan di bawah untuk terus bertanya, 50 soalan sehari.`;
+      sub = `Percubaan percuma: tinggal ${d ? d + ' hari ' : ''}${h} jam. Langgan di bawah untuk terus bertanya, 20 soalan sehari.`;
     } else sub = `Sah hingga ${dateMs(lic.e || lic.x)}. Kod bil ${esc(lic.b || '')}`;
     return `<span class="sc-ico">${icon('check')}</span><div class="sc-body"><div class="sc-title">${api.trialing ? 'Percubaan Premium aktif' : `Pelan ${PLANS[p].name} aktif`}</div><div class="sc-sub">${sub}</div></div>`;
   }
@@ -141,7 +141,7 @@ const Premium = (function () {
     const ya = `${icon('check')}<span class="sr-only">Ya</span>`, pr = products.lengkap && products.lengkap.m1;
     const harga = isNative ? (pr && pr.priceString ? esc(pr.priceString) : '–') : `${rmFmt(PLANS.lengkap.m1)}<small>/${PERIOD.m1}</small>`;
     const BARIS = [
-      ['Tanya AI Fiqh', `${HAD_TANYA} soalan bagi setiap akaun`, '50 soalan sehari'],
+      ['Tanya AI Fiqh', `${HAD_TANYA} soalan bagi setiap akaun`, '20 soalan sehari'],
       ['Waktu solat, azan, Al-Quran dan alat ibadah', ya, ya],
       ['Pasaran, amaran harga dan status Syariah', ya, ya],
       ['Portfolio, zakat, jadual kelas dan semua alat', ya, ya]
@@ -164,7 +164,7 @@ const Premium = (function () {
     $$('[data-premium-entry]').forEach(el => el.classList.toggle('hidden', !open));
     const lead = $('#view-premium .lead'), sub = $('[data-premium-sub]');
     if (lead) { LEAD.normal = LEAD.normal || lead.textContent; lead.textContent = free ? LEAD.launch : LEAD.normal; }
-    if (sub) { sub.dataset.normal = sub.dataset.normal || (isNative ? 'Tanya AI Fiqh 50 soalan sehari' : sub.textContent); sub.textContent = free ? 'Percuma semasa pelancaran' : sub.dataset.normal; }
+    if (sub) { sub.dataset.normal = sub.dataset.normal || (isNative ? 'Tanya AI Fiqh 20 soalan sehari' : sub.textContent); sub.textContent = free ? 'Percuma semasa pelancaran' : sub.dataset.normal; }
 
     $('#proStatus').innerHTML = statusHTML();
     $('#proStatus').classList.toggle('hidden', !$('#proStatus').innerHTML);
@@ -423,7 +423,7 @@ const Premium = (function () {
       lic = await verify(d.licence);
       Akaun.info.trialUsed = true;
       announce();
-      toast('Percubaan aktif selama 1 hari (24 jam). Tanya AI Fiqh kini 50 soalan sehari.', 4500);
+      toast('Percubaan aktif selama 1 hari (24 jam). Tanya AI Fiqh kini 20 soalan sehari.', 4500);
       location.hash = '#ibadah/fiqh/tanya';
     } catch (e) { toast(e.message, 4500); if (e.data && e.data.code === 'used') { Akaun.info.trialUsed = true; render(); } }
     b.disabled = false;
@@ -444,7 +444,7 @@ const Premium = (function () {
       const b = e.target.closest('[data-play-semula]'); if (!b) return;
       b.disabled = true; playCuba = 0;
       await refreshEntitlements(); await sahkanPlay(true); announce();
-      if (lesenPlay()) toast('Langganan disahkan. Tanya AI Fiqh kini 50 soalan sehari.', 4000);
+      if (lesenPlay()) toast('Langganan disahkan. Tanya AI Fiqh kini 20 soalan sehari.', 4000);
     });
     $('#storeManage').addEventListener('click', () => IAP && IAP.manageSubscriptions().catch(() => toast('Buka tetapan langganan dalam kedai app.')));
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshEntitlements().then(() => sahkanPlay()).then(announce); });

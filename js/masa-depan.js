@@ -82,7 +82,7 @@
     { t: 'Akaun demo', s: 'Latihan dengan wang maya', h: '#demo', ic: 'wallet', k: 'demo latihan simulasi dagangan' },
     { t: 'Jadual Kelas', s: 'UiTM, UIAM dan universiti lain', h: '#jadual', ic: 'calendar', k: 'uitm uiam universiti pelajar siswa kelas kuliah timetable wallpaper skrin kunci' },
     { t: 'Komuniti pelajar', s: 'Rakan dan acara', h: '#komuniti', ic: 'chat', k: 'komuniti rakan acara forum' },
-    { t: 'Premium', s: 'Tanya AI Fiqh 50 soalan sehari', h: '#premium', ic: 'star', k: 'premium bayar langgan pelan' },
+    { t: 'Premium', s: 'Tanya AI Fiqh 20 soalan sehari', h: '#premium', ic: 'star', k: 'premium bayar langgan pelan' },
     { t: 'Ruang soalan', s: 'Hubungi Shamir', h: '#soalan', ic: 'mail', k: 'soalan hubungi whatsapp emel bantuan' },
     { t: 'Profil', s: 'Nama panggilan dan tetapan', h: '#ibadah/profil', ic: 'user', k: 'profil nama tetapan akaun' },
     { t: 'Tentang kami', s: 'Pengasas dan misi', h: 'tentang.html', ic: 'help', k: 'tentang pengasas siapa kami', luar: true },
