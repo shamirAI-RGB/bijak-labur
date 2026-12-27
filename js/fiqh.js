@@ -343,12 +343,12 @@
   }
   function baki() {
     const n = $('#fqBaki'), btn = $('[data-fq-ask]'); if (!n || !sediaAkaun()) return;
-    const lgn = Premium.native ? 'Lihat Premium' : 'Tanpa had RM15 sebulan';
+    const lgn = Premium.native ? 'Lihat Premium' : '20 sehari, RM15 sebulan';
     if (!Akaun.active) {
       n.innerHTML = Akaun.state === 'loading' ? 'Menyemak akaun'
         : `<span>Log masuk untuk bertanya. Setiap akaun mendapat ${had5()} soalan percuma.</span> <button type="button" class="link-btn" data-akaun-open>Log masuk</button>`;
     } else if (!kuota) n.textContent = '';
-    else if (kuota.premium) n.textContent = 'Premium aktif: soalan tanpa had.';
+    else if (kuota.premium) n.textContent = typeof kuota.baki === 'number' ? `Premium: baki ${kuota.baki} daripada ${kuota.had} soalan hari ini.` : 'Premium aktif.';
     else if (!kuota.sah) n.textContent = 'Sahkan e-mel anda dahulu untuk menggunakan soalan percuma. Buka pautan yang dihantar ke e-mel anda (semak folder spam).';
     else n.innerHTML = `<span>${kuota.baki ? `Baki ${kuota.baki} daripada ${kuota.had} soalan percuma.` : `Kesemua ${kuota.had} soalan percuma telah digunakan.`}</span> <a href="#premium">${lgn}</a>`;
     if (btn && !asking) btn.innerHTML = Akaun.active || Akaun.state === 'loading' ? `${icon('search')}Tanya` : `${icon('user')}Log masuk untuk bertanya`;
@@ -404,7 +404,7 @@
     box.innerHTML = `<div class="card fq-ai-wait"><span class="fq-ai-spin" aria-hidden="true"></span><div><b>Mencari dalam kitab, fatwa dan dokumen rasmi</b><p class="muted small">AI sedang membuka muka surat sumber dan menyemak petikan. Ini mungkin mengambil masa sehingga satu minit.</p></div></div>`;
     try {
       const { r, d } = await mintaAI('/tanya', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q }) });
-      if (r.ok && kuota && !kuota.premium && typeof d.baki === 'number') kuota = { ...kuota, baki: d.baki, sah: true };
+      if (r.ok && kuota && typeof d.baki === 'number') kuota = { ...kuota, baki: d.baki, sah: true };
       if (d.kod === 'habis') kuota = { premium: false, had: had5(), baki: 0, sah: true };
       if (r.ok) akhir = { d, q };
       if (my !== seq) { if (r.ok) toast('Jawapan Tanya AI sudah siap. Buka Tanya AI Fiqh untuk membacanya.', 5000); return; }

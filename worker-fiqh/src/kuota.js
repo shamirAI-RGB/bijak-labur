@@ -2,12 +2,14 @@
  * Siapa yang boleh bertanya kepada Tanya AI Fiqh (arahan pemilik, 22 Disember 2026):
  *  - mesti log masuk: Authorization: Bearer <token ID Firebase>
  *  - setiap akaun mendapat HAD_AKAUN soalan percuma secara keseluruhan (bukan sehari)
- *  - Premium tanpa had: pengepala x-lesen, iaitu lesen bertandatangan pelayan Premium yang milik akaun yang sama
+ *  - Premium mendapat HAD_PREMIUM soalan sehari, waktu Malaysia (arahan pemilik, 27 Disember 2026): pengepala x-lesen, iaitu lesen bertandatangan pelayan Premium yang milik akaun yang sama
  *
  * Kiraan dibuat di pelayan supaya memadam data pelayar atau menukar peranti tidak memulangkan soalan percuma.
  * Satu Durable Object (SQLite, pelan percuma) bagi setiap akaun; hanya nombor kiraan disimpan, bukan soalan.
  */
-export const HAD_AKAUN = 5;
+export const HAD_AKAUN = 3;
+export const HAD_PREMIUM = 20;
+const hariIni = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
 
 // Kunci awam pelayan Premium (sama seperti PUBLIC_JWK dalam js/premium.js)
 const LESEN_JWK = { kty: 'EC', crv: 'P-256', x: '6s-ZFD7k0HhI6JUvZIH5SXWG9NDFAq45K_ie9ueVB4c', y: 'SYqXN6XGYtwAcagE1aRH-X9LDscQkCnuaA4q8iilrJI' };
@@ -78,9 +80,12 @@ export async function siapa(req, env) {
   return { uid: c.sub, premium: await sahLesen(req.headers.get('x-lesen'), c.sub), sah: emelSah(c) };
 }
 
-/** Baki soalan untuk dipaparkan. baki null = tanpa had. */
+/** Baki soalan untuk dipaparkan. */
 export async function lihat(env, s) {
-  if (s.premium) return { premium: true, had: HAD_AKAUN, baki: null, sah: true };
+  if (s.premium) {
+    const { n } = await objek(env, s.uid, 'premium-lihat');
+    return { premium: true, had: HAD_PREMIUM, baki: Math.max(0, HAD_PREMIUM - n), sah: true };
+  }
   const { n } = await objek(env, s.uid, 'lihat');
   return { premium: false, had: HAD_AKAUN, baki: Math.max(0, HAD_AKAUN - n), sah: s.sah };
 }
@@ -91,9 +96,13 @@ export async function lihat(env, s) {
  * Jika storan rosak, permintaan ditolak (bukan dibenarkan), kerana had ini mengawal kos AI.
  */
 export async function ambil(env, s) {
-  if (s.premium) return { ok: true, baki: null, pulang: async () => {} };
-  if (!s.sah) return { ok: false, status: 403, kod: 'sahkan', error: 'Sahkan e-mel anda dahulu: buka pautan pengesahan yang dihantar ke e-mel anda (semak folder spam), kemudian cuba lagi.' };
+  if (!s.premium && !s.sah) return { ok: false, status: 403, kod: 'sahkan', error: 'Sahkan e-mel anda dahulu: buka pautan pengesahan yang dihantar ke e-mel anda (semak folder spam), kemudian cuba lagi.' };
   try {
+    if (s.premium) {
+      const p = await objek(env, s.uid, 'premium-ambil');
+      if (!p.ok) return { ok: false, status: 429, kod: 'had-hari', error: `Anda telah menggunakan kesemua ${HAD_PREMIUM} soalan untuk hari ini. Had dimulakan semula selepas tengah malam (waktu Malaysia).` };
+      return { ok: true, baki: Math.max(0, HAD_PREMIUM - p.n), pulang: () => objek(env, s.uid, 'premium-pulang').catch(() => {}) };
+    }
     const d = await objek(env, s.uid, 'ambil');
     if (!d.ok) return { ok: false, status: 403, kod: 'habis', error: `Anda telah menggunakan kesemua ${HAD_AKAUN} soalan percuma untuk akaun ini. Langgan Premium untuk terus bertanya.` };
     return { ok: true, baki: Math.max(0, HAD_AKAUN - d.n), pulang: () => objek(env, s.uid, 'pulang').catch(() => {}) };
@@ -117,6 +126,20 @@ export class Kuota {
     if (op === 'pulang') {
       if (n > 0) await this.storage.put('n', n - 1);
       return Response.json({ ok: true });
+    }
+    if (op.startsWith('premium-')) {
+      // Kiraan harian Premium: hari lain bermula semula daripada sifar
+      const hari = hariIni(), p = await this.storage.get('p'), m = p && p.hari === hari ? p.n : 0;
+      if (op === 'premium-lihat') return Response.json({ n: m });
+      if (op === 'premium-ambil') {
+        if (m >= HAD_PREMIUM) return Response.json({ ok: false, n: m });
+        await this.storage.put('p', { hari, n: m + 1 });
+        return Response.json({ ok: true, n: m + 1 });
+      }
+      if (op === 'premium-pulang') {
+        if (m > 0) await this.storage.put('p', { hari, n: m - 1 });
+        return Response.json({ ok: true });
+      }
     }
     return Response.json({ error: 'op' }, { status: 400 });
   }

@@ -9,7 +9,7 @@ for (const f of FILES) {
 }
 // RM15 ialah harga laman web. Harga app ditetapkan dalam Google Play dan App Store, jadi halaman maklumat dalam app tidak menyebut harga
 for (const f of ['cara.html', 'tentang.html', 'siswa.html']) {
-  const s = readFileSync(`www/${f}`, 'utf8').replaceAll(' (RM15 untuk 30 hari)', '').replaceAll(' (RM15 sebulan untuk tanpa had)', ', dan Premium tanpa had').replaceAll('Premium RM15 sebulan', 'Premium');
+  const s = readFileSync(`www/${f}`, 'utf8').replaceAll(' (RM15 untuk 30 hari)', '').replaceAll(' (RM15 sebulan untuk 20 soalan sehari)', ', dan Premium 20 soalan sehari').replaceAll('Premium RM15 sebulan', 'Premium');
   if (/RM ?15\b/.test(s)) throw new Error(`www/${f} masih menyebut harga laman web`);
   writeFileSync(`www/${f}`, s);
 }
