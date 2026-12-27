@@ -37,13 +37,6 @@ select { text-overflow: ellipsis; }
 :root[dir="rtl"] .bk-tabs { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
 @media (min-width: 720px) { :root[dir="rtl"] #learnTabs { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); } }
 
-/* Waktu Solat (telefon): matahari/bulan menindih digit kiraan detik; dialih ke ruang di atas tajuk */
-@media (max-width: 600px) {
-  .solat-hero.sky[data-sky="morning"], .solat-hero.sky[data-sky="night"] { --orb-x: 8%; --orb-y: 21%; }
-  .solat-hero.sky[data-sky="day"], .solat-hero.sky[data-sky="afternoon"] { --orb-x: 92%; --orb-y: 21%; }
-  .solat-hero.sky .sky-orb { --orb-size: 30px; }
-}
-
 /* Arab (RTL): nombor telefon dan peratus kekal kiri ke kanan (bukan "6720 010-254" atau "1.25%+") */
 :root[dir="rtl"] .nt-wa-btn small, :root[dir="rtl"] .q-chg, :root[dir="rtl"] .q-price { direction: ltr; unicode-bidi: isolate; }
 
