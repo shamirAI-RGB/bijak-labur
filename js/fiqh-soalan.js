@@ -405,7 +405,7 @@ const FiqhPadan = (function () {
     memandikan: dimandikan mandikan
     melewatkan: dilewatkan lewatkan`);
   // Rangkai kata yang membawa satu maksud
-  const FRASA = [[/\bgrace period\b/g, 'tempoh tangguh'], [/\blaki (?=(?:dan |dgn |dengan |n )?(?:perempuan|pompuan|ppuan|pmpuan|prempuan|wanita)\b)/g, 'lelaki '],
+  const FRASA = [[/\bgrace period\b/g, 'tempoh tangguh'], [/\b(?:swap free|free swap|bebas swap)\b/g, 'tanpa swap'], [/\blaki (?=(?:dan |dgn |dengan |n )?(?:perempuan|pompuan|ppuan|pmpuan|prempuan|wanita)\b)/g, 'lelaki '],
     [/\bair sembahyang\b/g, 'wuduk'], [/\b(?:datang|dtg) bulan\b/g, 'haid'], [/\b(?:bukan|x|tak) islam\b|\bnon muslim\b|\bbukan muslim\b/g, 'bukanislam'],
     [/\b(?:buy now pay later|beli (?:dulu|sekarang) bayar (?:kemudian|nanti))\b/g, 'bnpl'], [/\b(?:shopee pay ?later|spay ?later(?: shopee)?|shopee paylater)\b/g, 'spaylater'],
     [/\bkapal terbang\b/g, 'kapalterbang'], [/\b(?:cat kuku|nail polish)\b/g, 'cutex'], [/\bshort sell(?:ing)?\b/g, 'shortsell'], [/\bpre order\b/g, 'preorder'], [/\bkanak kanak\b/g, 'kanakkanak'], [/\bdalam talian\b/g, 'online'], [/\bmata wang\b/g, 'matawang'], [/\b(?:credit card|kad kredit)\b/g, 'kadkredit'],
