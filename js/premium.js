@@ -158,7 +158,7 @@ const Premium = (function () {
   }
 
   // Dalam app, harga RM15 (laman web) tidak dipaparkan: harga app ditetapkan dalam kedai dan boleh berbeza
-  const LEAD = { normal: isNative ? 'Bertanya sebanyak mana yang anda perlukan. Semua bahagian lain Ar-Rushd percuma untuk semua orang.' : '', launch: 'Semua bahagian percuma semasa pelancaran. Log masuk untuk bertanya kepada Tanya AI Fiqh.' };
+  const LEAD = { normal: isNative ? '20 soalan Tanya AI sehari. Semua bahagian lain Ar-Rushd percuma untuk semua orang.' : '', launch: 'Semua bahagian percuma semasa pelancaran. Log masuk untuk bertanya kepada Tanya AI Fiqh.' };
   function render() {
     const p = api.plan, open = salesOpen() || !!p, free = launchFree();
     $$('[data-premium-entry]').forEach(el => el.classList.toggle('hidden', !open));
