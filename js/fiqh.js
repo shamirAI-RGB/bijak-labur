@@ -390,7 +390,7 @@
     if (!terusAI) { const my = seq; await Promise.race([FiqhSoalan.muat(), new Promise(r => setTimeout(r, 3000))]).catch(() => {}); if (asking || my !== seq || !box.isConnected) return; }
     // Soalan yang sama dengan soalan sedia ada dijawab terus, tanpa AI dan tanpa mengurangkan baki
     const sedia = !terusAI && FiqhSoalan.tepat(q);
-    if (sedia) { $('#fqSerupa').innerHTML = ''; return jawabSedia(sedia, true); }
+    if (sedia) return jawabSedia(sedia, true);
     // Tawaran untuk soalan sebelum ini tidak boleh kekal di bawah soalan baharu
     if (!terusAI) $('.fq-tawar', box)?.remove();
     if (!terusAI && await tawarBank(q, box)) return;
