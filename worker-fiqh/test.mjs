@@ -22,7 +22,7 @@ import { check as checkA, clean as cleanA, normalZon, auditBody, systemFor as sy
 
 const env = { ANTHROPIC_API_KEY: 'sk-test', ALLOWED_ORIGINS: 'https://bijaklabur.my' };
 const W = 'https://fiqh.example.workers.dev';
-// Tanya AI memerlukan log masuk: setiap panggilan ujian lalai menggunakan akaun baharu supaya had 5 soalan tidak mengganggu
+// Tanya AI memerlukan log masuk: setiap panggilan ujian lalai menggunakan akaun baharu supaya had 3 soalan tidak mengganggu
 const akaun = await akaunUji();
 let noAkaun = 0;
 const call = async (body, origin = 'https://bijaklabur.my', e = env, kepala = null) =>
@@ -124,7 +124,7 @@ assert.equal(r.status, 429);
 r = await call({ q: 'Hukum kripto?' }, 'https://bijaklabur.my', { ...env, FIQH_LIMIT: { limit: async () => ({ success: false }) } });
 assert.equal(r.status, 429);
 
-// Log masuk dan 5 soalan percuma bagi setiap akaun, dikira di pelayan
+// Log masuk dan 3 soalan percuma bagi setiap akaun, dikira di pelayan
 {
   const asal = globalThis.fetch;
   let gagal = false, panggilan = 0;
@@ -148,18 +148,18 @@ assert.equal(r.status, 429);
   assert.equal((await baki(await dgn('palsu', { email_verified: false })))[1].sah, false);
   assert.equal((await baki(await dgn('fb', { email_verified: false, firebase: { sign_in_provider: 'facebook.com' } })))[1].sah, true);
   assert.equal(panggilan, 0);
-  // Tepat 5 soalan; ralat pelayan memulangkan soalan; akaun lain tidak terjejas
+  // Tepat 3 soalan; ralat pelayan memulangkan soalan; akaun lain tidak terjejas
   const h = { authorization: baik };
-  assert.deepEqual(await baki(h), [200, { premium: false, had: HAD_AKAUN, baki: 5, sah: true }]);
+  assert.deepEqual(await baki(h), [200, { premium: false, had: HAD_AKAUN, baki: 3, sah: true }]);
   gagal = true; assert.equal((await tanya1(h))[0], 502); gagal = false;
-  assert.equal((await baki(h))[1].baki, 5);
-  const jum = []; for (let i = 0; i < 6; i++) { const [st, x] = await tanya1(h); jum.push([st, st === 200 ? x.baki : x.kod]); }
-  assert.deepEqual(jum, [[200, 4], [200, 3], [200, 2], [200, 1], [200, 0], [403, 'habis']]);
-  assert.equal((await baki(h))[1].baki, 0); assert.equal((await baki(await dgn('lain')))[1].baki, 5);
+  assert.equal((await baki(h))[1].baki, 3);
+  const jum = []; for (let i = 0; i < 4; i++) { const [st, x] = await tanya1(h); jum.push([st, st === 200 ? x.baki : x.kod]); }
+  assert.deepEqual(jum, [[200, 2], [200, 1], [200, 0], [403, 'habis']]);
+  assert.equal((await baki(h))[1].baki, 0); assert.equal((await baki(await dgn('lain')))[1].baki, 3);
   // Jawapan daripada cache juga dikira, dan had tetap berkuat kuasa
   globalThis.caches = { default: { match: async () => new Response('{"status":"jawab","ringkasan":"cache"}'), put: async () => {} } };
   const n0 = panggilan;
-  assert.deepEqual((await tanya1(await dgn('cache')))[1], { status: 'jawab', ringkasan: 'cache', baki: 4 });
+  assert.deepEqual((await tanya1(await dgn('cache')))[1], { status: 'jawab', ringkasan: 'cache', baki: 2 });
   assert.equal((await tanya1(h))[1].kod, 'habis'); assert.equal(panggilan, n0);
   delete globalThis.caches;
   // Lesen: palsu diabaikan; lesen sah hanya untuk akaun pemiliknya dan sehingga tamat tempoh
