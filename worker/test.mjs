@@ -40,7 +40,11 @@ globalThis.fetch = async (u, init) => {
   }
   const f = Object.fromEntries(init.body);
   if (u.endsWith('/createBill')) { created = f; if (tpReply) return new Response(tpReply); return new Response(JSON.stringify([{ BillCode: 'abc12345' }])); }
-  if (u.endsWith('/getBillTransactions')) { assert.equal(f.billCode, 'abc12345'); return new Response(JSON.stringify(tx)); }
+  if (u.endsWith('/getBillTransactions')) { 
+    assert.equal(f.billCode, 'abc12345');
+    // Seperti ToyyibPay sebenar: butiran pembayar kosong jika kunci pemilik bil tidak dihantar
+    return new Response(JSON.stringify(f.userSecretKey === 'sk' ? tx : tx.map(t => ({ ...t, billEmail: '' }))));
+  }
   throw new Error('unexpected ' + u);
 };
 const ALI = await idToken('ali');
