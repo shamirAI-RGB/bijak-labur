@@ -1138,16 +1138,17 @@ const KES = [
 
   { kumpulan: K, nama: 'Soalan sedia ada: setiap soalan berpaut pada masalah dan fatwa yang wujud, tiada pendua, dan carian menemuinya', langkah: async (t, page) => {
     await t.buka('#ibadah/fiqh/tanya');
-    const r = await page.evaluate(() => {
+    const r = await page.evaluate(async () => {
+      await FiqhSoalan.muat();
       const D = FiqhData, S = FiqhSoalan.S, k = new Set(D.MASALAH.map(m => m.k)), n = q => q.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-      return { jum: S.length, rosak: S.filter(s => !k.has(s.m) || s.f.some(f => !D.F[f]) || !s.q.endsWith('?') || !/\.$/.test(s.j)).map(s => s.q),
+      return { jum: S.length, rosak: S.filter(s => !(s.b ? FiqhBank.BAB[s.bab] && s.b.length && s.b.every(([id, t]) => /^[a-z]{2,12}-[a-z0-9]{14}$/.test(id) && t) : k.has(s.m)) || s.f.some(f => !D.F[f]) || !s.q.endsWith('?') || !/\.$/.test(s.j)).map(s => s.q),
         pendua: S.length - new Set(S.map(s => n(s.q))).size, tiada: [...k].filter(x => !S.some(s => s.m === x)),
         carian: S.filter(s => !FiqhSoalan.cari(s.q).includes(s)).map(s => s.q),
-        luar: ['Apakah hukum vape?', 'Bolehkah pakai jam emas untuk lelaki?', 'hukum main muzik', 'constructor', 'boleh ke'].filter(q => FiqhSoalan.cari(q).length) };
+        luar: ['lelaki wajib mandi lepas haid ke', 'air kencing bayi perempuan', 'isteri boleh pukul suami', 'constructor', 'boleh ke'].filter(q => FiqhSoalan.cari(q).length) };
     });
-    pastikan(r.jum >= 180, `Bilangan soalan: ${r.jum}`);
+    pastikan(r.jum >= 1400, `Bilangan soalan: ${r.jum}`);
     sama([r.rosak, r.pendua, r.tiada, r.carian], [[], 0, [], []], 'Semakan soalan sedia ada');
-    sama(r.luar.filter(q => q !== 'Bolehkah pakai jam emas untuk lelaki?'), [], 'Soalan luar tidak dipadankan');
+    sama(r.luar, [], 'Soalan luar tidak dipadankan');
   } },
 
   { kumpulan: K, nama: 'Tanya AI: 5 soalan bagi setiap akaun dikira oleh pelayan, kemudian Premium ditawarkan', premium: false, langkah: async (t, page) => {
