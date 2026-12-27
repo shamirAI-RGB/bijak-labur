@@ -86,6 +86,14 @@ export async function verifiedEmail(who, env) {
   return !!(u && u.emailVerified);
 }
 
+// Akaun pemilik boleh aktif pada dua peranti serentak. E-mel disimpan sebagai rahsia pelayan AKAUN_DUA_PERANTI
+// (dipisahkan koma) supaya tidak tersiar dalam kod, dan mesti e-mel yang disahkan.
+export async function duaPeranti(who, env) {
+  const e = String(who.claims.email || '').toLowerCase();
+  if (!e || !String(env.AKAUN_DUA_PERANTI || '').toLowerCase().split(',').map(x => x.trim()).includes(e)) return false;
+  return verifiedEmail(who, env);
+}
+
 /* ---------- Hak Premium ---------- */
 // Pilih hak terbaik yang masih aktif: Lengkap, atau Pelajar + Pelabur = Lengkap
 export function bestEntitlement(ents, t = nowSec()) {
@@ -118,6 +126,9 @@ export class Akaun {
   }
   save(a) { return this.storage.put('a', a); }
 
+  // Peranti aktif akaun; device2 hanya wujud pada akaun pemilik (lihat duaPeranti)
+  aktif(a, device) { return [a.device, a.device2].find(d => d && d.id === device) || null; }
+
   maxSwitches() { return Math.max(0, parseInt(this.env.MAX_DEVICE_SWITCHES || '3', 10)); }
 
   switchesLeft(a, t) {
@@ -131,13 +142,24 @@ export class Akaun {
   }
 
   // Sahkan atau ikat peranti
-  async op_sesi({ device, label, takeover, pw }) {
+  async op_sesi({ device, label, takeover, pw, dua }) {
     const t = nowSec(), a = await this.load();
     if (pw) a.pw = true;
+    if (!dua) delete a.device2;
     if (!a.pw) return { status: 403, data: { code: 'password', error: 'Sila tetapkan kata laluan untuk akaun ini.' } };
-    if (a.device && a.device.id === device) {
-      a.device.seen = t; await this.save(a);
+    const kini = this.aktif(a, device);
+    if (kini) {
+      kini.seen = t; await this.save(a);
       return { data: { ok: true, ...this.summary(a, t), playSemak: this.playSenarai(a, t).length > 0 } };
+    }
+    const baharu = { id: device, label: String(label || 'Peranti').slice(0, 60), since: t, seen: t };
+    if (dua) {
+      // Dua peranti serentak: yang ketiga menggantikan yang paling lama, tanpa had tukar
+      a.device2 = a.device || a.device2;
+      a.device = baharu;
+      a.last = device;
+      await this.save(a);
+      return { data: { ok: true, bound: true, ...this.summary(a, t), playSemak: this.playSenarai(a, t).length > 0 } };
     }
     const sw = this.switchesLeft(a, t);
     // Peranti baharu dikira sebagai pertukaran, kecuali peranti pertama atau peranti terakhir yang sama
@@ -149,7 +171,7 @@ export class Akaun {
       return { status: 429, data: { code: 'limit', error: `Had ${this.maxSwitches()} kali tukar peranti dalam ${SWITCH_WINDOW_DAYS} hari telah dicapai.`, next: sw.next } };
     }
     if (isSwitch) a.switches = [...sw.recent, t];
-    a.device = { id: device, label: String(label || 'Peranti').slice(0, 60), since: t, seen: t };
+    a.device = baharu;
     a.last = device;
     await this.save(a);
     return { data: { ok: true, bound: true, ...this.summary(a, t), playSemak: this.playSenarai(a, t).length > 0 } };
@@ -158,12 +180,13 @@ export class Akaun {
   async op_keluar({ device }) {
     const a = await this.load();
     if (a.device && a.device.id === device) { a.device = null; await this.save(a); }
+    else if (a.device2 && a.device2.id === device) { delete a.device2; await this.save(a); }
     return { data: { ok: true } };
   }
 
   async op_percubaan({ device }) {
     const t = nowSec(), a = await this.load();
-    if (!a.device || a.device.id !== device) return { status: 409, data: { code: 'device', error: 'Peranti ini tidak aktif untuk akaun anda.' } };
+    if (!this.aktif(a, device)) return { status: 409, data: { code: 'device', error: 'Peranti ini tidak aktif untuk akaun anda.' } };
     if (a.trial) return { status: 409, data: { code: 'used', error: 'Percubaan percuma untuk akaun ini telah digunakan.' } };
     a.trial = t;
     a.ents.push({ p: 'lengkap', x: t + TRIAL_DAYS * day, b: 'PERCUBAAN' });
@@ -173,7 +196,7 @@ export class Akaun {
 
   async op_tambah({ device, ent }) {
     const t = nowSec(), a = await this.load();
-    if (!a.device || a.device.id !== device) return { status: 409, data: { code: 'device', error: 'Peranti ini tidak aktif untuk akaun anda.' } };
+    if (!this.aktif(a, device)) return { status: 409, data: { code: 'device', error: 'Peranti ini tidak aktif untuk akaun anda.' } };
     if (!a.ents.some(e => e.b === ent.b)) a.ents.push(ent);
     a.ents = a.ents.filter(e => e.x > t - 30 * day);
     await this.save(a);
@@ -190,7 +213,7 @@ export class Akaun {
   // Ringkasan akaun; device memastikan peranti aktif, h (atau transaksi App Store) menyertakan rekod itu (tanpa token)
   async op_playRingkas({ device, h, transaksi }) {
     const t = nowSec(), a = await this.load();
-    if (device && (!a.device || a.device.id !== device)) return { status: 409, data: { code: 'device', error: 'Peranti ini tidak aktif untuk akaun anda.' } };
+    if (device && !this.aktif(a, device)) return { status: 409, data: { code: 'device', error: 'Peranti ini tidak aktif untuk akaun anda.' } };
     if (transaksi) h = (Object.entries(a.play).find(([, r]) => r.toko === 'apple' && r.token === transaksi) || [])[0];
     const r = h && Object.hasOwn(a.play, h) ? a.play[h] : null;
     const rekod = r && { h, status: r.status, tamat: r.tamat, auto: r.auto, percubaan: r.percubaan, gagal: !!r.gagal, perlu: perluSemak(r, t), hidup: a.ents.some(e => e.g === h && e.x > t) };
@@ -349,7 +372,8 @@ export async function handleAkaun(req, env, path, sign) {
   if (path === '/akaun/keluar') return callDO(env, `u:${who.uid}`, { op: 'keluar', device });
 
   if (path === '/akaun/sesi') {
-    const ask = pw => callDO(env, `u:${who.uid}`, { op: 'sesi', device, label: b.label, takeover: !!b.takeover, pw });
+    const dua = await duaPeranti(who, env);
+    const ask = pw => callDO(env, `u:${who.uid}`, { op: 'sesi', device, label: b.label, takeover: !!b.takeover, pw, dua });
     let r = await ask(false);
     // Kata laluan diperiksa dengan Firebase sekali sahaja; selepas itu akaun mengingatinya
     if (r.status === 403 && r.data.code === 'password' && env.FIREBASE_API_KEY && await hasPassword(who.token, env)) r = await ask(true);
