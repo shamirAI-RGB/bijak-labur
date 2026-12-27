@@ -228,11 +228,6 @@
     el.innerHTML = head + `
       <div class="fq-crumb"><a href="#ibadah/fiqh">Fiqh</a>${icon('chev')}<span>Tanya AI</span></div>
       <div class="fq-hero" style="--c:#c9853a"><span lang="ar" dir="rtl">اسأل</span><div><h2>Tanya AI berasaskan rujukan</h2><p>Setiap jawapan mesti bersandarkan sumber yang boleh anda buka sendiri.</p></div></div>
-      <ol class="fq-flow fq-ai-rules">
-        <li><span class="num">1</span>AI hanya boleh memetik ${Object.keys(D.KITAB).length} kitab muktabar (Shamela; ${mazhabAda()}, serta kitab perbandingan mazhab), Al-Quran, hadis, fatwa rasmi Malaysia, ${D.MODEN.length} dokumen keputusan rasmi moden untuk isu semasa, dan fatwa serta irsyad terkini daripada laman web rasmi Jabatan Mufti setiap negeri dan portal e-SMAF.</li>
-        <li><span class="num">2</span>Setiap petikan disemak dengan teks halaman sumber. Petikan yang tidak sepadan dibuang. Petikan kitab dipaparkan bersama gambar muka surat cetakannya, atau teks digital halaman itu daripada Shamela jika gambarnya belum tersedia.</li>
-        <li><span class="num">3</span>Jika tiada sumber yang sah, AI menjawab "tidak pasti" dan meminta anda merujuk mufti.</li>
-      </ol>
       <div class="card">
         <label for="fqAsk" class="small muted">Soalan anda</label>
         <textarea id="fqAsk" rows="3" maxlength="500" placeholder="Cth. Apakah hukum menggunakan leverage dalam trading saham?"></textarea>
@@ -241,10 +236,15 @@
         <p class="small muted fq-baki" id="fqBaki"></p>
       </div>
       <div id="fqAns" aria-live="polite"></div>
+      <ol class="fq-flow fq-ai-rules">
+        <li><span class="num">1</span>AI hanya boleh memetik ${Object.keys(D.KITAB).length} kitab muktabar (Shamela; ${mazhabAda()}, serta kitab perbandingan mazhab), Al-Quran, hadis, fatwa rasmi Malaysia, ${D.MODEN.length} dokumen keputusan rasmi moden untuk isu semasa, dan fatwa serta irsyad terkini daripada laman web rasmi Jabatan Mufti setiap negeri dan portal e-SMAF.</li>
+        <li><span class="num">2</span>Setiap petikan disemak dengan teks halaman sumber. Petikan yang tidak sepadan dibuang. Petikan kitab dipaparkan bersama gambar muka surat cetakannya, atau teks digital halaman itu daripada Shamela jika gambarnya belum tersedia.</li>
+        <li><span class="num">3</span>Jika tiada sumber yang sah, AI menjawab "tidak pasti" dan meminta anda merujuk mufti.</li>
+      </ol>
       <section aria-labelledby="fqSedia">
         <h2 class="grid-title" id="fqSedia">Soalan yang kerap ditanya</h2>
-        <p class="muted small">${FiqhSoalan.S.length} soalan dengan jawapan dan dalil yang sudah disediakan. Terbuka kepada semua, tanpa log masuk, dan tidak mengurangkan baki soalan anda.</p>
-        <div class="chips fq-ai-eg" role="group" aria-label="Pilih bab">${D.BAB.map(b => `<button class="chip" data-fq-bab="${b.k}">${esc(b.name)}</button>`).join('')}</div>
+        <p class="muted small"><span id="fqJum">${FiqhSoalan.S.length.toLocaleString('en-MY')}</span> soalan dengan jawapan dan dalil yang sudah disediakan. Terbuka kepada semua, tanpa log masuk, dan tidak mengurangkan baki soalan anda.</p>
+        <div class="chips fq-ai-eg" role="group" aria-label="Pilih bab" id="fqBab">${cipBab()}</div>
         <div class="list" id="fqSenarai"></div>
       </section>
       <a class="card fq-ai-cta fq-bank-cta" href="#ibadah/fiqh/soalan"><span class="fq-ai-ico">${icon('book')}</span><span class="q-main"><b>Bank soalan Jabatan Mufti</b><small>Lebih 10,000 soal jawab dan fatwa yang ditulis oleh jabatan mufti, bersama dalilnya. Percuma, tanpa log masuk.</small></span>${icon('chev', 'ic chev')}</a>
@@ -254,33 +254,63 @@
   /* ---------- Soalan sedia ada (js/fiqh-soalan.js) ---------- */
   const M = Object.fromEntries(D.MASALAH.map(m => [m.k, m]));
   const barisSoalan = s => `<button class="fq-row fq-soal" data-fq-soal="${FiqhSoalan.S.indexOf(s)}"><span class="q-main"><b>${esc(s.q)}</b></span>${icon('chev', 'ic chev')}</button>`;
+  const babSoalan = s => s.bab || M[s.m].bab;
+  // Bab kitab dahulu, kemudian bab yang hanya ada dalam jawapan jabatan mufti (haji, nikah, makanan ...)
+  const babSedia = () => [...D.BAB.map(b => [b.k, b.name]), ...Object.entries(FiqhBank.BAB).filter(([k]) => !BAB[k] && FiqhSoalan.S.some(s => s.bab === k))];
+  const cipBab = () => babSedia().map(([k, n]) => `<button class="chip" data-fq-bab="${k}">${esc(n)}</button>`).join('');
+  // Jawapan jabatan mufti ditambah pada halaman yang sudah terbuka, tanpa mengubah bab yang sedang dipilih
+  function muatSedia() {
+    const jum = $('#fqJum'), ada = FiqhSoalan.S.length;
+    FiqhSoalan.muat().then(() => {
+      if (!jum.isConnected || FiqhSoalan.S.length === ada) return;
+      const k = $('[data-fq-bab].active')?.dataset.fqBab || 'muamalat';
+      jum.textContent = FiqhSoalan.S.length.toLocaleString('en-MY'); $('#fqBab').innerHTML = cipBab();
+      senaraiSoalan(k, $$('#fqSenarai [data-fq-soal]').length > 8); if ($('#fqSerupa').innerHTML) serupa();
+    }).catch(() => {});
+  }
   function senaraiSoalan(k, semua) {
     const n = $('#fqSenarai'); if (!n) return;
     $$('[data-fq-bab]').forEach(b => { const on = b.dataset.fqBab === k; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
-    const L = FiqhSoalan.S.filter(s => M[s.m].bab === k), had = semua ? L.length : 8;
+    const L = FiqhSoalan.S.filter(s => babSoalan(s) === k), had = semua ? L.length : 8;
     n.innerHTML = L.slice(0, had).map(barisSoalan).join('') + (L.length > had ? `<button class="fq-row fq-soal fq-lagi" data-fq-lagi="${k}">Tunjuk ${L.length - had} soalan lagi</button>` : '');
   }
   function serupa() {
     const n = $('#fqSerupa'), ta = $('#fqAsk'); if (!n || !ta) return;
     const r = ta.value.trim().length < 4 ? [] : FiqhSoalan.cari(ta.value);
-    const papar = bank => { n.innerHTML = r.length || bank.length ? `<p class="small muted">Soalan serupa yang sudah dijawab:</p><div class="list">${r.map(barisSoalan).join('')}${bank.map(FiqhBank.baris).join('')}</div>` : ''; };
+    const papar = bank => { n.innerHTML = r.length || bank.length ? `<p class="small muted">Soalan berkaitan yang sudah dijawab. Pilih jika sama dengan soalan anda:</p><div class="list">${r.map(barisSoalan).join('')}${bank.map(FiqhBank.baris).join('')}</div>` : ''; };
     const q = ta.value.trim();
-    papar(q.length < 4 ? [] : FiqhBank.cadangan(q).slice(0, 4));
+    // Paling banyak empat cadangan, supaya butang Tanya tidak tertolak jauh ke bawah
+    const lain = () => FiqhBank.cadangan(q).slice(0, Math.max(1, 3 - r.length));
+    papar(q.length < 4 ? [] : lain());
     // Bank soalan Jabatan Mufti dimuat kali pertama pengguna menaip; cadangan ditambah apabila ia siap
-    if (q.length >= 4) FiqhBank.muat().then(() => { if (n.isConnected && ta.value.trim() === q) papar(FiqhBank.cadangan(q).slice(0, 4)); }).catch(() => {});
+    if (q.length >= 4) FiqhBank.muat().then(() => { if (n.isConnected && ta.value.trim() === q) papar(lain()); }).catch(() => {});
+  }
+  // Sesetengah laman mufti tiada tajuk, jadi "tajuk" ialah potongan ayat atau surat penanya: label umum dipakai
+  const labelMufti = t => /…$|^(?:T |merujuk|saya|assalam|salam|berkenaan|berhubung|mohon|terima kasih|adapun|juga|sebagaimana|tuan|ustaz)/i.test(t) || t.length > 140 ? 'Buka jawapan penuh' : t;
+  /* Soalan dan jawapan yang ditinggalkan untuk membuka artikel mufti dipaparkan semula apabila pengguna kembali */
+  let tinggal = null, sediaKini = null;
+  function sambung() {
+    const t = tinggal; tinggal = null; if (!t) return false;
+    $('#fqAsk').value = t.q;
+    if (t.s) jawabSedia(t.s, true); else if (t.tawar) tawarBank(t.q, $('#fqAns')); else serupa();
+    return true;
   }
   function jawabSedia(s, skrol) {
     const m = M[s.m], box = $('#fqAns'); if (!box) return;
     if (asking) { toast('Tunggu jawapan Tanya AI siap dahulu.'); return; }
-    seq++; box._ans = null;
-    box.innerHTML = `<article class="fq-detail fq-ai-ans">
+    seq++; box._ans = null; sediaKini = s;
+    box.innerHTML = `<article class="fq-detail fq-ai-ans" data-fq-sedia>
       <div class="row-between"><p class="small muted fq-ai-q">${esc(s.q)}</p><span class="fq-ai-st ok">${icon('check')}Jawapan sedia ada</span></div>
       <p class="fq-sum">${esc(s.j)}</p>
-      ${m.nota ? `<p class="note">${icon('alert')}<span>${esc(m.nota)}</span></p>` : ''}
+      ${s.b ? `<p class="small muted">Ringkasan ini disusun daripada jawapan jabatan mufti di bawah, bukan fatwa baharu. Buka jawapan penuh untuk membaca dalil dan syaratnya.</p>
+      <h3 class="fq-sec">Jawapan penuh jabatan mufti</h3>
+      <div class="list">${s.b.map(([id, t]) => FiqhBank.baris({ id, q: labelMufti(t), k: id.split('-')[0] })).join('')}</div>
+      <div class="actions"><button class="btn sm ghost" data-fq-lanjut="${esc(s.q)}">${icon('quote')}Tanya AI untuk huraian</button></div>
+    </article>` : `${m.nota ? `<p class="note">${icon('alert')}<span>${esc(m.nota)}</span></p>` : ''}
       <h3 class="fq-sec">Dalil dan rujukan</h3>
       ${rantaian(m, s.f)}
       <div class="actions"><a class="btn sm ghost" href="#ibadah/fiqh/${m.bab}/${m.k}">${icon('book')}${esc(m.t)}</a><button class="btn sm ghost" data-fq-lanjut="${esc(s.q)}">${icon('quote')}Tanya AI untuk huraian</button></div>
-    </article>`;
+    </article>`}`;
     fillSources(seq);
     if (skrol) box.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
@@ -349,16 +379,18 @@
       <div class="actions"><button type="button" class="btn sm ghost" data-fq-lanjut="${esc(q)}">${icon('search')}Tetap tanya AI</button></div>
     </section>`;
     $('#fqSerupa').innerHTML = '';
-    $('#fqTawarH').focus({ preventScroll: true }); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    $('#fqTawarH').focus({ preventScroll: true }); box.scrollIntoView({ block: 'start', behavior: 'smooth' });
     return true;
   }
   async function ask(terusAI) {
     const q = ($('#fqAsk').value || '').replace(/\s+/g, ' ').trim(), box = $('#fqAns');
     if (asking) return;
     if (q.length < 5) { box.innerHTML = '<p class="muted small">Tulis soalan sekurang-kurangnya 5 huruf.</p>'; return; }
+    // Jawapan jabatan mufti biasanya sudah dimuat; yang lambat atau gagal tidak menahan soalan
+    if (!terusAI) { const my = seq; await Promise.race([FiqhSoalan.muat(), new Promise(r => setTimeout(r, 3000))]).catch(() => {}); if (asking || my !== seq || !box.isConnected) return; }
     // Soalan yang sama dengan soalan sedia ada dijawab terus, tanpa AI dan tanpa mengurangkan baki
     const sedia = !terusAI && FiqhSoalan.tepat(q);
-    if (sedia) return jawabSedia(sedia);
+    if (sedia) { $('#fqSerupa').innerHTML = ''; return jawabSedia(sedia, true); }
     // Tawaran untuk soalan sebelum ini tidak boleh kekal di bawah soalan baharu
     if (!terusAI) $('.fq-tawar', box)?.remove();
     if (!terusAI && await tawarBank(q, box)) return;
@@ -509,7 +541,7 @@
   function render(target, args, head) {
     el = target; seq++; FiqhBank.tutup();
     if (args[0] === 'soalan') { args[1] ? FiqhBank.satu(el, args[1], head) : FiqhBank.senarai(el, head); return; }
-    if (args[0] === 'tanya') { tanya(head); senaraiSoalan('muamalat'); if (akhir) answer(akhir.d, akhir.q); muatKuota(); window.scrollTo({ top: 0 }); return; }
+    if (args[0] === 'tanya') { tanya(head); senaraiSoalan('muamalat'); muatSedia(); const semula = !!tinggal; if (!semula && akhir) answer(akhir.d, akhir.q); muatKuota(); if (!sambung()) window.scrollTo({ top: 0 }); return; }
     const b = args[0] && BAB[args[0]];
     if (!b) return home(head);
     const m = args[1] && D.MASALAH.find(x => x.bab === b.k && x.k === args[1]);
@@ -547,6 +579,7 @@
     if (lg) { senaraiSoalan(lg.dataset.fqLagi, true); const b = $$('#fqSenarai .fq-soal')[8]; if (b) b.focus(); return; }
     if (sl) return jawabSedia(FiqhSoalan.S[+sl.dataset.fqSoal], true);
     if (lj) { $('#fqAsk').value = lj.dataset.fqLanjut; return ask(true); }
+    if (e.target.closest('#fqAns .fq-bank-baris, #fqSerupa .fq-bank-baris') && $('#fqAsk')) { tinggal = { q: $('#fqAsk').value, s: $('#fqAns [data-fq-sedia]') && e.target.closest('#fqAns') ? sediaKini : null, tawar: !!e.target.closest('.fq-tawar') }; return; }
     const apa = e.target.closest('[data-fq-apa], [data-fq-apa-teks], [data-fq-apa-semua]'), A = apa && (($('#fqAns') || {})._ans || {}).apa;
     if (apa) {
       if (!A) return;

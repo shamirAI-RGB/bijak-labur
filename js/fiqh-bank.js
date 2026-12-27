@@ -30,7 +30,7 @@ const FiqhBank = (function () {
 
   const cari = (teks, ambang = 0.35) => S ? indeks.cari(teks).filter(x => x.n >= ambang).map(x => S[x.i]) : [];
   // Cadangan semasa menaip: soalan yang bercanggah pada perkataan penentu (cth. sengaja dan lupa) tidak dicadangkan
-  const cadangan = (teks, ambang = 0.55) => S ? indeks.cari(teks).filter(x => x.n >= ambang && !x.canggah).map(x => S[x.i]) : [];
+  const cadangan = (teks, ambang = 0.6) => S ? indeks.cari(teks).filter(x => x.n >= ambang && !x.canggah && !x.asing && !S[x.i].q.endsWith('…')).map(x => S[x.i]) : [];
   // Tawaran selepas butang Tanya: hanya jika semua kata soalan ada dalam tajuk dan tiada perkataan yang mengubah hukum berbeza
   const tawaran = teks => S ? indeks.cari(teks).filter(x => x.kuat).map(x => S[x.i]) : [];
   const baris = s => `<a class="fq-row fq-soal fq-bank-baris" href="#ibadah/fiqh/soalan/${esc(s.id)}"><span class="q-main"><b>${esc(s.q)}</b>${s.konteks ? `<span class="fq-bank-konteks">${esc(s.konteks)}</span>` : ''}<small>${esc([JENIS[s.jenis] || JENIS.hukum, negeri(s.k), s.kitab].filter(Boolean).join(', '))}</small></span>${icon('chev', 'ic chev')}</a>`;
@@ -116,5 +116,5 @@ const FiqhBank = (function () {
     if (e.target.closest('[data-fb-salin]') && buka) { try { await navigator.clipboard.writeText(teksSalin(buka)); toast('Jawapan disalin'); } catch { toast('Tidak dapat menyalin'); } }
   });
 
-  return { senarai, satu, muat, cari, cadangan, tawaran, baris, tutup: () => { seq++; } };
+  return { BAB, senarai, satu, muat, cari, cadangan, tawaran, baris, tutup: () => { seq++; } };
 })();

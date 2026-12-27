@@ -200,40 +200,41 @@ const FiqhSoalan = (function () {
     ['emas', 'Adakah emas barang ribawi?', 'Ya. Sebab itu jual belinya mesti serta-merta dan berlaku serah terima sebelum kedua-dua pihak berpisah.', 'riba perak']
   ].map(([m, q, j, k = '', f = []]) => ({ m, q, j, k, f }));
 
-  /* ---------- Carian: kata yang jarang muncul diberi berat lebih, supaya "hukum" atau "boleh" sahaja tidak dikira padanan ---------- */
-  const HENTI = new Set('apa apakah ada adakah boleh bolehkah hukum bagaimana macam mana kenapa bila bilakah siapa siapakah yang di ke dari daripada pada dengan untuk dan atau ini itu saya kita kami nak kalau jika tak tidak secara dalam oleh ialah adalah perlu perlukah guna menggunakan melalui sahkah wajibkah berapa berapakah ketika waktu malaysia islam menurut'.split(' '));
-  const SAMA = { wudhu: 'wuduk', wudu: 'wuduk', sembahyang: 'solat', shalat: 'solat', crypto: 'kripto', gold: 'emas', stock: 'saham', option: 'opsyen', options: 'opsyen', tayamum: 'tayammum', bunga: 'riba', interest: 'riba', faedah: 'riba', shariah: 'syariah', perempuan: 'wanita', dagangan: 'trading', futures: 'futures', btc: 'bitcoin' };
-  const norma = s => String(s || '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  const kata = s => [...new Set(norma(s).split(' ').filter(w => w.length > 1 && !HENTI.has(w)).map(w => Object.hasOwn(SAMA, w) ? SAMA[w] : w))];
-  const INDEKS = S.map(s => ({ s, q: new Set(kata(s.q)), semua: new Set(kata(`${s.q} ${s.k}`)) }));
-  const df = {};
-  INDEKS.forEach(x => x.semua.forEach(w => { df['_' + w] = (df['_' + w] || 0) + 1; }));
-  const berat = w => Math.log(1 + S.length / (df['_' + w] || 0.5));
+  /* Jawapan ringkas yang ditulis semula daripada artikel jabatan mufti (data/fiqh/soalan-mufti.json). Setiap satu: [bab, soalan, jawapan,
+     kata carian, [[id artikel dalam bank soalan, tajuk artikel]]]. Artikel penuh dibuka di #ibadah/fiqh/soalan/<id>.
+     Fail itu besar, jadi ia hanya dimuat apabila Tanya AI dibuka. Jika gagal, soalan di atas masih berfungsi dan ia dicuba semula. */
+  const tambah = L => { S.push(...L.map(([bab, q, j, k, b]) => ({ m: '', bab, q, j, k, f: [], b }))); carian = padan = null; };
+  let janji = null;
+  const muat = () => janji ||= fetch('data/fiqh/soalan-mufti.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(tambah).catch(e => { janji = null; throw e; });
 
-  /* Soalan sedia ada yang hampir sama. Sekurang-kurangnya separuh berat kata soalan pengguna mesti sepadan. */
-  function cari(teks, had = 4) {
-    const w = kata(teks); if (!w.length) return [];
-    const jumlah = w.reduce((n, x) => n + berat(x), 0);
-    return INDEKS.map(x => ({ s: x.s, p: x.q.size, n: w.reduce((n, k) => n + (x.q.has(k) ? 1.15 : x.semua.has(k) ? 1 : 0) * berat(k), 0) / jumlah }))
-      .filter(x => x.n >= 0.5).sort((a, b) => b.n - a.n || a.p - b.p).slice(0, had).map(x => x.s);
-  }
+  const norma = s => String(s || '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  let carian = null;
+  const calon = teks => (carian ||= FiqhPadan.indeks(S.map(s => ({ q: s.q, kata: s.k })))).cari(teks);
+  /* Cadangan semasa menaip. Soalan yang bercanggah, atau yang tidak menyebut perkataan penentu yang ditulis pengguna
+     (cth. "lelaki", "sengaja", "tanpa"), tidak dicadangkan. */
+  const cari = (teks, had = 3) => calon(teks).filter(x => x.n >= 0.55 && !x.canggah && !x.asing).slice(0, had).map(x => S[x.i]);
   const tepat = teks => { const n = norma(teks); return S.find(s => norma(s.q) === n) || null; };
   /* Soalan yang sama tetapi ditulis dengan ejaan atau loghat lain ("mcm mana cara mandi wajib"). Padanan ketat FiqhPadan yang sama
      seperti bank Jabatan Mufti, dan hanya ditawarkan: pengguna yang memilih. Soalan satu perkataan ("hukum dropship") mesti sama tepat
      perkataannya dan jenis tanyanya, kerana satu perkataan sahaja tidak cukup untuk membezakan "apa itu riba" dengan "hukum riba". */
-  const JENIS = [['maksud', /\b(maksud|erti|definisi|apa(kah)? (itu|tu))\b/], ['sebab', /\b(kenapa|knp|mengapa|nape)\b/], ['berapa', /\b(berapa|brp|brapa)/], ['bila', /\b(bila|bilakah|pukul)\b/], ['siapa', /\b(siapa|sapa)/], ['cara', /\b(bagaimana|macam ?mana|mcm ?mana|cara|camne|camna)/]];
+  const JENIS = [['senarai', /\b(apa|apakah|mende) (yg|yang|benda|perkara)\b|\bperkara\b/], ['maksud', /\b(maksud|erti|definisi|apa(kah)? (itu|tu))\b/], ['sebab', /\b(kenapa|knp|mengapa|nape)\b/], ['berapa', /\b(berapa|brp|brapa)/], ['bila', /\b(bila|bilakah|pukul)\b/], ['siapa', /\b(siapa|sapa)/], ['cara', /\b(bagaimana|macam ?mana|mcm ?mana|cara|camne|camna)/]];
   const jenis = t => { const n = norma(t), j = JENIS.find(x => x[1].test(n)); return j ? j[0] : 'hukum'; };
+  // "ketam halal x" bermaksud makan ketam, "hukum rokok" bermaksud menghisap rokok
+  const PERBUATAN = new Set(['makan', 'minum', 'hisap', 'labur', 'dengar', 'cukur']);
   const TAKRIF = new Set(['maksud', 'erti', 'definisi']), teras = t => FiqhPadan.huraikan(t).kata.filter(w => !TAKRIF.has(w));
   let padan = null;
+  // Sama ketatnya dengan x.kuat, tetapi tajuk boleh lebih panjang daripada soalan ("ketam halal x" dan "Halalkah makan ketam?")
+  const cukup = x => x.kuat || (x.tajuk && x.nafiSama && !x.canggah && !x.lebih.length && x.tutup >= 0.3);
   const serupa = (teks, had = 2) => {
-    padan ||= { cari: FiqhPadan.indeks(S.map(s => ({ q: s.q }))).cari, kata: S.map(s => teras(s.q)), jenis: S.map(s => jenis(s.q)) };
+    padan ||= { kata: S.map(s => teras(s.q)), jenis: S.map(s => jenis(s.q)) };
+    padan.satu ||= padan.kata.map(k => k.length === 1 ? k[0] : k.length === 2 && PERBUATAN.has(k[0]) ? k[1] : '');
     const w = teras(teks), j = jenis(teks), sama = i => padan.jenis[i] === j;
-    return padan.cari(teks)
-      .filter(x => w.length === 1 ? !x.canggah && sama(x.i) && padan.kata[x.i].length === 1 && padan.kata[x.i][0] === w[0] : x.kuat && (j === 'hukum' || sama(x.i)))
+    return calon(teks)
+      .filter(x => w.length === 1 ? !x.canggah && sama(x.i) && padan.satu[x.i] === w[0] : w.length > 1 && cukup(x) && (j === 'hukum' || sama(x.i)))
       .sort((a, b) => sama(b.i) - sama(a.i) || b.n - a.n).slice(0, had).map(x => S[x.i]);
   };
 
-  return { S, cari, tepat, serupa, kata };
+  return { S, muat, tambah, cari, tepat, serupa };
 })();
 
 /* Ar-Rushd: padanan soalan untuk bank soalan Jabatan Mufti (js/fiqh-bank.js). Peraturan tetap sahaja, tanpa AI.
@@ -244,10 +245,10 @@ const FiqhPadan = (function () {
   const peta = t => { const o = new Map(); t.trim().split('\n').forEach(b => { const [k, v] = b.split(':'); v.trim().split(/\s+/).forEach(w => o.set(w, k.trim())); }); return o; };
   const set = t => new Set(t.trim().split(/\s+/));
   // Ejaan, singkatan, loghat dan istilah Inggeris bagi perkataan yang SAMA maksudnya sahaja
-  const SAMA = peta(`tidak: x tak tk tdk xde takde takda takdak tiada tanpa bukan bkn dak
+  const SAMA = peta(`tidak: x tak tk tdk xde without takde takda takdak tiada tanpa bukan bkn dak
     boleh: blh bleh leh bole buleh
     solat: solah salat shalat sholat sembahyang smbhyg semayang pray prayer
-    wuduk: wudhu wudhuk wudu wuduq wudlu udhu
+    wuduk: wudhu wudhuk wudu wuduq wudlu udhu wudk wudok wuduh
     tayammum: tayamum
     puasa: posa pose puase fasting shaum
     ramadan: ramadhan romadhon
@@ -271,7 +272,7 @@ const FiqhPadan = (function () {
     umrah: umroh
     talak: talaq
     nikah: menikah menikahi mengahwini dikahwini kahwin kawin berkahwin perkahwinan pernikahan kawen married marry
-    wanita: perempuan pompuan ppuan pmpuan prempuan muslimah cewek
+    wanita: women woman perempuan pompuan ppuan pmpuan prempuan muslimah cewek
     lelaki: llaki
     isteri: istri wife bini
     suami: husband
@@ -305,7 +306,7 @@ const FiqhPadan = (function () {
     darurat: dharurat
     syak: syakki
     zina: berzina penzinaan
-    kentut: berkentut
+    kentut: berkentut terkentut
     kencing: kencingnya
     bukanislam: nonmuslim
     zakat: zkt
@@ -319,7 +320,7 @@ const FiqhPadan = (function () {
     insurans: insuran insurance
     kwsp: epf
     masak: memasak dimasak
-    minta: meminta
+    minta: meminta mintak
     bawa: bwk bwak bawak
     masuk: memasukkan dimasukkan kemasukan
     bersih: membersihkan dibersihkan pembersihan
@@ -358,12 +359,20 @@ const FiqhPadan = (function () {
     sentuh: sentuhan bersentuhan bersentuh menyentuh tersentuh
     tidur: tido tdo tidor tidurnya
     makan: mkn memakan
-    minum: meminum
+    minum: meminum minom
     baca: membaca bacaan
     ambil: ambik amik mengambil
     bayar: byr membayar pembayaran dibayarkan byrkan bayaran
     ganti: gnti mengganti menggantikan
     lewat: lambat
+    vape: vaping
+    dropship: dropshipping
+    batal: membatalkan batalkan terbatal batai
+    kumur: berkumur
+    seluruh: semua keseluruhan
+    muzik: lagu
+    tanam: kebumi mengebumikan dikebumikan pengebumian menanam ditanam
+    cutex: catkuku
     tangguh: menangguhkan
     satu: 1
     dua: 2
@@ -399,7 +408,7 @@ const FiqhPadan = (function () {
   const FRASA = [[/\bgrace period\b/g, 'tempoh tangguh'], [/\blaki (?=(?:dan |dgn |dengan |n )?(?:perempuan|pompuan|ppuan|pmpuan|prempuan|wanita)\b)/g, 'lelaki '],
     [/\bair sembahyang\b/g, 'wuduk'], [/\b(?:datang|dtg) bulan\b/g, 'haid'], [/\b(?:bukan|x|tak) islam\b|\bnon muslim\b|\bbukan muslim\b/g, 'bukanislam'],
     [/\b(?:buy now pay later|beli (?:dulu|sekarang) bayar (?:kemudian|nanti))\b/g, 'bnpl'], [/\b(?:shopee pay ?later|spay ?later(?: shopee)?|shopee paylater)\b/g, 'spaylater'],
-    [/\bkapal terbang\b/g, 'kapalterbang'], [/\bkanak kanak\b/g, 'kanakkanak'], [/\bdalam talian\b/g, 'online'], [/\bmata wang\b/g, 'matawang'], [/\b(?:credit card|kad kredit)\b/g, 'kadkredit'],
+    [/\bkapal terbang\b/g, 'kapalterbang'], [/\b(?:cat kuku|nail polish)\b/g, 'cutex'], [/\bshort sell(?:ing)?\b/g, 'shortsell'], [/\bpre order\b/g, 'preorder'], [/\bkanak kanak\b/g, 'kanakkanak'], [/\bdalam talian\b/g, 'online'], [/\bmata wang\b/g, 'matawang'], [/\b(?:credit card|kad kredit)\b/g, 'kadkredit'],
     [/\b(?:anak )?(?:luar nikah|(?:tidak|tak|x) sah taraf)\b/g, 'anak luarnikah'], [/\bmandi (?:junub|janabah|hadas besar)\b/g, 'mandi wajibmandi'], [/\bmandi (?:yang )?wajib\b/g, 'mandi wajibmandi'],
     [/\bmenyembahyangkan\b/g, 'solat'], [/\btahun depan\b/g, 'tahun seterusnya'], [/\b(?:puasa|posa) (?:ganti|gnti)\b|\b(?:ganti|gnti) (?:puasa|posa)\b/g, 'qada puasa'], [/\b(?:solat|sembahyang) (?:ganti|gnti)\b|\b(?:ganti|gnti) (?:solat|sembahyang)\b/g, 'qada solat'],
     [/\b(?:x|tak|tidak|tanpa) (?:di)?sengaja(?:kan)?\b/g, 'takdisengajakan'], [/\bmain (?:main|2)\b|\bmain2\b/g, 'gurau'], [/\b(solat|sembahyang|puasa|haji) (?:wajib|fardhu|fardu)\b/g, '$1 fardu'], [/\bfardhu\b/g, 'fardu'], [/\bx ray\b/g, 'xray'], [/(\d) ?x\b/g, '$1 kali'], [/\btrade in\b/g, 'tradein'], [/\bhari (?:raya|jadi)\b/g, m => m.replace(' ', '')],
@@ -488,12 +497,13 @@ const FiqhPadan = (function () {
     /** -> [{ i, n: 0..1, kuat }] tersusun. kuat = tajuk tidak terpotong, semua perkataan soalan ada dalamnya dan tiada perkataan penentu yang berbeza. */
     function cari(teks) {
       const s = huraikan(teks); if (!s.kata.length) return [];
-      const skor = new Map(), tepat = new Map(); let jumlah = 0;
+      const skor = new Map(), tepat = new Map(), semua = new Map(), kurang = new Map(); let jumlah = 0;
       for (const w of s.kata) {
         const ada = peta.has(w), calon = [[w, 1], ...(jiran.get(w) || []).map(x => [x, 0.6]), ...(ada ? [] : dekat(w).map(x => [x, 0.85]))].filter(x => peta.has(x[0]));
         const b = calon.length ? berat(calon[0][0]) : Math.log(1 + N); jumlah += b;
         const terbaik = new Map();
-        for (const [x, f] of calon) { const L = peta.get(x); for (let j = 0; j < L.length; j += 2) { const v = f * L[j + 1]; if (v > (terbaik.get(L[j]) || 0)) terbaik.set(L[j], v); if (x === w && L[j + 1] === 1) tepat.set(L[j], (tepat.get(L[j]) || 0) + 1); } }
+        for (const [x, f] of calon) { const L = peta.get(x); for (let j = 0; j < L.length; j += 2) { const v = f * L[j + 1]; if (v > (terbaik.get(L[j]) || 0)) terbaik.set(L[j], v); if (x === w) { semua.set(L[j], (semua.get(L[j]) || 0) + 1); if (L[j + 1] === 1) tepat.set(L[j], (tepat.get(L[j]) || 0) + 1); } } }
+        if (PENENTU.has(w)) kurang.set(w, terbaik);
         terbaik.forEach((v, i) => skor.set(i, (skor.get(i) || 0) + v * b));
       }
       const out = [];
@@ -501,7 +511,10 @@ const FiqhPadan = (function () {
         const liput = v / jumlah; if (liput < 0.3) return;
         const d = D[i], c = canggah(s, d), tutup = Math.min(1, v / (d.n || 1));
         const kuat = !c && !baris[i].q.endsWith('…') && s.kata.length > 1 && tepat.get(i) === s.kata.length && tutup >= 0.5 && d.kata.every(w => !PENENTU.has(w) || s.kata.includes(w));
-        out.push({ i, n: liput * (0.85 + 0.15 * tutup) * (c ? 0.9 : 1), kuat, canggah: c });
+        /* penuh = semua perkataan soalan ada dalam tajuk atau kata kuncinya; asing = soalan membawa perkataan penentu yang tiada langsung pada calon;
+           lebih = tajuk membawa perkataan penentu yang tidak disebut dalam soalan */
+        out.push({ i, n: liput * (0.85 + 0.15 * tutup) * (c ? 0.9 : 1), kuat, canggah: c, tutup, penuh: semua.get(i) === s.kata.length, tajuk: tepat.get(i) === s.kata.length,
+          asing: [...kurang.values()].some(m => !m.has(i)), nafiSama: [...s.nafi][0] === [...d.nafi][0], lebih: d.kata.filter(w => PENENTU.has(w) && !s.kata.includes(w)) });
       });
       return out.sort((a, b) => b.n - a.n || a.i - b.i);
     }
