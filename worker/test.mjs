@@ -106,6 +106,26 @@ r = await call('/akaun/sesi', { device: DEV_D, takeover: true }); d = await r.js
 assert.equal(r.status, 429); assert.equal(d.code, 'limit'); assert.ok(d.next > Date.now() / 1000);
 await call('/akaun/keluar', { device: DEV_C });
 
+// Akaun pemilik: dua peranti serentak tanpa had tukar; e-mel mesti disahkan
+{
+  env.AKAUN_DUA_PERANTI = 'lain@x.co, Pemilik@X.co';
+  pwUsers.add('pemilik'); pwUsers.add('penyamar');
+  const P = await idToken('pemilik', { email: 'pemilik@x.co', email_verified: true });
+  const sesi = (device, takeover, tok = P) => call('/akaun/sesi', { device, takeover }, undefined, tok);
+  for (const dv of [DEV_A, DEV_B]) assert.equal((await sesi(dv)).status, 200);
+  for (const dv of [DEV_A, DEV_B]) assert.equal((await sesi(dv)).status, 200);
+  // Peranti ketiga dan seterusnya menggantikan yang paling lama, tanpa had
+  for (const dv of [DEV_C, DEV_D, DEV_A, DEV_B, DEV_C]) assert.equal((await sesi(dv)).status, 200);
+  assert.equal((await call('/akaun/keluar', { device: DEV_C }, undefined, P)).status, 200);
+  assert.equal((await sesi(DEV_D)).status, 200);
+  assert.equal((await sesi(DEV_B)).status, 200);
+  // E-mel sama tetapi belum disahkan: kekal satu peranti
+  const X = await idToken('penyamar', { email: 'pemilik@x.co' });
+  assert.equal((await sesi(DEV_A, false, X)).status, 200);
+  assert.equal((await sesi(DEV_B, false, X)).status, 409);
+  delete env.AKAUN_DUA_PERANTI;
+}
+
 // Hak terbaik
 const T = 1e9;
 assert.equal(bestEntitlement([{ p: 'pelajar', x: T + 10, b: 'a' }, { p: 'pelabur', x: T + 5, b: 'b' }], T).p, 'lengkap');
