@@ -11,6 +11,8 @@
  * Halaman yang tidak dapat dipadankan dibiarkan tanpa muka surat PDF; Tanya AI kemudian memaparkan nota bahawa muka surat
  * PDF belum disahkan.
  *
+ * PDF dimuat turun lebih awal di latar belakang (beberapa serentak) dan disimpan sehingga selesai dibaca, supaya imbasan tidak menunggu rangkaian.
+ *
  * Hasil: aset/rujukan/cetakan.json (lihat cetakPdf dalam src/rujukan.js).
  * Memerlukan poppler-utils (pdfinfo, pdftotext, pdftoppm) dan tesseract-ocr-ara.
  */
@@ -25,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { KITAB, tokens } from '../src/rujukan.js';
 import { gabung, teksDjvu } from './peta.mjs';
+import { indeksHuruf, padanHuruf } from './huruf.mjs';
 
 const run = promisify(execFile);
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -179,6 +182,35 @@ async function muatTurun(urls, file) {
   throw err;
 }
 
+/*
+ * Muat turun awal: PDF (dan teks OCR archive.org) bagi kitab yang beratur diambil di latar belakang, beberapa serentak, sementara kitab
+ * semasa dibaca. Fail kekal dalam cakera sehingga selesai dibaca, termasuk apabila giliran kitab tamat separuh jalan. Jumlahnya dihadkan.
+ */
+const UNDUH = 4, CAKERA = 6e9;
+const stor = new Map();   // url -> { janji, file, saiz }
+let guna = 0, nombor = 0, aktif = 0;
+function ambil(url, servers, nama, saiz) {
+  let x = stor.get(url);
+  if (!x) {
+    x = { file: join(TMP, `f${++nombor}.pdf`), saiz: +saiz || 0 };
+    guna += x.saiz;
+    x.janji = muatTurun([url, ...servers.map(s => `${s}/${nama}`)], x.file).then(() => null, e => e);
+    stor.set(url, x);
+  }
+  return x;
+}
+async function buang(url) {
+  const x = stor.get(url);
+  if (!x) return;
+  stor.delete(url);
+  await x.janji;
+  guna -= x.saiz;
+  await rm(x.file, { force: true });
+}
+const ingatan = new Map();
+const sekali = (kunci, fn) => { if (!ingatan.has(kunci)) ingatan.set(kunci, fn()); return ingatan.get(kunci); };
+const pautan = (id, f) => { const nama = f.name.split('/').map(encodeURIComponent).join('/'); return { nama, url: `https://archive.org/download/${id}/${nama}` }; };
+
 const arab = s => (s.match(/[ء-ي]/g) || []).length;
 async function baca(file, p, ocr) {
   if (!ocr) {
@@ -195,7 +227,10 @@ async function baca(file, p, ocr) {
 
 /* Padanan set token (kosinus): halaman Shamela terbaik bagi teks satu muka surat PDF, jika jelas lebih baik daripada yang kedua */
 const setOf = s => new Set(tokens(s).filter(t => t.length >= 3));
-function padan(teks, halaman) {
+/* halaman = { set: token setiap halaman, huruf: indeks jujukan huruf }. Rekod muka surat: [halaman, skor, ...halaman lain pada muka surat itu] */
+const rekod = m => m ? [m.n, m.s, ...(m.lain || [])] : 0;
+const padan = (teks, halaman) => padanHuruf(teks, halaman.huruf) || padanKata(teks, halaman.set);
+function padanKata(teks, halaman) {
   const A = setOf(teks);
   if (A.size < 15) return null;
   let best = { n: 0, s: 0 }, second = 0;
@@ -212,11 +247,12 @@ function padan(teks, halaman) {
  * yang sama (padan). Hanya digunakan jika bilangan muka suratnya sama dengan PDF, supaya nombor muka surat tidak tersasar;
  * jika tiada atau tidak dapat dibaca, muka surat dibaca dengan OCR sendiri seperti biasa.
  */
-async function bacaDjvu(id, nama, xml, np) {
+const djvu = (id, nama, xml) => {
   const f = nama.replace(/\.pdf$/i, '') + '_djvu.xml';
-  if (!xml.has(f)) return null;
-  const t = await get(`https://archive.org/download/${id}/${f.split('/').map(encodeURIComponent).join('/')}`);
-  const hlm = t ? teksDjvu(t) : [];
+  return xml.has(f) ? sekali(`djvu ${id}/${f}`, async () => { const t = await get(`https://archive.org/download/${id}/${f.split('/').map(encodeURIComponent).join('/')}`); return t ? teksDjvu(t) : null; }) : null;
+};
+async function bacaDjvu(id, nama, xml, np) {
+  const t = await djvu(id, nama, xml), hlm = t || [];
   if (hlm.length !== np) { if (t) console.log(`    OCR archive.org: ${hlm.length} muka surat, PDF ${np}; tidak digunakan`); return null; }
   const ada = hlm.filter(x => arab(x) > 150).length;
   if (ada < np * 0.3) { console.log(`    OCR archive.org: hanya ${ada}/${np} muka surat berteks Arab; tidak digunakan`); return null; }
@@ -263,7 +299,7 @@ async function bacaPenuh(file, np, halaman, ocr, ia) {
     for (const p of todo) {
       if (arab(ia[p - 1]) <= 150) { baki.push(p); continue; }
       const m = padan(ia[p - 1], halaman);
-      if (m) { ocr[p] = [m.n, m.s]; kena++; } else gagal.push(p);
+      if (m) { ocr[p] = rekod(m); kena++; } else gagal.push(p);
     }
     if (gagal.length > (kena + gagal.length) * 0.25) baki.push(...gagal); else for (const p of gagal) ocr[p] = 0;
     console.log(`    OCR archive.org: ${kena} sepadan, ${gagal.length} tidak sepadan, ${baki.length} dibaca dengan OCR sendiri`);
@@ -272,7 +308,7 @@ async function bacaPenuh(file, np, halaman, ocr, ia) {
   let n = 0;
   await selari(todo, async p => {
     const m = await padanMukaSurat(file, p, halaman);
-    ocr[p] = m ? [m.n, m.s] : 0;
+    ocr[p] = rekod(m);
     if (++n % 100 === 0) console.log(`    ${n}/${todo.length} muka surat dibaca`);
   });
   return Object.keys(ocr).length >= np;
@@ -303,20 +339,21 @@ async function paparan(c, halaman) {
     if (x.paparan?.v === PAPARAN || !masa()) continue;
     const base = decodeURIComponent(x.url.slice(awal.length)).replace(/\.pdf$/i, '');
     const ocr = cache.ocr[x.url] || {};
-    const [p, v] = Object.entries(ocr).filter(([, v]) => v).sort((a, b) => b[1][1] - a[1][1])[0] || [];
-    if (!c.buku.includes(base) || !v) { console.log(`  paparan ${base}: tiada gambar muka surat di archive.org`); x.paparan = { v: PAPARAN }; continue; }
+    // Tiga muka surat dengan padanan terbaik: OCR gambar yang kecil mungkin gagal pada satu muka surat walaupun pautannya betul
+    const contoh = Object.entries(ocr).filter(([, v]) => v).sort((a, b) => b[1][1] - a[1][1]).slice(0, 3);
+    if (!c.buku.includes(base) || !contoh.length) { console.log(`  paparan ${base}: tiada gambar muka surat di archive.org`); x.paparan = { v: PAPARAN }; continue; }
     const sub = c.buku.length > 1 ? `${id}/${base.split('/').map(encodeURIComponent).join('/')}` : id;
     const iiif = `https://iiif.archive.org/iiif/3/${c.buku.length > 1 ? `${id}%2F${encodeURIComponent(base)}` : id}$`;
     const calon = [`https://archive.org/download/${sub}/page/n{n}_w800.jpg`, `https://archive.org/download/${sub}/page/n{n}_medium.jpg`,
       `${iiif}{n}/full/800,/0/default.jpg`, `https://archive.org/download/${sub}/page/n{n}.jpg`, `${iiif}{n}/full/max/0/default.jpg`];
     let pilih = null;
-    for (const off of [-1, 0]) {
+    for (const [p, v] of contoh) for (const off of pilih ? [] : [-1, 0]) {
       for (const t of calon) {
         if (!masa()) break;
         const url = t.replace('{n}', +p + off), file = join(TMP, 'g.jpg'), saiz = await gambar(url, file);
         if (typeof saiz !== 'number') { console.log(`    ${url}: ${saiz}`); continue; }
         const { stdout } = await run('tesseract', [file, '-', '-l', 'ara', '--psm', '6'], { maxBuffer: 1 << 24, env: { ...process.env, OMP_THREAD_LIMIT: '1' } }).catch(() => ({ stdout: '' }));
-        const m = padan(stdout, halaman), lulus = m?.n === v[0];
+        const m = padan(stdout, halaman), lulus = m?.n === v[0] || padanKata(stdout, halaman.set)?.n === v[0];
         console.log(`    ${url}: ${(saiz / 1024).toFixed(0)} KB, OCR → Shamela ${m ? m.n : '-'} (dijangka ${v[0]})${lulus ? ' lulus' : ''}`);
         if (lulus) { pilih = { t, off }; break; }
       }
@@ -333,6 +370,27 @@ const TOLAK_ITEM = 3;
 let cache = {};
 try { cache = JSON.parse(await readFile(join(CACHE, 'cetakan.json'), 'utf8')); } catch {}
 if (cache.versi !== VERSI) cache = { versi: VERSI, kitab: {}, ocr: {} };
+/*
+ * Padanan huruf (huruf.mjs) mengenal imbasan yang dahulu ditolak: bagi kitab yang gambarnya belum lengkap, calon yang ditolak dicuba semula dan
+ * muka surat yang tidak sepadan dalam jilid yang lemah dibaca semula. Sekali sahaja.
+ */
+const HURUF = 1;
+if (cache.huruf !== HURUF) {
+  for (const c of Object.values(cache.kitab)) {
+    if ((c.liputanGambar || 0) >= 0.85) continue;
+    c.cuba = {}; delete c.ditolak; delete c.gagal;
+    for (const r of [c, ...(c.tambahan || [])]) for (const x of r.fail || []) {
+      const o = cache.ocr[x.url] || {}, v = Object.values(o);
+      if (!x.siap || v.filter(Boolean).length >= v.length * 0.7) continue;
+      for (const p of Object.keys(o)) if (!o[p]) delete o[p];
+      x.siap = false;
+      if (x.paparan && !x.paparan.gambar) delete x.paparan;
+    }
+  }
+  cache.huruf = HURUF;
+}
+// Halaman kitab ini pendek (satu hadis), jadi kitab syarahnya juga mengandungi teks penuh setiap halaman: hanya cetakan matan digunakan
+const SYARAH = { bulugh: /شرح|سبل السلام|توضيح|منحة|فتح|فقه|نيل|إعلام|اعلام|إبانة|تخريج|مختصر|ملخص|الإفهام|تقريب|البدر|مسك|shar[ah]|subul/i };
 const simpan = async () => { await mkdir(CACHE, { recursive: true }); await writeFile(join(CACHE, 'cetakan.json'), JSON.stringify(cache)); };
 await mkdir(TMP, { recursive: true });
 await summary('### PDF cetakan kitab (padanan OCR)\n\n| Kitab | Penerbit | Edisi | PDF | Halaman Shamela dipetakan | Bergambar |\n|---|---|---|---|---|---|');
@@ -343,11 +401,12 @@ await summary('### PDF cetakan kitab (padanan OCR)\n\n| Kitab | Penerbit | Edisi
  */
 async function cubaItem(c, rec, id, halaman, seen, perluPeta = true) {
   console.log(`  calon ${id}`);
-  const { meta, files, servers, buku, xml } = await failPdf(id);
+  const { meta, files, servers, buku, xml } = await sekali(`item ${id}`, () => failPdf(id));
   console.log(`    "${meta.title || ''}" | ${files.length} PDF`);
   if (rec.item === id && rec.penerbit === undefined) rec.penerbit = String(meta.publisher || '');
   // Item baharu berjilid dengan nama fail bukan ASCII tidak dapat memaparkan gambar (lihat CALON); ia hanya berguna untuk pautan PDF
   if (rec.item !== id && !perluPeta && buku.length > 1 && files.some(f => !/^[!-~]+$/.test(f.name))) { console.log('    langkau: gambar muka surat item ini tidak dapat dipautkan'); return; }
+  if (rec.item !== id && SYARAH[c.k]?.test(meta.title || '')) { console.log('    langkau: kitab syarah'); return; }
   const diterima = rec.item === id ? rec.fail : [];
   let tolak = 0;
   for (const f of files) {
@@ -356,7 +415,7 @@ async function cubaItem(c, rec, id, halaman, seen, perluPeta = true) {
     if (!diterima.length && tolak >= TOLAK_ITEM) { console.log(`    ${tolak} jilid ditolak; baki item dilangkau`); break; }
     if (f.md5 && seen.has(f.md5)) continue;
     seen.add(f.md5);
-    const nama = f.name.split('/').map(encodeURIComponent).join('/'), url = `https://archive.org/download/${id}/${nama}`, file = join(TMP, 'x.pdf');
+    const { nama, url } = pautan(id, f);
     const lama = diterima.find(x => x.url === url);
     if (lama && lama.siap) continue;
     if (!lama && c.ditolak?.includes(url)) { tolak++; continue; }
@@ -364,16 +423,21 @@ async function cubaItem(c, rec, id, halaman, seen, perluPeta = true) {
       console.log(`   ${f.name} (${(f.size / 1e6).toFixed(1)} MB)`);
       // Masa muat turun tidak ditolak daripada giliran, supaya fail besar masih sempat dibaca
       const t0 = Date.now();
-      await muatTurun([url, ...servers.map(s => `${s}/${nama}`)], file);
-      hadGiliran += Date.now() - t0;
+      const x0 = ambil(url, servers, nama, f.size), file = x0.file, ralat = await x0.janji;
+      if (ralat) { await buang(url); throw ralat; }
       const np = +((await run('pdfinfo', [file])).stdout.match(/Pages:\s+(\d+)/) || [])[1] || 0;
       const ia = np > 1 ? await bacaDjvu(id, f.name, xml, np) : null;
+      hadGiliran += Date.now() - t0;
       if (!lama && !(np > 1 && await semakSampel(file, np, halaman, ia))) {
         if (!masa()) { console.log('    had masa: sampel belum lengkap'); if (Date.now() < DEADLINE) (c.gagal ||= {})[id] = (c.gagal[id] || 0) + 1; continue; }
         console.log('    ditolak: bukan teks kitab yang sama');
         (c.ditolak ||= []).push(url);
         tolak++;
         continue;
+      }
+      // Jilid seterusnya bagi item yang diterima diambil sementara jilid ini dibaca
+      for (const g of files.slice(files.indexOf(f) + 1).filter(g => !diterima.find(x => x.siap && x.url === pautan(id, g).url)).slice(0, 3)) {
+        if (guna < CAKERA) { const y = pautan(id, g); ambil(y.url, servers, y.nama, g.size); djvu(id, g.name, xml); }
       }
       const x = lama || { url, np, siap: false };
       if (!lama) diterima.push(x);
@@ -382,7 +446,8 @@ async function cubaItem(c, rec, id, halaman, seen, perluPeta = true) {
       console.log(`    ${Object.keys(ocr).length}/${np} muka surat dibaca${x.siap ? '' : ' (bersambung pada larian seterusnya)'}`);
     } catch (e) { console.log(`    gagal: ${e.message}`); (c.gagal ||= {})[id] = (c.gagal[id] || 0) + 1; }
     finally {
-      await rm(file, { force: true });
+      // Fail yang belum habis dibaca kekal dalam cakera untuk giliran seterusnya
+      if (masa() || diterima.find(x => x.url === url)?.siap || c.ditolak?.includes(url)) await buang(url);
       if (diterima.length && !rec.item) Object.assign(rec, { item: id, fail: diterima, judul: String(meta.title || ''), penerbit: String(meta.publisher || '') });
       await simpan();
     }
@@ -399,6 +464,36 @@ const LIPUTAN = 0.85, MAX_NASKHAH = 10;
 // Kitab tanpa gambar didahulukan bagi semua mazhab, bermula dengan yang paling lama tidak dicuba; kemudian kitab dengan liputan paling rendah
 const lip = k => cache.kitab[k]?.liputanGambar ?? 0, akhir = k => cache.kitab[k]?.akhir || 0;
 const barisan = [...KITAB].sort((x, y) => (lip(x.k) > 0) - (lip(y.k) > 0) || akhir(x.k) - akhir(y.k) || lip(x.k) - lip(y.k));
+/* Perancang muat turun: mengikut turutan barisan, jilid yang belum dibaca dahulu, kemudian calon baharu (tiga jilid pertama sahaja sehingga diterima) */
+async function rancang(turutan) {
+  const tunggu = async () => { while ((aktif >= UNDUH || guna > CAKERA) && Date.now() < DEADLINE) await new Promise(z => setTimeout(z, 500)); };
+  const mula = async (id, info, f) => {
+    const { nama, url } = pautan(id, f);
+    if (stor.has(url)) return;
+    await tunggu();
+    if (stor.has(url) || Date.now() >= DEADLINE) return;
+    aktif++;
+    Promise.all([ambil(url, info.servers, nama, f.size).janji, djvu(id, f.name, info.xml)]).finally(() => { aktif--; });
+  };
+  for (const b of turutan) {
+    const c = cache.kitab[b.k] || {};
+    try {
+      for (const r of naskhah(c)) {
+        if (SYARAH[b.k]?.test(r.judul || '') ) continue;
+        const info = await sekali(`item ${r.item}`, () => failPdf(r.item));
+        for (const f of info.files) { const x = r.fail.find(y => y.url === pautan(r.item, f).url); if (!x?.siap && !c.ditolak?.includes(pautan(r.item, f).url)) await mula(r.item, info, f); }
+      }
+      if (naskhah(c).length && (b.hakCipta || (c.liputanGambar || 0) >= LIPUTAN || naskhah(c).some(r => r.fail.some(x => !x.siap)))) continue;
+      const calon = [...new Set([...(CALON[b.k] || []), ...await sekali(`cari ${b.k}`, () => carian(b))])].filter(id => !(id in (c.cuba || {})) && !naskhah(c).some(r => r.item === id));
+      for (const id of calon.slice(0, 5)) {
+        const info = await sekali(`item ${id}`, () => failPdf(id));
+        if (SYARAH[b.k]?.test(info.meta.title || '')) continue;
+        for (const f of info.files.slice(0, TOLAK_ITEM)) if (!c.ditolak?.includes(pautan(id, f).url)) await mula(id, info, f);
+      }
+    } catch (e) { console.log(`  muat turun awal ${b.k}: ${e.message}`); }
+  }
+}
+rancang([...barisan]);
 const baris = new Map();   // baris ringkasan setiap kitab (lawatan terakhir)
 while (barisan.length && Date.now() < DEADLINE) {
   const b = barisan.shift();
@@ -406,15 +501,25 @@ while (barisan.length && Date.now() < DEADLINE) {
   console.log(`\n=== ${b.k} (Shamela ${b.id})`);
   const c = cache.kitab[b.k] ||= { cuba: {} };
   c.cuba ||= {};
+  c.k = b.k;
+  if (SYARAH[b.k]) {
+    const kekal = naskhah(c).filter(r => !SYARAH[b.k].test(r.judul || ''));
+    if (kekal.length < naskhah(c).length) {
+      const rekod = kekal.map(({ item, fail, buku, judul, penerbit, edisi }) => ({ item, fail, buku, judul, penerbit, edisi }));
+      for (const x of ['item', 'fail', 'buku', 'judul', 'penerbit']) delete c[x];
+      Object.assign(c, rekod.shift() || {}); c.tambahan = rekod;
+      console.log(`  ${rekod.length + (c.item ? 1 : 0)} naskhah matan dikekalkan; naskhah syarah dibuang`);
+    }
+  }
   let halaman;
   try {
     const { pages, tried = [] } = JSON.parse(await readFile(join(CACHE, 'shamela', `${b.id}.json`), 'utf8'));
     // Teks yang baru separuh dimuat turun tidak dipadankan: muka surat bagi halaman yang belum ada akan direkod sebagai "tidak sepadan" selamanya
     const belum = pages.filter(t => !t).length - tried.length;
     if (belum > pages.length * 0.02) { console.log(`  teks Shamela belum lengkap (${belum} halaman lagi); padanan ditangguhkan`); continue; }
-    halaman = pages.map(setOf);
+    halaman = { set: pages.map(setOf), huruf: indeksHuruf(pages.map(t => t || '')) };
   } catch { console.log('  tiada teks Shamela dalam cache; langkau'); continue; }
-  const N = halaman.length, seen = new Set();
+  const N = halaman.set.length, seen = new Set();
   // 1. Sambung bacaan penuh naskhah yang telah diterima
   for (const r of naskhah(c)) { if (!masa()) break; await cubaItem(c, r, r.item, halaman, seen); await paparan(r, halaman); }
   // 2. Tiada naskhah, atau liputan masih rendah: periksa calon baharu satu demi satu
@@ -423,7 +528,7 @@ while (barisan.length && Date.now() < DEADLINE) {
   // Karya moden yang dilindungi hak cipta (hakCipta): naskhah sedia ada dikekalkan, tiada imbasan tambahan dicari
   if (masa() && (!naskhah(c).length || (!b.hakCipta && liputanGambar() < LIPUTAN))) {
     const ada = new Set(naskhah(c).map(r => r.item));
-    const calon = [...new Set([...(CALON[b.k] || []), ...await carian(b)])].filter(id => !ada.has(id) && !(id in c.cuba)).sort((x, y) => (c.gagal?.[x] || 0) - (c.gagal?.[y] || 0));
+    const calon = [...new Set([...(CALON[b.k] || []), ...await sekali(`cari ${b.k}`, () => carian(b))])].filter(id => !ada.has(id) && !(id in c.cuba)).sort((x, y) => (c.gagal?.[x] || 0) - (c.gagal?.[y] || 0));
     console.log(`  liputan ${Math.round(liputan() * 100)}% (bergambar ${Math.round(liputanGambar() * 100)}%); ${calon.length} calon baharu`);
     for (const id of calon) {
       if (!masa() || bergambar() >= MAX_NASKHAH || naskhah(c).length >= MAX_NASKHAH * 2) break;
@@ -456,6 +561,8 @@ while (barisan.length && Date.now() < DEADLINE) {
   const e = EDISI[c.item] || {};
   baris.set(b.k, `| ${b.name} | ${e.penerbit || '-'} | ${e.edisi || c.judul || '-'} | ${items.length ? items.map(i => 'https://archive.org/details/' + i).join('<br>') : 'tiada padanan'} | ${pct}% | ${Math.round(c.liputanGambar * 100)}% |`);
   if (!masa()) { console.log('  giliran tamat; beratur semula'); barisan.push(b); }
+  // Kitab ini selesai: fail yang diambil lebih awal tetapi tidak diperlukan dibuang
+  else for (const url of [...stor.keys()]) if ([...naskhah(c).map(r => r.item), ...Object.keys(c.cuba), ...(CALON[b.k] || []), ...await (ingatan.get(`cari ${b.k}`) || [])].some(id => url.startsWith(`https://archive.org/download/${id}/`))) await buang(url);
 }
 hadGiliran = DEADLINE;
 for (const b of KITAB) if (baris.has(b.k)) await summary(baris.get(b.k));
@@ -473,3 +580,6 @@ const out = Object.fromEntries(Object.entries(cache.kitab).filter(([, c]) => c.i
 }));
 await writeFile(join(OUT, 'cetakan.json'), JSON.stringify(out));
 for (const [k, c] of Object.entries(out)) console.log(`${k}: ${Object.keys(c.peta).length} halaman dipetakan; contoh ${JSON.stringify(Object.entries(c.peta).slice(0, 10))}`);
+// Muat turun awal yang masih berjalan tidak ditunggu
+await rm(TMP, { recursive: true, force: true });
+process.exit(0);
