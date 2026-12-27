@@ -415,7 +415,7 @@
       if (my === seq) box.innerHTML = notaAI(e.message && !/fetch|network|load/i.test(e.message) ? e.message : 'Tidak dapat menghubungi Tanya AI. Semak sambungan internet anda.');
     } finally { asking = false; if (btn) btn.disabled = false; baki(); }
   }
-  const habis = () => notaAI(`Anda telah menggunakan kesemua ${had5()} soalan percuma untuk akaun ini. Soalan yang kerap ditanya di bawah masih boleh dibuka. `, `<a href="#premium">${Premium.native ? 'Lihat Premium' : 'Langgan Premium, RM15 sebulan tanpa had'}</a>`);
+  const habis = () => notaAI(`Anda telah menggunakan kesemua ${had5()} soalan percuma untuk akaun ini. Soalan yang kerap ditanya di bawah masih boleh dibuka. `, `<a href="#premium">${Premium.native ? 'Lihat Premium' : 'Langgan Premium, RM15 sebulan untuk 20 soalan sehari'}</a>`);
 
   function answer(d, q) {
     const box = $('#fqAns'), src = d.sumber || [], verified = src.filter(s => s.disahkan).length;
