@@ -1154,7 +1154,7 @@ const KES = [
   { kumpulan: K, nama: 'Tanya AI: 5 soalan bagi setiap akaun dikira oleh pelayan, kemudian Premium ditawarkan', premium: false, langkah: async (t, page) => {
     await masa(page); await masukTanya(page);
     await t.buka('#ibadah/fiqh/tanya');
-    await t.ada('#fqBaki', /^Baki 5 daripada 5 soalan percuma\. Tanpa had RM15 sebulan$/);
+    await t.ada('#fqBaki', /^Baki 5 daripada 5 soalan percuma\. 50 sehari, RM15 sebulan$/);
     for (let i = 1; i <= 5; i++) {
       await t.isi('#fqAsk', `Soalan ujian akaun nombor ${i}?`); await t.klik('[data-fq-ask]');
       await t.ada('.fq-ai-q', new RegExp(`nombor ${i}\\?$`), 20000);
