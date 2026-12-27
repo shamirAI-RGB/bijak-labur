@@ -276,6 +276,28 @@ assert.equal(d.penyedia, 'claude');
   assert.equal(d.penyedia, 'openrouter');
   d = await (await worker.fetch(new Request(W + '/'), { ...oenv, ...env })).json();
   assert.equal(d.penyedia, 'claude');
+  // TANYA_AI tanpa "claude": Claude tidak dicuba walaupun kuncinya ada; dengan "claude" ia diutamakan semula
+  for (const [TANYA_AI, p] of [['openrouter', 'openrouter'], ['claude,openrouter', 'claude']]) {
+    d = await (await worker.fetch(new Request(W + '/'), { ...oenv, ...env, TANYA_AI })).json();
+    assert.equal(d.penyedia, p);
+  }
+  sent = [];
+  d = await (await call({ q: 'Apakah hukum forex runcit menurut fatwa semasa?' }, 'https://bijaklabur.my', { ...oenv, ...env, TANYA_AI: 'openrouter' })).json();
+  assert.equal(d.status, 'jawab'); assert.deepEqual(sent.map(x => x.b.model), [m1]);
+  assert.equal(TANYA.openrouter.model.length, 10, 'Satu model utama dan sembilan simpanan');
+  assert.equal(new Set(TANYA.openrouter.model).size, 10); assert.deepEqual(TANYA.openrouter.model.filter(m => !m.endsWith(':free')), [TANYA.openrouter.model[0].replace(':free', '')], 'Hanya versi berbayar model utama, selepas versi percumanya');
+  assert.equal(TANYA.openrouter.model.findIndex(m => !m.endsWith(':free')), 1);
+  // Tiada kredit (402): terus ke model percuma seterusnya
+  {
+    const [percuma, bayar, simpan] = TANYA.openrouter.model; sent = [];
+    jawab = b => b.model === percuma ? new Response('{"error":{"message":"Rate limit exceeded","code":429}}', { status: 429 })
+      : b.model === bayar ? new Response('{"error":{"message":"Insufficient credits","code":402}}', { status: 402 }) : oa(FOREX);
+    d = await (await call({ q: 'Apakah hukum forex runcit di Malaysia menurut fatwa?' }, 'https://bijaklabur.my', oenv)).json();
+    assert.deepEqual(sent.map(x => x.b.model), [percuma, bayar, simpan]); assert.equal(d.status, 'jawab');
+    // Korpus tetap (sama untuk setiap soalan) mendahului soalan, supaya cache penyedia terpakai
+    const a = JSON.stringify(sent[0].b.messages); assert.ok(a.indexOf('Korpus rujukan Ar-Rushd') < a.indexOf('Soalan pengguna'));
+    jawab = () => oa(FOREX);
+  }
 
   // Model pertama dihadkan, model kedua ditarik balik atau hanya untuk app tertentu, model ketiga menjawab
   const tiga = { ...oenv, TANYA_OPENROUTER_MODEL: 'a/satu:free,b/dua:free,c/tiga:free' };
@@ -352,7 +374,7 @@ assert.equal(d.penyedia, 'claude');
   d = await (await call({ q: 'Hukum emas digital menurut fatwa kebangsaan?' }, 'https://bijaklabur.my', tiga)).json();
   await call({ q: 'Hukum emas digital menurut fatwa negeri?' }, 'https://bijaklabur.my', { ...oenv, TANYA_OPENROUTER_MODEL: 'c/tiga:free' });
   AbortSignal.timeout = tamat;
-  assert.equal(d.status, 'jawab'); assert.deepEqual(masa, [60000, 90000, 90000, 90000]);
+  assert.equal(d.status, 'jawab'); assert.deepEqual(masa, [45000, 80000, 80000, 80000]);
 
   // Istilah carian daripada penghala percuma (bukan model Tanya AI dan bukan Gemini), supaya had harian model Tanya AI
   // digunakan untuk jawapan sahaja
