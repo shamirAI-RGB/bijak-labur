@@ -27,7 +27,7 @@ Kemudian tekan **Add base plan**:
 | Base plan ID | `bulanan` |
 | Type | Auto-renewing |
 | Billing period | Monthly (1 bulan) |
-| Price | Malaysia: RM15.00 |
+| Price | Malaysia: RM17.90 (laman web kekal RM15; beza menampung yuran kedai) |
 
 Tempoh ihsan (grace period) dan tahanan akaun (account hold) boleh dibiarkan pada nilai asal. Pelayan sudah mengendalikan kedua-duanya. Simpan. Tekan **Activate** hanya apabila anda bersedia untuk menguji.
 

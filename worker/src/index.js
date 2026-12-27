@@ -59,7 +59,7 @@ const tpErr = t => String(t || '').replace(/<[^>]*>/g, ' ').replace(/[^\w\s\[\]\
 
 // Kunci awam lesen (sama seperti PUBLIC_JWK dalam js/premium.js). Kunci peribadi yang tidak sepadan menghasilkan lesen yang ditolak oleh app.
 // env.LESEN_AWAM hanya digunakan oleh ujian.
-const LESEN_AWAM = { x: 'PopJd-wOskBgsjXRhkdKZwZDEXnwp4JMC3CiOeZNIJs', y: 'BElaqIRYXzSQ595i_PjTkwPSwL6lMCd9Ei2WCyWWdHY' };
+const LESEN_AWAM = { x: '6s-ZFD7k0HhI6JUvZIH5SXWG9NDFAq45K_ie9ueVB4c', y: 'SYqXN6XGYtwAcagE1aRH-X9LDscQkCnuaA4q8iilrJI' };
 export function keadaanLesen(env) {
   if (!env.LICENSE_PRIVATE_JWK) return 'tiada';
   try { const k = JSON.parse(env.LICENSE_PRIVATE_JWK), a = env.LESEN_AWAM || LESEN_AWAM; return k.d && k.x === a.x && k.y === a.y ? 'ok' : 'salah'; } catch { return 'salah'; }
@@ -149,7 +149,8 @@ async function claim(req, env) {
   if (rec.data.by && rec.data.by !== who.uid) return { status: 403, data: { error: 'Bil ini dicipta oleh akaun lain. Log masuk dengan akaun yang membuat pembayaran.' } };
   const { plan, period, sen } = rec.data;
   if (!ownKey(PERIODS, period)) return { status: 400, data: { error: 'Rekod bil tidak sah.' } };
-  const tx = await toyyib(env, 'getBillTransactions', { billCode: code });
+  // Tanpa userSecretKey, ToyyibPay memulangkan billEmail kosong dan pembeli yang sudah membayar akan ditolak
+  const tx = await toyyib(env, 'getBillTransactions', { billCode: code, userSecretKey: env.TOYYIBPAY_SECRET });
   const list = Array.isArray(tx) ? tx : [];
   const paid = list.find(t => String(t.billpaymentStatus) === '1');
   if (!paid) {

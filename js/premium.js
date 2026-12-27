@@ -5,7 +5,7 @@ const Premium = (function () {
   const PAY_OPEN = true;
   const PAY_API = PAY_OPEN && Akaun.enabled;
   // Kunci awam untuk mengesahkan lesen web yang ditandatangani pelayan
-  const PUBLIC_JWK = { kty: 'EC', crv: 'P-256', x: 'PopJd-wOskBgsjXRhkdKZwZDEXnwp4JMC3CiOeZNIJs', y: 'BElaqIRYXzSQ595i_PjTkwPSwL6lMCd9Ei2WCyWWdHY' };
+  const PUBLIC_JWK = { kty: 'EC', crv: 'P-256', x: '6s-ZFD7k0HhI6JUvZIH5SXWG9NDFAq45K_ie9ueVB4c', y: 'SYqXN6XGYtwAcagE1aRH-X9LDscQkCnuaA4q8iilrJI' };
   // Percubaan web: 1 hari (pelayan akaun). Kedai app: 3 hari, tempoh percubaan paling singkat yang dibenarkan Google Play.
   const TRIAL_DAYS = 1, STORE_TRIAL_DAYS = 3;
 
@@ -157,13 +157,14 @@ const Premium = (function () {
       <p class="muted small">${isNative ? 'Harga mengikut kedai app anda dan diperbaharui secara automatik.' : 'Dibayar sekali untuk 30 hari, tiada caj automatik.'}</p></div>`;
   }
 
-  const LEAD = { normal: '', launch: 'Semua bahagian percuma semasa pelancaran. Log masuk untuk bertanya kepada Tanya AI Fiqh.' };
+  // Dalam app, harga RM15 (laman web) tidak dipaparkan: harga app ditetapkan dalam kedai dan boleh berbeza
+  const LEAD = { normal: isNative ? 'Bertanya sebanyak mana yang anda perlukan. Semua bahagian lain Ar-Rushd percuma untuk semua orang.' : '', launch: 'Semua bahagian percuma semasa pelancaran. Log masuk untuk bertanya kepada Tanya AI Fiqh.' };
   function render() {
     const p = api.plan, open = salesOpen() || !!p, free = launchFree();
     $$('[data-premium-entry]').forEach(el => el.classList.toggle('hidden', !open));
     const lead = $('#view-premium .lead'), sub = $('[data-premium-sub]');
     if (lead) { LEAD.normal = LEAD.normal || lead.textContent; lead.textContent = free ? LEAD.launch : LEAD.normal; }
-    if (sub) { sub.dataset.normal = sub.dataset.normal || sub.textContent; sub.textContent = free ? 'Percuma semasa pelancaran' : sub.dataset.normal; }
+    if (sub) { sub.dataset.normal = sub.dataset.normal || (isNative ? 'Tanya AI Fiqh tanpa had soalan' : sub.textContent); sub.textContent = free ? 'Percuma semasa pelancaran' : sub.dataset.normal; }
 
     $('#proStatus').innerHTML = statusHTML();
     $('#proStatus').classList.toggle('hidden', !$('#proStatus').innerHTML);

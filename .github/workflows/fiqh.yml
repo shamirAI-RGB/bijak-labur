@@ -20,6 +20,11 @@ on:
 permissions:
   contents: read
 
+# Satu larian bagi setiap cawangan pada satu masa: larian yang bertindih akan menimpa cache teks kitab, atau memasang kod lama selepas kod baharu
+concurrency:
+  group: fiqh-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest

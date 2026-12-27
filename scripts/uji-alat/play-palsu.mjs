@@ -79,7 +79,7 @@ export async function appPlay(page, { sudahBeli = [], rahsia = true, ios = false
     const I = window.__iap = { beli, panggil: [], ralat: null };
     const NativePurchases = {
       isBillingSupported: async () => ({ isBillingSupported: true }),
-      getProducts: async () => ({ products: ios ? [{ identifier: 'bl.lengkap.bulanan', priceString: 'RM 15.00' }] : [{ planIdentifier: 'bl_lengkap', identifier: 'bulanan', offerToken: 'asas', priceString: 'RM 15.00' }] }),
+      getProducts: async () => ({ products: ios ? [{ identifier: 'bl.lengkap.bulanan', priceString: 'RM 17.90' }] : [{ planIdentifier: 'bl_lengkap', identifier: 'bulanan', offerToken: 'asas', priceString: 'RM 17.90' }] }),
       getPurchases: async () => ({ purchases: [...beli] }),
       purchaseProduct: async o => {
         I.panggil.push(['purchaseProduct', o]);

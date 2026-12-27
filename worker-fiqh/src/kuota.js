@@ -10,7 +10,7 @@
 export const HAD_AKAUN = 5;
 
 // Kunci awam pelayan Premium (sama seperti PUBLIC_JWK dalam js/premium.js)
-const LESEN_JWK = { kty: 'EC', crv: 'P-256', x: 'PopJd-wOskBgsjXRhkdKZwZDEXnwp4JMC3CiOeZNIJs', y: 'BElaqIRYXzSQ595i_PjTkwPSwL6lMCd9Ei2WCyWWdHY' };
+const LESEN_JWK = { kty: 'EC', crv: 'P-256', x: '6s-ZFD7k0HhI6JUvZIH5SXWG9NDFAq45K_ie9ueVB4c', y: 'SYqXN6XGYtwAcagE1aRH-X9LDscQkCnuaA4q8iilrJI' };
 // Lesen lama (pelajar, pelabur) masih diiktiraf sehingga tamat tempoh
 const PELAN = ['lengkap', 'pelajar', 'pelabur'];
 
