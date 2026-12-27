@@ -8,7 +8,7 @@
  * Satu Durable Object (SQLite, pelan percuma) bagi setiap akaun; hanya nombor kiraan disimpan, bukan soalan.
  */
 export const HAD_AKAUN = 5;
-export const HAD_PREMIUM = 50;
+export const HAD_PREMIUM = 20;
 const hariIni = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
 
 // Kunci awam pelayan Premium (sama seperti PUBLIC_JWK dalam js/premium.js)
