@@ -521,7 +521,7 @@ async function tanya(req, env, url, h) {
     const { success } = await env.FIQH_LIMIT.limit({ key: ip });
     if (!success) return json({ error: 'Terlalu banyak soalan. Cuba lagi sebentar.' }, 429, h);
   }
-  // 5 soalan percuma bagi setiap akaun (Premium tanpa had). Jawapan daripada cache juga dikira sebagai satu soalan.
+  // 5 soalan percuma bagi setiap akaun (Premium 50 sehari). Jawapan daripada cache juga dikira sebagai satu soalan.
   const kuota = await ambil(env, s);
   if (!kuota.ok) return json({ error: kuota.error, kod: kuota.kod }, kuota.status, h);
   if (hit) return json({ ...await hit.json(), baki: kuota.baki }, 200, h);
