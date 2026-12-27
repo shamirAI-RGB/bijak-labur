@@ -294,7 +294,7 @@ kes.push({ kumpulan: 'Panduan', nama: 'Panduan: tajuk, canonical, CSP, JSON-LD d
 kes.push({ kumpulan: 'Panduan', nama: 'Panduan: had, harga, kitab dan kuliyyah sepadan dengan kod', langkah: async (t, page) => {
   await t.buka('#utama');
   const D = await page.evaluate(() => ({ kitab: Object.values(FiqhData.KITAB).map(k => k.name), mufti: FiqhData.MUFTI.length, moden: FiqhData.MODEN.length }));
-  pastikan(/HAD_AKAUN = 5;/.test(baca('worker-fiqh/src/kuota.js')) && /MAX_Q = 500;/.test(baca('worker-fiqh/src/app.js')) && /MAX_PICKS = 15;/.test(baca('worker-jadual/src/index.js')), 'had pelayan berubah: kemas kini tanya-fiqh.html atau jadual-uitm.html');
+  pastikan(/HAD_AKAUN = 3;/.test(baca('worker-fiqh/src/kuota.js')) && /MAX_Q = 500;/.test(baca('worker-fiqh/src/app.js')) && /MAX_PICKS = 15;/.test(baca('worker-jadual/src/index.js')), 'had pelayan berubah: kemas kini tanya-fiqh.html atau jadual-uitm.html');
   pastikan(/COUNT=14/.test(baca('js/jadual.js')) && /-PT15M/.test(baca('js/jadual.js')), 'kalendar berubah: kemas kini jadual-uitm.html');
   sama([D.mufti, D.moden], [15, 4], 'Bilangan sumber dalam tanya-fiqh.html');
   await t.buka('tanya-fiqh.html');
