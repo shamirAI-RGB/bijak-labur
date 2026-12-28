@@ -7,7 +7,6 @@ Laman web + app (PWA): Tanya AI Fiqh dengan rujukan kitab, waktu solat seluruh M
 - `css/style.css`: reka bentuk (tema cerah/gelap automatik)
 - `js/market.js`: kripto masa nyata (Binance WebSocket, sandaran CoinGecko), carta lilin, amaran harga, widget saham TradingView
 - `js/solat.js`: waktu solat zon JAKIM (api.waktusolat.app) untuk Malaysia, dan bandar di seluruh dunia (api.aladhan.com, carian bandar Open-Meteo) dalam zon waktu bandar itu; kiraan detik, notifikasi azan, jadual bulanan
-- `js/checker.js`: anggaran AI %, plagiarisme % (Wikipedia + teks sumber), pembetulan bahasa (peraturan BM/BI + LanguageTool)
 - `manifest.webmanifest`, `sw.js`, `icons/`: supaya boleh dipasang sebagai app dan berfungsi luar talian
 
 Semua API yang digunakan percuma dan tidak memerlukan kunci.
@@ -31,7 +30,6 @@ npx http-server .
 Kemudian buka http://localhost:8080 (service worker memerlukan http/https, bukan file://).
 
 ## Nota
-- Peratus AI dan plagiarisme ialah anggaran heuristik, bukan pengganti Turnitin.
 - Kandungan pelaburan untuk pendidikan sahaja, bukan nasihat kewangan.
 
 ## Premium (laman web sahaja)
