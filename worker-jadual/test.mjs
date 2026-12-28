@@ -230,4 +230,31 @@ assert.deepEqual(masa('10 - 1 PM'), [600, 780]); assert.equal(masa(' PM'), null)
   await worker.fetch(new Request('https://jadual.siswacap.my/pelajar?id=2023123456', { headers: H }), env, null, { fetch: async () => new Response(JSON.stringify(STU)), cache });
   assert.equal(peti.size, sebelum);
 }
+// Tamat masa diingati seketika: permintaan seterusnya gagal tanpa menunggu UiTM, salinan lama tetap dihidangkan
+{
+  const peti = new Map(), cache = { match: async k => peti.get(k.url)?.clone(), put: async (k, r) => { peti.set(k.url, r.clone()); } };
+  let panggil = 0, mod = 'mati';
+  const f = async (u, i) => { if (mod === 'ok') return fake(u, i); panggil++; throw new DOMException('tamat', 'TimeoutError'); };
+  const H = { origin: 'https://bijaklabur.my' };
+  const minta = (p, e = env) => worker.fetch(new Request('https://j.example' + p, { headers: H }), e, null, { fetch: f, cache, tunggu: 20 });
+  let r = await minta('/campuses');
+  assert.equal(r.status, 504); assert.match((await r.json()).error, /iCress.*bukan salah anda/);
+  assert.match(peti.get('https://j.example/_gagal/icress').headers.get('cache-control'), /max-age=60$/);
+  panggil = 0;
+  for (const p of ['/campuses', '/session', '/courses?campus=B', '/timetable?campus=B&pick=CSC584.CS2305A']) assert.equal((await minta(p)).status, 504, p);
+  assert.equal(panggil, 0, 'iCress tidak dihubungi semula');
+  assert.equal((await minta('/courses?campus=B%27--')).status, 400, 'input tidak sah tetap 400');
+  assert.equal((await minta('/_gagal/icress')).status, 404);
+  assert.equal((await minta('/campuses', { ...env, JADUAL_LIMIT: { limit: async () => ({ success: false }) } })).status, 429, 'had kadar kekal');
+  assert.equal((await minta('/uiam/kuliyyah')).status, 200);
+  // Sumber jadual pelajar berasingan daripada iCress
+  r = await minta('/pelajar?id=2023123456'); assert.equal(r.status, 504); assert.equal(panggil, 1);
+  r = await minta('/pelajar?id=2023123456'); assert.match((await r.json()).error, /pelajar/); assert.equal(panggil, 1);
+  // Salinan lama masih dihidangkan semasa penanda aktif
+  peti.clear(); mod = 'ok'; await minta('/campuses'); peti.delete('https://j.example/campuses');
+  mod = 'mati'; await minta('/session'); panggil = 0; r = await minta('/campuses');
+  assert.equal(r.status, 200); assert.ok(r.headers.get('x-jadual-lama')); assert.equal(panggil, 0);
+  // Selepas penanda tamat, UiTM dicuba semula
+  peti.clear(); mod = 'ok'; assert.equal((await minta('/campuses')).status, 200);
+}
 console.log('Semua ujian pelayan jadual lulus');
