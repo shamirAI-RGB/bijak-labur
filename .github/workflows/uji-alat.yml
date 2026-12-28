@@ -6,9 +6,9 @@ name: Uji semua alat
 on:
   push:
     branches: [main]
-    paths: ['*.html', 'waktu-solat/**', 'scripts/bina-solat-negeri.mjs', 'js/**', 'css/**', 'data/**', 'icons/**', 'worker-fiqh/src/**', 'worker/src/**', 'scripts/uji-alat/**', '.github/workflows/uji-alat.yml']
+    paths: ['*.html', 'waktu-solat/**', 'scripts/*solat*.mjs', 'js/**', 'css/**', 'data/**', 'icons/**', 'worker-fiqh/src/**', 'worker/src/**', 'scripts/uji-alat/**', '.github/workflows/uji-alat.yml']
   pull_request:
-    paths: ['*.html', 'waktu-solat/**', 'scripts/bina-solat-negeri.mjs', 'js/**', 'css/**', 'data/**', 'icons/**', 'worker-fiqh/src/**', 'worker/src/**', 'scripts/uji-alat/**', '.github/workflows/uji-alat.yml']
+    paths: ['*.html', 'waktu-solat/**', 'scripts/*solat*.mjs', 'js/**', 'css/**', 'data/**', 'icons/**', 'worker-fiqh/src/**', 'worker/src/**', 'scripts/uji-alat/**', '.github/workflows/uji-alat.yml']
   workflow_dispatch:
 
 permissions:
@@ -33,6 +33,9 @@ jobs:
       # Playwright dipasang di luar repo supaya kebergantungan app (Capacitor) tidak dipasang; pelayar Google Chrome sudah ada dalam runner
       - name: Pasang Playwright
         run: npm i --silent --no-save --prefix "$RUNNER_TEMP/pw" playwright-core@1.56.1
+      - name: Uji data waktu solat (tanpa rangkaian)
+        if: matrix.kumpulan == 'laman'
+        run: node scripts/uji-solat.mjs
       - name: Uji ${{ matrix.kumpulan }}
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules

@@ -3,6 +3,7 @@ name: Data waktu solat
 # Kemas kini fail sandaran waktu solat untuk laman web setiap bulan.
 # Hari 1 juga dijalankan supaya fail bulan depan wujud sepanjang bulan (js/solat.js memuatkannya untuk notifikasi).
 # Berjalan setiap hari kerana sumber kadangkala menerbitkan sesetengah zon lewat (Januari 2027: Selangor dan Sabah).
+# Zon yang tiada di api.waktusolat.app diambil terus daripada portal e-Solat JAKIM (scripts/solat-jakim.mjs).
 # 18:00 UTC pada hari terakhir bulan ialah 2 pagi 1 hari bulan di Malaysia, supaya halaman waktu-solat/ bertukar ke bulan baharu.
 on:
   schedule:
