@@ -1,6 +1,6 @@
 // Ujian pelayan Tanya AI Fiqh tanpa rangkaian: node worker-fiqh/test.mjs
 import assert from 'node:assert/strict';
-import worker, { readJson, NOTA_PDF, kataKunci, verify, collectRetrieved, norm, normUrl, parseAnswer, MODEL, GEMINI_MODEL, GEMINI_FALLBACKS, DOMAINS, TANYA, TANYA_EFFORT } from './src/app.js';
+import pelayan, { readJson, NOTA_PDF, kataKunci, verify, collectRetrieved, norm, normUrl, parseAnswer, MODEL, GEMINI_MODEL, GEMINI_FALLBACKS, DOMAINS, TANYA, TANYA_EFFORT } from './src/app.js';
 import { akaunUji, PROJEK } from './uji-akaun.mjs';
 import { HAD_AKAUN, HAD_PREMIUM, Kuota, ambil, lihat, sahLesen } from './src/kuota.js';
 import { BY_ID, CORPUS_TEXT } from './src/corpus.js';
@@ -20,6 +20,8 @@ import { check as checkM, clean as cleanM } from './src/manusia.js';
 import { check as checkC, coachBody, systemFor as sysC } from './src/coach.js';
 import { check as checkA, clean as cleanA, normalZon, auditBody, systemFor as sysA } from './src/audit.js';
 
+// Laluan alat yang sudah dibuang daripada laman ditutup secara lalai; ujian di bawah membukanya dengan ALAT_AI
+const worker = { fetch: (r, e, c) => pelayan.fetch(r, { ALAT_AI: 'on', ...e }, c) };
 const env = { ANTHROPIC_API_KEY: 'sk-test', ALLOWED_ORIGINS: 'https://bijaklabur.my' };
 const W = 'https://fiqh.example.workers.dev';
 // Tanya AI memerlukan log masuk: setiap panggilan ujian lalai menggunakan akaun baharu supaya had 3 soalan tidak mengganggu
@@ -28,6 +30,13 @@ let noAkaun = 0;
 const call = async (body, origin = 'https://bijaklabur.my', e = env, kepala = null) =>
   worker.fetch(new Request(W + '/tanya', { method: 'POST', headers: { origin, 'content-type': 'application/json', ...(kepala || { authorization: 'Bearer ' + await akaun.token('u' + ++noAkaun) }) }, body: JSON.stringify(body) }),
     { KUOTA: akaun.KUOTA, FIREBASE_PROJECT_ID: PROJEK, ...e });
+
+
+// Laluan alat lama: ditutup kecuali ALAT_AI = "on"
+for (const p of ['/semak', '/kalori', '/gambar', '/buku', '/kerja', '/manusia', '/audit', '/coach']) {
+  const minta = origin => pelayan.fetch(new Request('https://f.example' + p, { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: '{}' }), env);
+  assert.deepEqual([(await minta('https://bijaklabur.my')).status, (await minta('https://jahat.example')).status], [410, 403], p);
+}
 
 // Korpus dibina daripada js/fiqh-data.js
 assert.ok(BY_ID.has('fatwa:mkiForex'));

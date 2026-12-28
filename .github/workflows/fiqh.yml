@@ -208,7 +208,7 @@ jobs:
             v="${!k}"
             if [ -n "$v" ]; then printf '%s' "$v" | npx --yes wrangler@3 secret put "$k" >/dev/null && echo "$k dimuat naik"; fi
           done
-      # Uji pelayan sebenar (selepas dipasang di main; pada PR, uji versi yang sedang berjalan): Studio Gambar, Buku Nota, Kerjaya
+      # Uji pelayan sebenar (selepas dipasang di main; pada PR, uji versi yang sedang berjalan): Tanya AI dan bank soalan
       - name: Uji pelayan sebenar
         if: env.HAS_CF == 'true' && (github.ref != 'refs/heads/main' || steps.domain.outcome == 'success')
         continue-on-error: true
@@ -218,12 +218,6 @@ jobs:
           (timeout 240 npx --yes wrangler@3 tail --format json > tail.log 2>/dev/null &) ; sleep 8
           F=https://fiqh.siswacap.my; O='origin: https://siswacap.my'; C='content-type: application/json'
           curl -sS "$F/" | jq -c .   # termasuk senarai penyedia sandaran yang aktif
-          curl -sS -X POST "$F/gambar" -H "$O" -H "$C" -d '{"prompt":"kucing comel makan nasi lemak atas daun pisang","gaya":"catair","seed":7}' \
-            | jq -r 'if .image then "gambar OK: \(.image | length) aksara base64, prompt: \(.prompt_en[0:120])" else "gambar GAGAL: \(.error) [kod: \(.kod // "-")]" end'
-          curl -sS -X POST "$F/buku" -H "$O" -H "$C" -d '{"tugas":"kad","sumber":[{"tajuk":"Bab 1","teks":"Fotosintesis ialah proses tumbuhan hijau menghasilkan makanan menggunakan cahaya matahari, air dan karbon dioksida. Proses ini berlaku dalam kloroplas dan membebaskan oksigen."}]}' \
-            | jq -r 'if .kad then "buku OK: \(.kad | length) kad, contoh: \(.kad[0].depan) -> \(.kad[0].belakang)\(if .penghala then " (penghala)" else "" end)" else "buku GAGAL: \(.error)" end'
-          curl -sS -X POST "$F/kerja" -H "$O" -H "$C" -d '{"tugas":"cadang","resume":"Graduan Ijazah Sarjana Muda Perakaunan UiTM 2025. Latihan industri 6 bulan di firma audit kecil: menyediakan penyata bank, lejar am dan cukai SST. Mahir Excel, SQL Account dan AutoCount. Bendahari persatuan pelajar."}' \
-            | jq -r 'if .jawatan then "kerja OK: \([.jawatan[].tajuk] | join(", "))" else "kerja GAGAL: \(.error)" end'
           curl -sS -X POST "$F/tanya" -H "$O" -H "$C" -d '{"q":"Apakah hukum melabur dalam mata wang kripto seperti Bitcoin?"}' \
             | jq -r 'if .kod == "auth" then "tanya OK: ditolak tanpa log masuk" else "tanya GAGAL: \(.)" end'   # jawapan model diuji oleh aliran kerja "Banding model Tanya AI"
           curl -sS "$F/soalan" -H "$O" -o soalan.json && jq -r 'if .n then "bank soalan OK: \(.n) soal jawab" else "bank soalan GAGAL: \(.error)" end' soalan.json
