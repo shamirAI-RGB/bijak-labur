@@ -72,7 +72,7 @@
       <div class="field"><label for="cvStudents">Pelajar <span class="muted">(satu setiap baris: Nama, No. matrik)</span></label><textarea id="cvStudents" class="short" rows="3" placeholder="Nur Aisyah binti Ahmad, 2023123456"></textarea></div>
       <div class="form-grid">${field('cvLect', 'Pensyarah', 'maxlength="120"')}${field('cvDate', 'Tarikh hantar', 'type="date"')}</div>
       <div class="field"><label for="cvLogo">Logo (pilihan)</label><input id="cvLogo" type="file" accept="image/*" data-nosave></div>
-      <button class="btn" type="button" id="cvPrint">${icon('download')}Cetak atau simpan PDF</button>
+      <button class="btn" type="button" id="cvPrint">${icon('download')}${Native ? 'Simpan PDF' : 'Cetak atau simpan PDF'}</button>
     </form></div><div class="card cover-wrap"><div class="cover-preview" id="cvPreview"></div></div></div>`,
     init() {
       let logo = store.get('coverLogo', '');
@@ -93,7 +93,63 @@
         try { store.set('coverLogo', logo); } catch {}
         $('#cvPreview').innerHTML = html();
       });
-      $('#cvPrint').addEventListener('click', () => {
+      // App: WebView tidak mempunyai fungsi cetak, jadi muka depan dilukis pada kanvas A4 (susun atur sama seperti .cv) dan disimpan sebagai PDF
+      const lukis = async () => {
+        const g = id => $('#' + id).value.trim(), W = 1654, H = 2339, c = document.createElement('canvas'), x = c.getContext('2d');
+        c.width = W; c.height = H;
+        const pel = g('cvStudents').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [n, ...m] = l.split(','); return [n.trim(), m.join(',').trim()]; });
+        const d = g('cvDate') ? new Date(g('cvDate') + 'T00:00:00').toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+        let img = null;
+        if (/^data:image\//.test(logo || '')) { img = new Image(); img.src = logo; await img.decode().catch(() => { img = null; }); }
+        const baris = (t, w) => {
+          const L = [''];
+          for (const k of t.split(/\s+/)) (x.measureText(k).width > w ? [...k] : [k]).forEach((s, i) => {   // perkataan yang lebih lebar daripada ruang dipecah mengikut huruf
+            const a = L[L.length - 1], cuba = a + (a && !i ? ' ' : '') + s;
+            if (!a || x.measureText(cuba).width <= w) L[L.length - 1] = cuba; else L.push(s);
+          });
+          return L;
+        };
+        const TEPI = 175, LEBAR = W - 2 * TEPI;
+        // Pulangkan true jika semua kandungan muat; e = saiz fon asas (piksel)
+        const susun = e => {
+          x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = '#111'; x.textBaseline = 'top';
+          let y = 200;
+          const fon = (s, b) => { x.font = `${b ? '700 ' : ''}${s * e}px "Times New Roman", Times, serif`; return s * e * 1.3; };
+          const teks = (t, s, b) => { if (!t) return; const lh = fon(s, b); x.textAlign = 'center'; for (const l of baris(t, LEBAR)) { x.fillText(l, W / 2, y); y += lh; } };
+          if (img) { const k = Math.min(290 / img.naturalHeight, LEBAR / 2 / img.naturalWidth), w = img.naturalWidth * k, h = img.naturalHeight * k; x.drawImage(img, (W - w) / 2, y, w, h); y += h + 80; }
+          teks((g('cvUni') || 'Nama universiti').toUpperCase(), 1.7, true);
+          if (g('cvFac')) { y += 26; teks(g('cvFac'), 1.25); }
+          y += 130; teks([g('cvCode'), g('cvCourse')].filter(Boolean).join(' · '), 1.25, true);
+          y += 78; teks(g('cvTitle') || 'Tajuk tugasan', 2.1, true); y += 130;
+          if (pel.length) {
+            const lh = fon(1.15), w = LEBAR * .9, k = w * .62, x0 = (W - w) / 2, pad = e * .9; x.textAlign = 'left'; x.strokeStyle = '#333'; x.lineWidth = 2;
+            [['Nama', 'No. matrik'], ...pel].forEach((r, i) => {
+              fon(1.15, !i);
+              const L = [baris(r[0], k - 2 * pad), baris(r[1], w - k - 2 * pad)], h = Math.max(L[0].length, L[1].length) * lh + e * 1.1;
+              if (!i) { x.fillStyle = '#f2f2f2'; x.fillRect(x0, y, w, h); x.fillStyle = '#111'; }
+              x.strokeRect(x0, y, k, h); x.strokeRect(x0 + k, y, w - k, h);
+              L.forEach((q, j) => q.forEach((l, n) => x.fillText(l, x0 + (j ? k : 0) + pad, y + e * .55 + n * lh)));
+              y += h;
+            });
+          }
+          const meta = [['PENSYARAH', g('cvLect')], ['TARIKH HANTAR', d]].filter(m => m[1]), atas = y + 60;
+          fon(1.2); y = H - 200 - meta.reduce((a, m) => a + e * .96 * 1.3 + baris(m[1], LEBAR).length * e * 1.2 * 1.3 + e * .7, 0);
+          const muat = y >= atas; y = Math.max(y, atas);
+          meta.forEach(m => { x.fillStyle = '#555'; teks(m[0], .96); x.fillStyle = '#111'; teks(m[1], 1.2); y += e * .7; });
+          return muat;
+        };
+        let e = 29; while (!susun(e) && e > 12) e -= 1;
+        return c;
+      };
+      $('#cvPrint').addEventListener('click', async ev => {
+        if (Native) {
+          const b = ev.currentTarget; b.disabled = true;
+          try {
+            const c = await lukis(), jpg = await new Promise(r => c.toBlob(r, 'image/jpeg', .92));
+            await Simpan.fail(Simpan.pdf(new Uint8Array(await jpg.arrayBuffer()), c.width, c.height, 'Muka depan tugasan', true), 'muka-depan-tugasan.pdf', { judul: 'Muka depan tugasan', asli: 'Buka PDF itu untuk mencetak.' });
+          } catch (e) { toast('Gagal menyimpan: ' + e.message, 4000); }
+          b.disabled = false; return;
+        }
         $('#printArea').innerHTML = `<div class="print-cover">${html()}</div>`;
         document.body.classList.add('printing');
         setTimeout(() => window.print(), 60);

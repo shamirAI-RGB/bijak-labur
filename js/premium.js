@@ -179,7 +179,7 @@ const Premium = (function () {
       guest.classList.toggle('hidden', Akaun.active || free);
       $('#proGuestText').textContent = !Akaun.enabled ? 'Log masuk akan dibuka tidak lama lagi. Premium dan percubaan percuma 1 hari memerlukan akaun.'
         : Akaun.user ? 'Lengkapkan log masuk akaun anda untuk menggunakan Premium pada peranti ini.'
-        : 'Log masuk atau daftar dengan Google, Facebook atau e-mel untuk ' + HAD_TANYA + ' soalan Tanya AI Fiqh percuma. Bahagian lain boleh digunakan tanpa akaun.';
+        : 'Log masuk atau daftar dengan ' + Akaun.kaedah + ' untuk ' + HAD_TANYA + ' soalan Tanya AI Fiqh percuma. Bahagian lain boleh digunakan tanpa akaun.';
       $('#proGuestGo').classList.toggle('hidden', !Akaun.enabled);
     }
     const canTrial = !isNative && Akaun.active && Akaun.info.trialUsed === false && !validLic();

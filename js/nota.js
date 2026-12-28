@@ -347,8 +347,7 @@
       if (act === 'dl') {
         try {
           const r = await api(`/admin/notes/${n.id}/file`, { raw: true, headers: { Authorization: 'Bearer ' + S.key } });
-          const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = n.name || n.title; a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+          await Simpan.fail(await r.blob(), n.name || n.title, { judul: n.title, kongsi: false });
         } catch (err) { toast(err.message, 4000); }
       }
     }));

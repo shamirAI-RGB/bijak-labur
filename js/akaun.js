@@ -45,6 +45,8 @@ const Akaun = (function () {
 
   const api = {
     enabled, device, social: SOCIAL,
+    // Kaedah log masuk yang benar-benar ditawarkan pada platform ini, untuk teks di halaman lain
+    get kaedah() { return [SOCIAL && METHODS.google && 'Google', SOCIAL && METHODS.facebook && 'Facebook', 'e-mel'].filter(Boolean).join(', ').replace(/, ([^,]+)$/, ' atau $1'); },
     get user() { return user ? { uid: user.uid, name: user.displayName || '', email: user.email || '', phone: user.phoneNumber || '' } : null; },
     get state() { return state; },
     get active() { return state === 'active'; },

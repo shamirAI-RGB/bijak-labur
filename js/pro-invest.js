@@ -101,7 +101,7 @@
         const q = s => { s = String(s); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
         const csv = ['Tarikh,Simbol,Arah,Unit,Masuk,Keluar,Caj,Untung,Nota'].concat(trades.map(t =>
           [q(t.date), q(t.sym), t.side, +t.qty, +t.inP, +t.outP, +t.fee || 0, ((t.side === 'short' ? t.inP - t.outP : t.outP - t.inP) * t.qty - (t.fee || 0)).toFixed(2), q(t.note || '')].join(','))).join('\n');
-        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'jurnal-dagangan.csv'; a.click();
+        Simpan.fail(new Blob(['﻿' + csv], { type: 'text/csv' }), 'jurnal-dagangan.csv', { judul: 'Jurnal dagangan', kongsi: false });
       });
       render();
     }

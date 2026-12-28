@@ -99,7 +99,8 @@
     const id = 7300001;
     LN.cancel({ notifications: [{ id }] }).catch(() => {}).then(() => {
       if (!cfg.ingatHaul || at.getTime() < Date.now()) return;
-      LN.schedule({ notifications: [{ id, title: 'Haul zakat pelaburan minggu depan', body: `Haul anda jatuh pada ${hStr(hijri(d))} (${gFmt.format(d)}). Semak nilai portfolio dan nisab dalam Ar-Rushd.`, schedule: { at } }] }).catch(() => {});
+      // Tarikh sahaja penting: tanpa penggera tepat, plugin tidak membuka tetapan "Penggera & peringatan"
+      LN.schedule({ notifications: [{ id, title: 'Haul zakat pelaburan minggu depan', body: `Haul anda jatuh pada ${hStr(hijri(d))} (${gFmt.format(d)}). Semak nilai portfolio dan nisab dalam Ar-Rushd.`, schedule: { at }, isExactNotification: false }] }).catch(() => {});
     });
   }
   function remind() {

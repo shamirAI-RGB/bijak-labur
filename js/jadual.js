@@ -349,7 +349,7 @@
           <button data-act="wall"><span class="sc-ico">${icon('phone')}</span><b>Skrin kunci</b><small>Satu wallpaper untuk seminggu</small></button>
           <button data-act="home"><span class="sc-ico">${icon('home')}</span><b>Skrin utama</b><small>Ikon terus ke jadual</small></button>
           <button data-act="ics"><span class="sc-ico">${icon('calendar')}</span><b>Kalendar</b><small>Dengan peringatan kelas</small></button>
-          <button data-act="print"><span class="sc-ico">${icon('printer')}</span><b>Cetak</b><small>Grid minggu</small></button>
+          <button data-act="print"><span class="sc-ico">${icon('printer')}</span><b>Cetak</b><small>${Native ? 'Melalui PDF' : 'Grid minggu'}</small></button>
         </div>
       </div>`;
   }
@@ -431,7 +431,7 @@
       try { await (S.uni === 'UIAM' ? segarUiam() : build()); toast(S.lama ? 'UiTM lambat menjawab. Salinan terakhir dipaparkan.' : 'Jadual dikemas kini'); } catch (err) { toast(err.message, 4000); render(); }
     }
     else if (a === 'ics') ics();
-    else if (a === 'print') printTable();
+    else if (a === 'print') { if (Native) exportImage('pdf', b, true); else printTable(); }
     else if (a === 'jpg' || a === 'pdf') exportImage(a, b);
     else if (a === 'wall') { if (window.SkrinKunci) SkrinKunci.open(); }
     else if (a === 'home') addHome();
@@ -691,11 +691,8 @@
     });
     lines.push('END:VCALENDAR');
     const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-    const file = new File([blob], fail() + '.ics', { type: 'text/calendar' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: 'Jadual kelas' }).catch(() => {}); return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast('Fail kalendar dimuat turun. Buka untuk menambah ke kalendar telefon.', 4000);
+    Simpan.fail(blob, fail() + '.ics', { judul: 'Jadual kelas', kongsiSahaja: true, ms: 4000, msg: 'Fail kalendar dimuat turun. Buka untuk menambah ke kalendar telefon.',
+      asli: 'Buka fail itu dalam app Fail (Files) untuk menambah kelas ke kalendar.' });
   }
 
   function printTable() {
@@ -712,44 +709,16 @@
     dark: ['#4fcfa4', '#7ea6ff', '#f0a066', '#b597ff', '#f586b4', '#5ccbea', '#e3c45a', '#a7cf72']
   };
 
-  /** PDF satu halaman A4 melintang yang membungkus gambar JPEG (DCTDecode) */
-  function jpegToPdf(bytes, iw, ih) {
-    const enc = new TextEncoder(), parts = [], offs = [];
-    let len = 0;
-    const put = p => { const b = typeof p === 'string' ? enc.encode(p) : p; parts.push(b); len += b.length; };
-    const obj = (n, body) => { offs[n] = len; put(`${n} 0 obj\n`); body(); put('\nendobj\n'); };
-    const PW = 842, PH = 595, sc = Math.min(PW / iw, PH / ih), dw = iw * sc, dh = ih * sc;
-    const content = `q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${((PW - dw) / 2).toFixed(2)} ${((PH - dh) / 2).toFixed(2)} cm /Im0 Do Q`;
-    put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
-    obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
-    obj(2, () => put('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
-    obj(3, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`));
-    obj(4, () => { put(`<< /Type /XObject /Subtype /Image /Width ${iw} /Height ${ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`); put(bytes); put('\nendstream'); });
-    obj(5, () => put(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
-    obj(6, () => put(`<< /Title (Jadual kelas${S.uni === UNI_LAIN ? '' : ' ' + S.uni}) /Producer (Ar-Rushd) >>`));
-    const xref = len;
-    put(`xref\n0 7\n0000000000 65535 f \n${offs.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
-    return new Blob(parts, { type: 'application/pdf' });
-  }
-
-  async function saveBlob(blob, name, msg) {
-    const file = new File([blob], name, { type: blob.type });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'Jadual kelas' }); return; } catch (e) { if (e.name === 'AbortError') return; }
-    }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast(msg, 4000);
-  }
-
-  async function exportImage(kind, btn) {
+  /** cetak: dalam app, butang Cetak menghasilkan PDF kerana WebView tidak mempunyai fungsi cetak */
+  async function exportImage(kind, btn, cetak) {
     btn.disabled = true;
     try {
       await JadualPoster.fon();
       const c = JadualPoster.a4(Jadual.kunci());
       const jpg = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
-      if (kind === 'pdf') await saveBlob(jpegToPdf(new Uint8Array(await jpg.arrayBuffer()), c.width, c.height), fail() + '.pdf', 'PDF dimuat turun.');
-      else await saveBlob(jpg, fail() + '.jpg', 'Gambar jadual dimuat turun.');
+      if (kind === 'pdf') await Simpan.fail(Simpan.pdf(new Uint8Array(await jpg.arrayBuffer()), c.width, c.height, `Jadual kelas${S.uni === UNI_LAIN ? '' : ' ' + S.uni}`), fail() + '.pdf',
+        { judul: 'Jadual kelas', msg: 'PDF dimuat turun.', ms: 4000, asli: cetak ? 'Buka PDF itu untuk mencetak.' : '' });
+      else await Simpan.fail(jpg, fail() + '.jpg', { judul: 'Jadual kelas', msg: 'Gambar jadual dimuat turun.', ms: 4000 });
     } catch (e) { toast('Gagal menyimpan: ' + e.message, 4000); }
     btn.disabled = false;
   }
@@ -784,6 +753,6 @@
   // Data jadual untuk Studio Skrin Kunci (js/skrin-kunci.js)
   window.Jadual = {
     parsePaste, render,
-    kunci: () => ({ S, slots: slotsAll(), days: days(), clash: clashes(), nice, fmt, fmtShort, DAY, DAY3, PAL, saveBlob })
+    kunci: () => ({ S, slots: slotsAll(), days: days(), clash: clashes(), nice, fmt, fmtShort, DAY, DAY3, PAL })
   };
 })();
