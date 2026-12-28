@@ -50,8 +50,13 @@ export function tiapDalamMinit(data, mula) {
   return out;
 }
 
+const BULAN = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
+export const namaBulan = (tahun, bulan) => `${BULAN[bulan - 1]} ${tahun}`;
+
 export function muatanAzan(s, daerah) {
   const d = String(daerah || '').split(',')[0].trim();
+  // Data JAKIM bulan ini tiada: beritahu pengguna, jangan senyap dan jangan hantar waktu anggaran
+  if (s.k === 'tiada') return { t: 'Notifikasi azan terhenti seketika', b: `Data waktu solat JAKIM ${s.nama}${d ? ' bagi ' + d.slice(0, 40) : ''} belum kami terima. Semak waktu di e-solat.gov.my. Notifikasi bersambung sendiri apabila data tiba.`, g: 'azan-tiada', u: './#solat' };
   return { t: `Waktu ${s.nama}`, b: `Telah masuk waktu ${s.nama} (${masaMY(s.t)})${d ? ' · ' + d : ''}`, g: `azan-${s.k}`, u: './#solat' };
 }
 
