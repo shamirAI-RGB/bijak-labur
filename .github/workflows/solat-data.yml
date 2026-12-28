@@ -2,10 +2,11 @@ name: Data waktu solat
 
 # Kemas kini fail sandaran waktu solat untuk laman web setiap bulan.
 # Hari 1 juga dijalankan supaya fail bulan depan wujud sepanjang bulan (js/solat.js memuatkannya untuk notifikasi).
+# Berjalan setiap hari kerana sumber kadangkala menerbitkan sesetengah zon lewat (Januari 2027: Selangor dan Sabah).
 # 18:00 UTC pada hari terakhir bulan ialah 2 pagi 1 hari bulan di Malaysia, supaya halaman waktu-solat/ bertukar ke bulan baharu.
 on:
   schedule:
-    - cron: '0 18 1,25,28-31 * *'
+    - cron: '0 18 * * *'
   workflow_dispatch:
 
 permissions:
@@ -39,3 +40,12 @@ jobs:
         run: |
           echo "::error::Sebahagian halaman waktu solat negeri tidak dikemas kini. Lihat langkah Bina halaman waktu solat negeri."
           exit 1
+      # Tanpa fail bulan itu, notifikasi azan zon tersebut berhenti. Bulan depan disemak mulai hari 25.
+      - name: Gagal jika ada zon tanpa data
+        if: always()
+        run: |
+          node -e '
+          const fs = require("fs"), d = new Date(Date.now() + 288e5), y = d.getUTCFullYear(), m = d.getUTCMonth();
+          const bulan = (d.getUTCDate() >= 25 ? [0, 1] : [0]).map(i => new Date(Date.UTC(y, m + i, 1)).toISOString().slice(0, 7));
+          const tiada = JSON.parse(fs.readFileSync("data/solat/zones.json")).flatMap(z => bulan.map(b => z.jakimCode + "-" + b)).filter(f => !fs.existsSync("data/solat/" + f + ".json"));
+          if (tiada.length) { console.log("::error::Tiada data waktu solat: " + tiada.join(" ")); process.exit(1); }'
