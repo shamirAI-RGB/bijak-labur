@@ -148,16 +148,17 @@
   async function panelReader(n, focus) {
     if (!(n >= 1 && n <= 114)) return location.replace('#ibadah/quran');
     P().innerHTML = head('quran') + `<div id="qReader"><div class="card pad muted">Memuatkan surah</div></div>`;
+    const mine = $('#qReader');
     let s;
     try { await getList().catch(() => {}); s = await getSurah(n); }
-    catch { const box = $('#qReader'); if (box) box.innerHTML = offline('Surah ini belum disimpan dalam peranti. Sambung ke internet untuk memuatkannya.'); return; }
+    catch { if (mine.isConnected) mine.innerHTML = offline('Surah ini belum disimpan dalam peranti. Sambung ke internet untuk memuatkannya.'); return; }
     // Pengguna mungkin sudah beralih ke halaman lain semasa surah dimuatkan
-    if (!$('#qReader')) return;
+    if (!mine.isConnected) return;
     const meta = qList ? qList[n - 1] : { n, en: QuranSrc.nama(n), ar: '', tr: '', c: s.ayahs.length, t: '' };
     const read = store.get('qRead', []); if (!read.includes(n)) { read.push(n); store.set('qRead', read); }
     $('#qReader').innerHTML = `
       <div class="q-hero"><p class="q-ar-big" lang="ar">${esc(meta.ar)}</p><h2>${esc(meta.en)}</h2><p>${esc(meta.tr)} · ${esc(meta.t)} · ${meta.c} ayat</p>
-        <div class="actions center"><button class="btn sm light" data-play="${n}">${icon('play')}Main dari awal</button><a class="btn sm light" href="${QuranSrc.web(n)}" target="_blank" rel="noopener">Buka di Quran.com</a></div></div>
+        <div class="actions center"><button class="btn sm light" data-play="${n}" data-mula>${icon('play')}Main dari awal</button><a class="btn sm light" href="${QuranSrc.web(n)}" target="_blank" rel="noopener">Buka di Quran.com</a></div></div>
       ${n !== 1 && n !== 9 ? `<p class="q-basm" lang="ar">${BASMALAH}</p>` : ''}
       <ol class="ayahs">${s.ayahs.map(a => `<li class="ayah" id="ay-${a.k}" data-k="${a.k}">
         <div class="ay-bar"><span class="ay-n">${n}:${a.k}</span><span class="ay-acts">
@@ -198,6 +199,8 @@
   player.audio.addEventListener('error', () => { if (player.br === 128) { player.br = 64; startAyah(); } else { toast('Audio tidak dapat dimainkan.'); stopPlayer(); } });
   player.audio.addEventListener('play', () => { paintMini(); paintQTab(); });
   player.audio.addEventListener('pause', () => { paintMini(); paintQTab(); });
+  // Azan dan bacaan halaman tidak bertindih dengan bacaan Al-Quran
+  ['azanmula', 'suaramula'].forEach(n => document.addEventListener(n, () => player.audio.pause()));
   function stopPlayer() { player.audio.pause(); player.s = 0; player.list = []; paintMini(); markPlaying(); paintQTab(); }
   function paintMini() {
     const m = $('#qMini');
@@ -293,7 +296,7 @@
     const t = todayKL(), base = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + calOff, 1, 4));
     const y = base.getUTCFullYear(), m = base.getUTCMonth(), days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), start = (base.getUTCDay() + 6) % 7;
     const h1 = hijri(base), h2 = hijri(new Date(Date.UTC(y, m, days, 4)));
-    $('#calTitle').innerHTML = `${new Intl.DateTimeFormat('ms-MY', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(base)}<small>${HIJRI_M[h1.m - 1]}${h1.m !== h2.m ? ' – ' + HIJRI_M[h2.m - 1] : ''} ${h2.y}H</small>`;
+    $('#calTitle').innerHTML = `${new Intl.DateTimeFormat('ms-MY', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(base)}<small>${HIJRI_M[h1.m - 1]}${h1.y !== h2.y ? ' ' + h1.y + 'H' : ''}${h1.m !== h2.m ? ' – ' + HIJRI_M[h2.m - 1] : ''} ${h2.y}H</small>`;
     const ev = Object.fromEntries(D.EVENTS.map(([em, ed, n]) => [em + '-' + ed, n]));
     let html = ['Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab', 'Ahd'].map(d => `<span class="cal-dow">${d}</span>`).join('') + '<span></span>'.repeat(start);
     for (let d = 1; d <= days; d++) {
@@ -558,7 +561,7 @@
     if ((b = t.closest('[data-retry]'))) return show();
     if ((b = t.closest('[data-qtab]'))) { qTab = b.dataset.qtab; return paintQTab(); }
     if ((b = t.closest('[data-go="quran-bm"]'))) { qTab = 'bm'; return paintQTab(); }
-    if ((b = t.closest('[data-play]'))) { const n = +b.dataset.play; if (player.s === n && !player.audio.paused) return player.audio.pause(); if (player.s === n && player.list.length) return player.audio.play(); return playFrom(n, 1); }
+    if ((b = t.closest('[data-play]'))) { const n = +b.dataset.play; if (b.hasAttribute('data-mula')) return playFrom(n, 1); if (player.s === n && !player.audio.paused) return player.audio.pause(); if (player.s === n && player.list.length) return player.audio.play(); return playFrom(n, 1); }
     if ((b = t.closest('[data-ayplay]'))) { const n = +location.hash.split('/')[2]; return playFrom(n, +b.dataset.ayplay); }
     if ((b = t.closest('[data-bm]'))) { const n = +location.hash.split('/')[2], on = toggleBm(n, +b.dataset.bm); b.classList.toggle('on', on); return toast(on ? 'Penanda disimpan' : 'Penanda dibuang'); }
     if ((b = t.closest('[data-copy]'))) { const n = +location.hash.split('/')[2], a = qCache[n].ayahs.find(x => x.k === +b.dataset.copy); return copy(`${a.ar}\n\n${a.ms}\n(${surahName(n)} ${n}:${a.k})`); }

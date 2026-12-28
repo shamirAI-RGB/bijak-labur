@@ -140,6 +140,7 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
     }
     async function play(text) {
       label = text;
+      document.dispatchEvent(new Event('azanmula'));
       const s = await src();
       if (el.src !== s) el.src = s;
       el.currentTime = 0;
@@ -148,7 +149,7 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
     function stop() { el.pause(); paint(''); }
     el.addEventListener('ended', () => paint(''));
     $('#azanStop').addEventListener('click', () => el.paused ? play(label) : stop());
-    const onFirst = () => { if (store.get('azanSound', true)) unlock(); if (unlocked) ['click', 'touchend', 'keydown'].forEach(t => document.removeEventListener(t, onFirst, true)); };
+    const onFirst = e => { if (e.target.closest && e.target.closest('#azanBar')) return; if (store.get('azanSound', true)) unlock(); if (unlocked) ['click', 'touchend', 'keydown'].forEach(t => document.removeEventListener(t, onFirst, true)); };
     ['click', 'touchend', 'keydown'].forEach(t => document.addEventListener(t, onFirst, true));
     return { play, stop, unlock, playing: () => !el.paused && el.src !== SILENT };
   })();
@@ -274,7 +275,7 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
       if (isGL() && month.tz && month.tz !== city.tz) { city = { ...city, tz: month.tz }; store.set('solatCity', city); setTZ(city.tz); }
       renderToday(); renderMonth();
       const nm = p.month === 12 ? [p.year + 1, 1] : [p.year, p.month + 1];
-      fetchMonth(zone, nm[0], nm[1]).then(j => { nextMonth = j; scheduleNative(); }).catch(() => scheduleNative());
+      fetchMonth(zone, nm[0], nm[1]).then(j => { if (no !== muatan) return; nextMonth = j; renderDays(); tick(); scheduleNative(); }).catch(() => scheduleNative());
     } catch {
       if (no !== muatan || month) return;
       $('#nextName').textContent = 'Waktu solat tidak dapat dimuatkan';
@@ -304,7 +305,7 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
     const z = zoneInfo(), date = dFmt.format(new Date()), hj = hijriStr(d.hijri);
     $('#solatDate').textContent = `${date} · ${hj}`;
     $('#todayLine').textContent = `${date} · ${hj}`;
-    $('#zoneName').textContent = `${z.daerah}${z.negeri ? ', ' + z.negeri : ''}${month.anggaran ? ' · waktu anggaran luar talian' : ''}`;
+    $('#zoneName').textContent = `${z.daerah}${z.negeri ? ', ' + z.negeri : ''}${month.anggaran ? ' · anggaran sahaja (data rasmi tidak dapat diambil), semak e-Solat' : ''}`;
     $('#homeZone').textContent = z.daerah.split(',')[0];
     $('#zoneShort').textContent = z.daerah.split(',')[0];
     listSig = homeSig = '';
@@ -525,7 +526,7 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
     zone = z; store.set('zone', zone);
     if (c) { city = c; store.set('solatCity', c); }
     setTZ(isGL() ? city.tz : 'Asia/Kuala_Lumpur');
-    month = nextMonth = null; renderZones(); load(); segerak();
+    month = nextMonth = null; dayOff = 0; renderZones(); load(); segerak();
   }
   $('#zoneSel').addEventListener('change', e => {
     if (e.target.value === '__dunia') { renderZones(); openCity(); return; }
@@ -642,10 +643,10 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
   })();
   renderZones(); paintSwitch(); load(); zonGPS(); segerak();
   document.addEventListener('azanpush', paintNotif);
-  let lastDay = partsKL(new Date()).day;
+  let lastDay = partsKL(new Date()).day, cubaBulan = 0;
   setInterval(() => {
     const p = partsKL(new Date());
-    if (month && p.month !== month.month_number) load();
+    if (month && p.month !== month.month_number && Date.now() - cubaBulan > 30000) { cubaBulan = Date.now(); load(); }
     else if (p.day !== lastDay) { lastDay = p.day; dayOff = 0; renderToday(); renderMonth(); }
     else tick();
   }, 1000);

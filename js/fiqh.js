@@ -231,6 +231,7 @@
       <div class="card">
         <label for="fqAsk" class="small muted">Soalan anda</label>
         <textarea id="fqAsk" rows="3" maxlength="500" placeholder="Cth. Apakah hukum menggunakan leverage dalam trading saham?"></textarea>
+        <p class="small muted fq-pecah" id="fqPecah" role="status"></p>
         <div id="fqSerupa"></div>
         <button class="btn" data-fq-ask>${icon('search')}Tanya</button>
         <p class="small muted fq-baki" id="fqBaki"></p>
@@ -249,6 +250,46 @@
       </section>
       <a class="card fq-ai-cta fq-bank-cta" href="#ibadah/fiqh/soalan"><span class="fq-ai-ico">${icon('book')}</span><span class="q-main"><b>Bank soalan Jabatan Mufti</b><small>Lebih 10,000 soal jawab dan fatwa yang ditulis oleh jabatan mufti, bersama dalilnya. Percuma, tanpa log masuk.</small></span>${icon('chev', 'ic chev')}</a>
       <p class="note">${icon('alert')}<span>Tanya AI membantu mencari dan menyusun rujukan. Ia bukan mufti dan jawapannya bukan fatwa. AI boleh tersilap memahami teks, jadi bukalah muka surat sumber untuk menyemak. Untuk kes peribadi, rujuk Jabatan Mufti negeri anda atau guru yang bertauliah.</span></p>`;
+  }
+
+  /* ---------- Draf, petunjuk soalan bercantum dan masa menunggu ---------- */
+  // Draf disimpan untuk tab ini sahaja, supaya soalan tidak hilang apabila halaman ditukar atau dimuat semula (cth. selepas log masuk)
+  const DRAF = 'bl_fiqh_draf';
+  const draf = () => { try { return sessionStorage.getItem(DRAF) || ''; } catch { return ''; } };
+  const simpanDraf = v => { try { v ? sessionStorage.setItem(DRAF, v) : sessionStorage.removeItem(DRAF); } catch {} };
+  const rata = v => String(v || '').replace(/\s+/g, ' ').trim();
+  // Petunjuk sahaja: tidak menahan penghantaran dan tidak menggunakan baki soalan
+  function petunjuk() {
+    const n = $('#fqPecah'), ta = $('#fqAsk'); if (!n || !ta) return;
+    const q = rata(ta.value);
+    const banyak = (q.match(/[?؟]/g) || []).length >= 2 || q.length > 300;
+    const teks = [ta.value.length >= ta.maxLength ? `Had ${ta.maxLength} aksara sudah dicapai. Semak supaya hujung soalan anda tidak terpotong.` : '',
+      banyak ? 'Soalan ini nampak mengandungi beberapa perkara. Bertanya satu demi satu memberi jawapan yang lebih tepat. Anda masih boleh menghantarnya sekali gus.' : ''].filter(Boolean).join(' ');
+    if (n.textContent !== teks) n.textContent = teks;
+  }
+  const diTanya = () => location.hash.startsWith('#ibadah/fiqh/tanya');
+  let tunggu = null, gagal = null, jam = 0;   // tunggu = soalan yang sedang dijawab; gagal = kegagalan terakhir
+  const hentiJam = () => { clearInterval(jam); jam = 0; };
+  function detik() {
+    const n = $('#fqMasa');
+    if (!tunggu || !n || !diTanya()) return hentiJam();
+    const s = Math.floor((Date.now() - tunggu.mula) / 1000);
+    n.textContent = `Masa berlalu: ${s} saat`;
+    // Hanya ayat status ini dibacakan oleh pembaca skrin, dan hanya apabila ia berubah
+    const st = $('#fqStatus'), teks = s < 45 ? 'Rujukan sedang dicari dan petikan disemak. Soalan yang sukar boleh mengambil masa sehingga satu minit atau lebih.'
+      : s < 100 ? 'Masih menunggu jawapan. Soalan yang sukar atau panjang kadangkala mengambil masa lebih lama.'
+      : 'Ini lebih lama daripada biasa. Sila tunggu; jika gagal, mesej akan dipaparkan di sini.';
+    if (st && st.textContent !== teks) st.textContent = teks;
+  }
+  function paparTunggu(box) {
+    box.innerHTML = `<div class="card fq-ai-wait" data-fq-tunggu><span class="fq-ai-spin" aria-hidden="true"></span><div><b>Menunggu jawapan Tanya AI</b><p class="muted small" id="fqStatus"></p><p class="muted small num" id="fqMasa" aria-hidden="true"></p></div></div>`;
+    hentiJam(); detik(); jam = setInterval(detik, 1000);
+  }
+  window.addEventListener('hashchange', () => { if (!diTanya()) hentiJam(); });
+  // Soalan dipaparkan dalam mesej hanya jika kotak soalan sudah mengandungi teks lain
+  function notaGagal({ q, mesej }) {
+    const ta = $('#fqAsk'), sama = ta && rata(ta.value) === q;
+    return notaAI(`${mesej} ${sama ? 'Soalan anda masih ada dalam kotak di atas.' : `Soalan anda: "${q}"`}`);
   }
 
   /* ---------- Soalan sedia ada (js/fiqh-soalan.js) ---------- */
@@ -291,14 +332,14 @@
   let tinggal = null, sediaKini = null;
   function sambung() {
     const t = tinggal; tinggal = null; if (!t) return false;
-    $('#fqAsk').value = t.q;
+    $('#fqAsk').value = t.q; petunjuk();
     if (t.s) jawabSedia(t.s, true); else if (t.tawar) tawarBank(t.q, $('#fqAns')); else serupa();
     return true;
   }
   function jawabSedia(s, skrol) {
     const m = M[s.m], box = $('#fqAns'); if (!box) return;
     if (asking) { toast('Tunggu jawapan Tanya AI siap dahulu.'); return; }
-    seq++; box._ans = null; sediaKini = s;
+    seq++; box._ans = null; sediaKini = s; gagal = null;
     box.innerHTML = `<article class="fq-detail fq-ai-ans" data-fq-sedia>
       <div class="row-between"><p class="small muted fq-ai-q">${esc(s.q)}</p><span class="fq-ai-st ok">${icon('check')}Jawapan sedia ada</span></div>
       <p class="fq-sum">${esc(s.j)}</p>
@@ -324,7 +365,7 @@
     const hantar = async paksa => fetch(AI_API + laluan, { ...init, headers: { ...(init.headers || {}), ...await Akaun.kepala(paksa) } });
     let r = await hantar(false), d = await r.json().catch(() => ({}));
     // Token lama, atau e-mel yang baru disahkan: minta token baharu sekali sahaja
-    if (d.kod === 'auth' || d.kod === 'sahkan') { r = await hantar(true); d = await r.json().catch(() => ({})); }
+    if (d.kod === 'auth' || d.kod === 'sahkan' || d.sah === false) { r = await hantar(true); d = await r.json().catch(() => ({})); }
     return { r, d };
   }
   async function muatKuota() {
@@ -349,7 +390,7 @@
         : `<span>Log masuk untuk bertanya. Setiap akaun mendapat ${had5()} soalan percuma.</span> <button type="button" class="link-btn" data-akaun-open>Log masuk</button>`;
     } else if (!kuota) n.textContent = '';
     else if (kuota.premium) n.textContent = typeof kuota.baki === 'number' ? `Premium: baki ${kuota.baki} daripada ${kuota.had} soalan hari ini.` : 'Premium aktif.';
-    else if (!kuota.sah) n.textContent = 'Sahkan e-mel anda dahulu untuk menggunakan soalan percuma. Buka pautan yang dihantar ke e-mel anda (semak folder spam).';
+    else if (!kuota.sah) n.innerHTML = 'Sahkan e-mel anda dahulu untuk menggunakan soalan percuma. Buka pautan yang dihantar ke e-mel anda (semak folder spam). <button type="button" class="link-btn" data-fq-hantar>Hantar semula</button>';
     else n.innerHTML = `<span>${kuota.baki ? `Baki ${kuota.baki} daripada ${kuota.had} soalan percuma.` : `Kesemua ${kuota.had} soalan percuma telah digunakan.`}</span> <a href="#premium">${lgn}</a>`;
     if (btn && !asking) btn.innerHTML = Akaun.active || Akaun.state === 'loading' ? `${icon('search')}Tanya` : `${icon('user')}Log masuk untuk bertanya`;
   }
@@ -361,6 +402,7 @@
   /* Soalan serupa yang sudah dijawab oleh jabatan mufti ditawarkan dahulu, tanpa AI, log masuk atau baki soalan. Pengguna yang
      memilih, kerana soalan hukum yang nampak serupa boleh berbeza jawapannya. Hanya padanan ketat (FiqhPadan) ditawarkan. Bank yang lambat atau gagal tidak menahan soalan. */
   let menyemak = false;
+  const HAD_TUNGGU = 240000;
   async function tawarBank(q, box) {
     if (menyemak) return true;
     const siap = FiqhSoalan.serupa(q);
@@ -385,6 +427,7 @@
   async function ask(terusAI) {
     const q = ($('#fqAsk').value || '').replace(/\s+/g, ' ').trim(), box = $('#fqAns');
     if (asking) return;
+    simpanDraf($('#fqAsk').value); petunjuk();
     if (q.length < 5) { box.innerHTML = '<p class="muted small">Tulis soalan sekurang-kurangnya 5 huruf.</p>'; return; }
     // Jawapan jabatan mufti biasanya sudah dimuat; yang lambat atau gagal tidak menahan soalan
     if (!terusAI) { const my = seq; await Promise.race([FiqhSoalan.muat(), new Promise(r => setTimeout(r, 3000))]).catch(() => {}); if (asking || my !== seq || !box.isConnected) return; }
@@ -398,22 +441,43 @@
     if (!Akaun.active) { Akaun.open(); return; }
     if (asking) return;
     if (kuota && !kuota.premium && kuota.sah && !kuota.baki) { box.innerHTML = habis(); return; }
-    asking = true;
+    asking = true; gagal = null; tunggu = { q, mula: Date.now() };
     const btn = $('[data-fq-ask]'); if (btn) btn.disabled = true;
     const my = ++seq;
-    box.innerHTML = `<div class="card fq-ai-wait"><span class="fq-ai-spin" aria-hidden="true"></span><div><b>Mencari dalam kitab, fatwa dan dokumen rasmi</b><p class="muted small">AI sedang membuka muka surat sumber dan menyemak petikan. Ini mungkin mengambil masa sehingga satu minit.</p></div></div>`;
+    paparTunggu(box);
+    // Had di sisi peranti lebih panjang daripada had pelayan, supaya permintaan yang tergantung tidak menunggu selama-lamanya
+    const henti = new AbortController(), had = setTimeout(() => henti.abort(), HAD_TUNGGU);
+    // Kotak jawapan yang sedang dipaparkan: yang asal, atau yang dibina semula apabila pengguna kembali semasa menunggu
+    const kotak = () => { const n = $('#fqAns'); return n && (my === seq || $('[data-fq-tunggu]', n)) ? n : null; };
+    let ulang = true;
     try {
-      const { r, d } = await mintaAI('/tanya', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q }) });
+      const { r, d } = await mintaAI('/tanya', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q }), signal: henti.signal });
+      const siap = r.ok && typeof d.status === 'string';
       if (r.ok && kuota && typeof d.baki === 'number') kuota = { ...kuota, baki: d.baki, sah: true };
       if (d.kod === 'habis') kuota = { premium: false, had: had5(), baki: 0, sah: true };
-      if (r.ok) akhir = { d, q };
-      if (my !== seq) { if (r.ok) toast('Jawapan Tanya AI sudah siap. Buka Tanya AI Fiqh untuk membacanya.', 5000); return; }
-      if (d.kod === 'habis') { box.innerHTML = habis(); return; }
-      if (!r.ok) throw new Error(d.error || (r.status === 503 ? 'Tanya AI belum diaktifkan.' : 'Tanya AI tidak tersedia buat masa ini.'));
-      answer(d, q);
+      if (siap) { akhir = { d, q }; if (rata(draf()) === q) simpanDraf(''); }
+      const n = kotak();
+      if (d.kod === 'habis') { if (n) n.innerHTML = habis(); return; }
+      if (!siap) {
+        // Had harian, e-mel belum disahkan dan log masuk: mesej pelayan sudah menyatakan langkahnya
+        ulang = !['had-hari', 'sahkan', 'auth'].includes(d.kod);
+        const e = new Error(r.ok ? 'Jawapan yang diterima tidak lengkap.' : d.error || (r.status === 503 ? 'Tanya AI belum diaktifkan.' : 'Tanya AI tidak tersedia buat masa ini.'));
+        e.papar = true; throw e;
+      }
+      if (n) answer(d, q);
+      if (!n || !diTanya()) toast('Jawapan Tanya AI sudah siap. Buka Tanya AI Fiqh untuk membacanya.', 5000);
     } catch (e) {
-      if (my === seq) box.innerHTML = notaAI(e.message && !/fetch|network|load/i.test(e.message) ? e.message : 'Tidak dapat menghubungi Tanya AI. Semak sambungan internet anda.');
-    } finally { asking = false; if (btn) btn.disabled = false; baki(); }
+      const sebab = e.papar ? e.message : henti.signal.aborted ? 'Jawapan mengambil masa terlalu lama.' : 'Tidak dapat menghubungi Tanya AI. Semak sambungan internet anda.';
+      gagal = { q, mesej: ulang ? `${sebab} Tekan Tanya untuk mencuba lagi.` : sebab };
+      const n = kotak();
+      if (n) n.innerHTML = notaGagal(gagal);
+      if (!n || !diTanya()) toast('Tanya AI tidak berjaya menjawab. Buka Tanya AI Fiqh untuk mencuba lagi.', 5000);
+    } finally {
+      clearTimeout(had); hentiJam(); asking = false; tunggu = null;
+      const b = $('[data-fq-ask]'); if (b) b.disabled = false;
+      // Baki disemak semula selepas kegagalan, kerana jawapan ralat tidak membawa baki
+      if (gagal) muatKuota(); else baki();
+    }
   }
   const habis = () => notaAI(`Anda telah menggunakan kesemua ${had5()} soalan percuma untuk akaun ini. Soalan yang kerap ditanya di bawah masih boleh dibuka. `, `<a href="#premium">${Premium.native ? 'Lihat Premium' : 'Langgan Premium, RM15 sebulan untuk 20 soalan sehari'}</a>`);
 
@@ -537,11 +601,24 @@
     }
   }
 
+  // Paparan Tanya AI yang dibina semula: draf, jawapan yang sedang ditunggu atau yang terakhir
+  function pulihTanya() {
+    const semula = !!tinggal, ta = $('#fqAsk'), box = $('#fqAns');
+    ta.value = draf(); petunjuk();
+    if (tunggu) { paparTunggu(box); $('[data-fq-ask]').disabled = true; }
+    else if (!semula) {
+      if (akhir) answer(akhir.d, akhir.q);
+      if (gagal) box.insertAdjacentHTML('afterbegin', notaGagal(gagal));
+    }
+    muatKuota();
+    if (!sambung()) window.scrollTo({ top: 0 });
+  }
+
   /* ---------- Penghala ---------- */
   function render(target, args, head) {
     el = target; seq++; FiqhBank.tutup();
     if (args[0] === 'soalan') { args[1] ? FiqhBank.satu(el, args[1], head) : FiqhBank.senarai(el, head); return; }
-    if (args[0] === 'tanya') { tanya(head); senaraiSoalan('muamalat'); muatSedia(); const semula = !!tinggal; if (!semula && akhir) answer(akhir.d, akhir.q); muatKuota(); if (!sambung()) window.scrollTo({ top: 0 }); return; }
+    if (args[0] === 'tanya') { tanya(head); senaraiSoalan('muamalat'); muatSedia(); pulihTanya(); return; }
     const b = args[0] && BAB[args[0]];
     if (!b) return home(head);
     const m = args[1] && D.MASALAH.find(x => x.bab === b.k && x.k === args[1]);
@@ -551,7 +628,7 @@
   }
 
   document.addEventListener('input', e => {
-    if (e.target.id === 'fqAsk') { serupa(); return; }
+    if (e.target.id === 'fqAsk') { simpanDraf(e.target.value); petunjuk(); serupa(); return; }
     if (e.target.id === 'fqFind') {
       const q = e.target.value.toLowerCase().trim(), box = $('#fqHits');
       if (!q) { box.innerHTML = ''; return; }
@@ -571,6 +648,7 @@
   document.addEventListener('click', async e => {
     if (e.target.closest('[data-fq-ayat]')) return searchAyat();
     if (e.target.closest('[data-fq-ask]')) return ask();
+    if (e.target.closest('[data-fq-hantar]')) return Akaun.hantarSahkan().then(() => toast('Pautan pengesahan dihantar. Semak folder spam.', 4500), () => toast('Tidak dapat menghantar pautan. Cuba lagi sebentar.', 4500));
     const bk = e.target.closest('[data-fq-bab]'), sl = e.target.closest('[data-fq-soal]'), lj = e.target.closest('[data-fq-lanjut]');
     if (bk) return senaraiSoalan(bk.dataset.fqBab);
     const mz = e.target.closest('[data-fq-mz]'), bhg = mz && document.getElementById(`fqMz-${mz.dataset.fqMz}`);

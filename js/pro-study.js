@@ -23,7 +23,7 @@
           return `<div class="card sem" data-si="${si}"><div class="row-between"><input class="sem-name" value="${esc(s.name)}" aria-label="Nama semester" data-f="name">
             <span class="sem-gpa num">${g == null ? '–' : 'PNG ' + g.toFixed(2)}</span><button class="icon-btn plain" data-delsem="${si}" aria-label="Buang semester">${icon('x')}</button></div>
             ${s.c.map((c, ci) => `<div class="course" data-ci="${ci}"><input placeholder="Kod / nama kursus" value="${esc(c.k)}" data-f="k" aria-label="Kursus">
-              <select data-f="cr" aria-label="Jam kredit">${[1, 2, 3, 4, 5, 6].map(n => `<option ${+c.cr === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
+              <select data-f="cr" aria-label="Jam kredit">${Array.from({ length: 12 }, (_, i) => i + 1).map(n => `<option ${+c.cr === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
               <select data-f="g" aria-label="Gred">${GRADES.map(([gr]) => `<option ${c.g === gr ? 'selected' : ''}>${gr}</option>`).join('')}</select>
               <button class="icon-btn plain" data-delc="${ci}" aria-label="Buang kursus">${icon('x')}</button></div>`).join('')}
             <button class="link-btn" data-addc="${si}" type="button">+ Tambah kursus</button></div>`;

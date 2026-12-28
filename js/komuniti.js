@@ -407,7 +407,7 @@
     d.addEventListener('click', async e => {
       const x = e.target.closest('[data-x]'); if (!x) return;
       if (x.dataset.x === 'lapor') { d.close(); lapor({ id }); }
-      if (x.dataset.x === 'padam') { try { await api('padam', { id }); d.close(); toast('Dipadam.'); loadList(); } catch (er) { toast(errMsg(er)); } }
+      if (x.dataset.x === 'padam' && confirm('Padam hantaran ini?')) { try { await api('padam', { id }); d.close(); toast('Dipadam.'); loadList(); } catch (er) { toast(errMsg(er)); } }
     });
   }
 

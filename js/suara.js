@@ -75,7 +75,8 @@
       buf += p;
     }
     if (buf.trim()) out.push(buf.trim());
-    return out.filter(s => /[\p{L}\p{N}]/u.test(s));
+    // Pelayan suara menerima paling banyak 300 aksara: teks panjang tanpa noktah (cth. ayat Al-Quran) dipecah pada ruang
+    return out.flatMap(s => s.match(/[\s\S]{1,280}(?=\s|$)|[\s\S]{1,280}/g)).map(s => s.trim()).filter(s => /[\p{L}\p{N}]/u.test(s));
   }
 
   /* ---------- Enjin suara: setiap bahasa ada senarai ganti. Bahasa Melayu tidak sekali-kali
@@ -174,8 +175,9 @@
   }
   const hdKey = lang => { const k = keyOf(lang); return LK[k] ? k : null; };
   function prefetch(q) { if (q && hdOn() && hdKey(q.lang)) hdFetch(q.text, hdKey(q.lang)).catch(() => {}); }
-  async function sayHD(text, k) {
+  async function sayHD(text, k, t) {
     const src = await hdFetch(text, k);
+    if (t !== token) throw 'cancel';
     return new Promise((res, rej) => {
       audio.onended = () => res();
       audio.onerror = () => rej('error');
@@ -185,14 +187,16 @@
     });
   }
 
-  async function say(text, lang) {
+  async function say(text, lang, t) {
     const k = hdKey(lang);
     if (k && hdOn()) {
-      try { return await sayHD(text, k); }
+      try { return await sayHD(text, k, t); }
       catch (e) {
+        if (t !== token) return;
         if (String(e) === 'interrupted-hd') throw e;
         // Pelayan tiada atau kuota habis: guna suara peranti untuk baki sesi ini
-        if (e && e.status) { hdDown = true; toast(e.status === 429 ? 'Kuota Suara HD bulan ini habis. Guna suara peranti.' : 'Suara HD tidak tersedia. Guna suara peranti.', 3500); }
+        if (e && e.status && /Terlalu banyak/.test(e.message)) toast(e.message, 3500);
+        else if (e && e.status) { hdDown = true; toast(e.status === 429 ? 'Kuota Suara HD bulan ini habis. Guna suara peranti.' : 'Suara HD tidak tersedia. Guna suara peranti.', 3500); }
       }
     }
     return sayDevice(text, lang);
@@ -222,7 +226,7 @@
     while (t === token && state === 'playing' && idx < queue.length) {
       const q = queue[idx];
       mark(q.el); paint(); prefetch(queue[idx + 1]);
-      try { await say(q.text, q.lang); }
+      try { await say(q.text, q.lang, t); }
       catch (e) {
         if (t !== token) return;
         // Dibatalkan oleh pembaca lain
@@ -245,6 +249,7 @@
     }
     if (!queue.length) { toast('Tiada teks untuk dibaca di halaman ini.'); return; }
     if (synth && !NATIVE_TTS) synth.cancel();
+    document.dispatchEvent(new Event('suaramula'));
     idx = 0; state = 'playing'; paint(); run(++token);
   }
   function pause() { state = 'paused'; token++; hushEngine(); paint(); }
@@ -315,6 +320,7 @@
   });
   // Tukar halaman: hentikan bacaan
   document.addEventListener('viewchange', () => { if (state !== 'idle') stop(); });
+  document.addEventListener('azanmula', () => { if (state !== 'idle') stop(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && state !== 'idle') stop(); });
   window.addEventListener('pagehide', () => { if (state !== 'idle') stop(); });
 

@@ -29,7 +29,7 @@
     $('#kmSub').textContent = signedIn ? (u.name && (u.email || u.phone) ? (u.email || u.phone) : 'Akaun aktif pada peranti ini')
       : u && st !== 'loading' ? 'Lengkapkan langkah akaun anda'
       : st === 'loading' ? 'Memeriksa akaun...'
-      : 'Tetamu · semua ciri percuma';
+      : 'Tetamu · log masuk untuk Tanya AI';
     const slot = $('[data-account-slot]', menu);
     slot.setAttribute('aria-label', signedIn ? `Akaun: ${shown}` : 'Log masuk atau daftar akaun');
   }
@@ -154,7 +154,7 @@
             <div class="field"><label for="sqNama">Nama (pilihan)</label><input id="sqNama" maxlength="40" autocomplete="name" value="${esc(draft.nama)}"></div>
             <div class="field"><label for="sqEmel">E-mel anda</label><input id="sqEmel" type="email" inputmode="email" maxlength="120" autocomplete="email" placeholder="nama@gmail.com" value="${esc(draft.emel)}"></div>
             <div class="sq-perangkap" aria-hidden="true"><label for="sqLaman">Laman web</label><input id="sqLaman" tabindex="-1" autocomplete="off"></div>
-            <div class="field"><label for="sqTopik">Topik</label><select id="sqTopik">${TOPICS.map(t => `<option ${t === draft.topik ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+            <div class="field"><label for="sqTopik">Topik</label><select id="sqTopik">${TOPICS.map(t => `<option value="${esc(t)}" ${t === draft.topik ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
             <div class="field"><label for="sqTeks">Soalan anda</label><textarea id="sqTeks" class="short" maxlength="1000" required placeholder="Tulis soalan anda di sini">${esc(draft.teks)}</textarea><p class="muted small sq-count"><span id="sqLen">${draft.teks.length}</span>/1000</p></div>
             <p class="err" id="sqErr" role="alert"></p>
             <button class="btn block" type="submit" id="sqHantar">${icon('mail')}<span>Hantar ke e-mel kami</span></button>

@@ -132,8 +132,15 @@ window.addEventListener('scroll', () => $('.topbar').classList.toggle('scrolled'
 /* Butang kembali Android: kembali ke Utama dahulu sebelum keluar */
 const AppPlugin = plugin('App');
 if (AppPlugin) AppPlugin.addListener('backButton', () => {
+  // Tetingkap yang terbuka ditutup dahulu
+  const dlg = $$('dialog[open]').pop(); if (dlg) { dlg.close(); return; }
+  const tutup = $('html.md-buka .md-tutup') || $('.wa-fab.open .wa-btn');
+  if (tutup) { tutup.click(); return; }
+  if ($('#mainMenu:not([hidden])')) { Menu.close(); return; }
   if (window.ProTools && ProTools.back()) return;
-  if (location.hash.includes('/')) location.hash = '#' + location.hash.slice(1).split('/').slice(0, -1).join('/');
+  const bahagian = location.hash.slice(1).split('/');
+  if (bahagian[1] === 'quran' && bahagian.length > 3) bahagian.length = 3;
+  if (bahagian.length > 1) location.hash = '#' + bahagian.slice(0, -1).join('/');
   else if (currentView && currentView !== 'utama') location.hash = '#utama'; else AppPlugin.exitApp();
 });
 
