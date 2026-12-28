@@ -13,4 +13,11 @@ for (const f of ['cara.html', 'tentang.html', 'siswa.html']) {
   if (/RM ?15\b/.test(s)) throw new Error(`www/${f} masih menyebut harga laman web`);
   writeFileSync(`www/${f}`, s);
 }
+// App: tiada harga atau cara membayar di laman web (polisi pembayaran kedai app)
+cpSync('terma-app.html', 'www/terma.html');
+writeFileSync('www/bayaran-balik.html', readFileSync('www/bayaran-balik.html', 'utf8')
+  .replace(/<h2>Pembelian di laman web[\s\S]*?(?=<h2>Langganan dalam app)/, '')
+  .replace(/<h2>Cara memohon<\/h2>[\s\S]*?(?=<div class="kaki">)/, ''));
+for (const f of ['terma.html', 'bayaran-balik.html'])
+  if (/RM ?15\b|FPX|kod bil/.test(readFileSync(`www/${f}`, 'utf8'))) throw new Error(`www/${f} masih menyebut pembelian web`);
 console.log('www/ sedia');
