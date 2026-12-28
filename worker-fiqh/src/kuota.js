@@ -5,7 +5,8 @@
  *  - Premium mendapat HAD_PREMIUM soalan sehari, waktu Malaysia (arahan pemilik, 27 Disember 2026): pengepala x-lesen, iaitu lesen bertandatangan pelayan Premium yang milik akaun yang sama
  *
  * Kiraan dibuat di pelayan supaya memadam data pelayar atau menukar peranti tidak memulangkan soalan percuma.
- * Satu Durable Object (SQLite, pelan percuma) bagi setiap akaun; hanya nombor kiraan disimpan, bukan soalan.
+ * Satu Durable Object (SQLite, pelan percuma) bagi setiap akaun; hanya nombor kiraan dan cap SHA-256 soalan
+ * yang dijawab dalam 24 jam terakhir disimpan, bukan teks soalan.
  */
 export const HAD_AKAUN = 3;
 export const HAD_PREMIUM = 20;
@@ -112,12 +113,24 @@ export async function ambil(env, s) {
   }
 }
 
+/* Soalan yang sama daripada akaun yang sama dalam 24 jam tidak dikira dua kali. Gagal = dikira seperti biasa. */
+export const capSoalan = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+export const sudahDijawab = (env, s, cap) => objek(env, s.uid, 'sudah?k=' + cap).then(r => r.ya === true).catch(() => false);
+export const tandaDijawab = (env, s, cap) => objek(env, s.uid, 'tanda?k=' + cap).catch(() => {});
+
 /* ---------- Durable Object: kiraan satu akaun ---------- */
 export class Kuota {
   constructor(state) { this.storage = state.storage; }
   async fetch(req) {
     const op = new URL(req.url).pathname.slice(1), n = (await this.storage.get('n')) || 0;
     if (op === 'lihat') return Response.json({ n });
+    if (op === 'sudah' || op === 'tanda') {
+      const k = new URL(req.url).searchParams.get('k'), had = Date.now() - 86400e3;
+      const senarai = ((await this.storage.get('dijawab')) || []).filter(x => x[1] > had);
+      if (op === 'sudah') return Response.json({ ya: senarai.some(x => x[0] === k) });
+      if (k && !senarai.some(x => x[0] === k)) await this.storage.put('dijawab', [...senarai, [k, Date.now()]].slice(-40));
+      return Response.json({ ok: true });
+    }
     if (op === 'ambil') {
       if (n >= HAD_AKAUN) return Response.json({ ok: false, n });
       await this.storage.put('n', n + 1);

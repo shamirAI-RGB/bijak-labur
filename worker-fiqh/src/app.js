@@ -30,7 +30,7 @@ import { manusia, check as checkManusia } from './manusia.js';
 import { coach, check as checkCoach } from './coach.js';
 import { mulaGuna, catatGuna, hantarGuna } from './guna.js';
 import { audit, check as checkAudit } from './audit.js';
-import { siapa, ambil, lihat } from './kuota.js';
+import { siapa, ambil, lihat, capSoalan, sudahDijawab, tandaDijawab } from './kuota.js';
 export { GEMINI_MODEL, GEMINI_FALLBACKS, geminiModels };
 
 export const MODEL = 'claude-opus-5-5';
@@ -209,8 +209,9 @@ export function verify(ans, pages, docs = [], cetak = null) {
       const su = +q[1], ay = +q[2];
       if (su >= 1 && su <= 114 && ay >= 1 && ay <= AYAT[su - 1]) out = { ...base, jenis: 'quran', ref: `${su}:${ay}`, tajuk: `Al-Quran ${su}:${ay}`, url: `https://quran.com/${su}/${ay}`, petikan: '', maksud: '' };
     } else if (BY_ID.has(id)) {
-      const c = BY_ID.get(id);
-      out = { ...base, id, jenis: c.jenis, tajuk: c.tajuk, url: c.url, shamela: c.shamela || '', petikan: petikan && quoteIn(petikan, c.teks) ? petikan : '', disahkan: !!(petikan && quoteIn(petikan, c.teks)) };
+      // Teks kad kitab dan hadis ialah keterangan tulisan Ar-Rushd, bukan teks sumber, jadi ia tidak boleh dipaparkan sebagai petikan
+      const c = BY_ID.get(id), ok = !!(petikan && !['kitab', 'hadis'].includes(c.jenis) && quoteIn(petikan, c.teks));
+      out = { ...base, id, jenis: c.jenis, tajuk: c.tajuk, url: c.url, shamela: c.shamela || '', petikan: ok ? petikan : '', disahkan: ok };
       if (c.jenis === 'kitab' && petikan) {
         // Petikan kitab daripada halaman Shamela yang dibuka dalam jawapan ini
         // (mesti kitab yang sama), supaya muka surat yang dipaparkan ialah muka surat petikan itu
@@ -289,7 +290,8 @@ export function verify(ans, pages, docs = [], cetak = null) {
     else if (perbandingan.some(x => x.sumber.length)) ringkasan = 'Lihat muka surat kitab setiap mazhab dalam perbandingan di bawah.';
     else status = 'tidak_pasti';
   }
-  if (status === 'jawab' && !sumber.length) status = 'tidak_pasti';
+  // Sekurang-kurangnya satu sumber mesti disahkan: petikan yang sepadan, ayat Al-Quran yang wujud, atau hadis dan masalah dalam korpus Ar-Rushd yang telah disemak
+  if (status === 'jawab' && !sumber.some(o => o.disahkan || o.jenis === 'quran' || (o.id && ['bijaklabur', 'hadis'].includes(o.jenis)))) status = 'tidak_pasti';
   const res = {
     status,
     ringkasan,
@@ -364,6 +366,9 @@ const tanyaModel = (env, id) => {
 const guna = env => !env.TANYA_AI || /\bclaude\b/i.test(env.TANYA_AI);
 const provider = env => env.ANTHROPIC_API_KEY && guna(env) ? 'claude' : tanyaRantai(env)[0] || (aiSedia(env) ? 'gemini' : '');
 
+const DITAPIS = d => !!((d.promptFeedback && d.promptFeedback.blockReason) || (d.candidates && d.candidates[0] && ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII'].includes(d.candidates[0].finishReason)));
+const teksJawapan = d => { const c = d.candidates && d.candidates[0]; return (c && c.content && c.content.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''); };
+
 /** Jawapan Tanya AI daripada rantaian penyedia dan model Tanya AI. Ralat terakhir dilontar jika semuanya gagal. */
 export async function tanyaGenerate(env, body) {
   const effort = env.TANYA_EFFORT || TANYA_EFFORT, mula = Date.now();
@@ -375,7 +380,12 @@ export async function tanyaGenerate(env, body) {
     const baki = TANYA_MASA - (Date.now() - mula);
     if (err && baki < 20000) break;
     const had = Math.min(i === 0 && cuba.length > 1 ? 45000 : 80000, Math.max(baki, 20000));
-    try { return await penyediaGenerate(env, id, body, { model, badan: TANYA[id].badan(effort), maxTokens: 16000, timeout: had }); }
+    try {
+      const d = await penyediaGenerate(env, id, body, { model, badan: TANYA[id].badan(effort), maxTokens: 16000, timeout: had });
+      // Jawapan terpotong atau bukan JSON: cuba model seterusnya, bukan dikira sebagai "tidak pasti"
+      if (!DITAPIS(d) && !parseAnswer(teksJawapan(d))) throw Object.assign(new Error('jawapan bukan JSON'), { status: 502 });
+      return d;
+    }
     catch (e) { console.log('tanya', id, model, e && e.status, String(e && e.message || e).slice(0, 200)); err = e; }
   }
   throw err || Object.assign(new Error('tiada penyedia Tanya AI'), { status: 503 });
@@ -396,10 +406,9 @@ export const geminiBody = (question, docs = []) => JSON.stringify({
 });
 
 export async function askKorpus(env, question, docs = []) {
-  const d = await korpusGenerate(env, geminiBody(question, docs)), c = d.candidates && d.candidates[0];
-  if ((d.promptFeedback && d.promptFeedback.blockReason) || (c && ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII'].includes(c.finishReason))) return NO_ANSWER;
-  const text = (c && c.content && c.content.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
-  const ans = parseAnswer(text);
+  const d = await korpusGenerate(env, geminiBody(question, docs));
+  if (DITAPIS(d)) return NO_ANSWER;
+  const ans = parseAnswer(teksJawapan(d));
   // Tiada halaman web dibuka, jadi hanya id korpus dan ayat Al-Quran boleh lulus semakan
   return verify(ans || { status: 'tidak_pasti' }, new Map(), docs, await muatCetakan(env));
 }
@@ -521,14 +530,20 @@ async function tanya(req, env, url, h) {
     const { success } = await env.FIQH_LIMIT.limit({ key: ip });
     if (!success) return json({ error: 'Terlalu banyak soalan. Cuba lagi sebentar.' }, 429, h);
   }
-  // 3 soalan percuma bagi setiap akaun (Premium 20 sehari). Jawapan daripada cache juga dikira sebagai satu soalan.
+  // 3 soalan percuma bagi setiap akaun (Premium 20 sehari). Jawapan daripada cache juga dikira sebagai satu soalan,
+  // kecuali akaun yang sama membuka semula soalan yang telah dijawab untuknya dalam 24 jam (cth. sambungan terputus semasa menunggu).
+  const cap = await capSoalan(key.url);
+  if (hit && await sudahDijawab(env, s, cap)) {
+    try { return json({ ...await hit.clone().json(), baki: (await lihat(env, s)).baki }, 200, h); }
+    catch (e) { console.log('soalan semula', String(e && e.message || e).slice(0, 200)); }
+  }
   const kuota = await ambil(env, s);
   if (!kuota.ok) return json({ error: kuota.error, kod: kuota.kod }, kuota.status, h);
-  if (hit) return json({ ...await hit.json(), baki: kuota.baki }, 200, h);
+  if (hit) { await tandaDijawab(env, s, cap); return json({ ...await hit.json(), baki: kuota.baki }, 200, h); }
   let out;
   // Cari muka surat dokumen rasmi moden yang berkaitan (tanpa model, jadi sama untuk semua penyedia)
   let docs = [];
-  try { docs = await search(env, expand(q) + ' ' + await kataKunci(env, q), 8, q); } catch (e) { console.log('rujukan', e && e.message); }
+  try { docs = await search(env, expand(q) + ' ' + await Promise.race([kataKunci(env, q), new Promise(r => setTimeout(r, 8000, ''))]), 8, q); } catch (e) { console.log('rujukan', e && e.message); }
   try { out = await jawabTanya(env, q, docs); }
   catch (e) {
     await kuota.pulang();
@@ -541,6 +556,7 @@ async function tanya(req, env, url, h) {
     try { await cache.put(key, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${CACHE_DAYS * 86400}` } })); }
     catch (e) { console.log('cache tanya', String(e && e.message || e).slice(0, 200)); }
   }
+  if (out.status === 'jawab') await tandaDijawab(env, s, cap);
   return json({ ...out, baki: kuota.baki }, 200, h);
 }
 
