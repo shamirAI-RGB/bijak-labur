@@ -354,6 +354,9 @@ export const adaGambar = (cetak, k, n) => !!(cetak && cetakPdf(cetak[k], n)?.gam
 /** Pautan yang membuka PDF asal pada muka surat itu */
 export const pageUrl = (k, n) => DOC[k].jenis === 'kitab' ? D.shamela(DOC[k].id, n) : DOC[k].jenis === 'mufti' ? DOC[k].url : `${DOC[k].url}#page=${n}`;
 
+/** URL muka surat daripada templat: {n} = indeks muka surat, {n4} = indeks empat digit (nama fail dalam _jp2.zip) */
+export const isiMuka = (templat, n) => templat.replace('{n4}', String(n).padStart(4, '0')).replace('{n}', n);
+
 /*
  * Edisi cetakan dan PDF bergambar bagi setiap kitab (rujukan/cetakan.json, dibina oleh scripts/padan-pdf.mjs):
  *   { k: { penerbit, edisi, sumber, fail: [url PDF], peta: { halamanShamela: [indeksFail, mukaSuratPdf] },
@@ -361,7 +364,7 @@ export const pageUrl = (k, n) => DOC[k].jenis === 'kitab' ? D.shamela(DOC[k].id,
  *          info: [{ penerbit, edisi, sumber } bagi setiap fail] (hanya jika kitab menggunakan lebih daripada satu naskhah) } }
  * Peta dibina dengan OCR: setiap muka surat PDF dibaca dan dipadankan dengan teks halaman Shamela. Halaman yang tiada
  * dalam peta belum disahkan pada PDF. paparan: templat URL gambar satu muka surat dan halaman BookReader archive.org
- * ({n} = muka surat PDF + off), yang jauh lebih ringan daripada PDF penuh.
+ * ({n} = muka surat PDF + off; lihat isiMuka), yang jauh lebih ringan daripada PDF penuh.
  */
 export function cetakPdf(c, n) {
   if (!c) return null;
@@ -370,8 +373,8 @@ export function cetakPdf(c, n) {
   const fi = m && c.info && c.info[m[0]];
   const info = { penerbit: (fi || c).penerbit || '', edisi: (fi || c).edisi || '' };
   if (!url) return info;
-  const v = (c.paparan || [])[m[0]], leaf = v && String(m[1] + (v.off || 0));
-  const papar = v && v.gambar ? { gambar_url: v.gambar.replace('{n}', leaf), lihat_url: v.lihat.replace('{n}', leaf) } : {};
+  const v = (c.paparan || [])[m[0]], leaf = v && m[1] + (v.off || 0);
+  const papar = v && v.gambar ? { gambar_url: isiMuka(v.gambar, leaf), lihat_url: isiMuka(v.lihat, leaf) } : {};
   return { ...info, pdf: m[1], pdf_url: `${url}#page=${m[1]}`, ...papar };
 }
 

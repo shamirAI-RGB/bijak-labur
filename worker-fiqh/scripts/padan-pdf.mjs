@@ -25,7 +25,7 @@ import { promisify } from 'node:util';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
-import { KITAB, tokens } from '../src/rujukan.js';
+import { KITAB, tokens, isiMuka } from '../src/rujukan.js';
 import { gabung, teksDjvu } from './peta.mjs';
 import { indeksHuruf, padanHuruf } from './huruf.mjs';
 
@@ -43,42 +43,44 @@ const summary = s => process.env.GITHUB_STEP_SUMMARY ? appendFile(process.env.GI
 const masa = () => Date.now() < Math.min(DEADLINE, hadGiliran);
 
 /*
- * Calon item archive.org yang disemak secara manual (25 Disember 2026: tajuk item, senarai fail dan muka depan dilihat), didahulukan
- * daripada hasil carian. Item dipilih supaya gambar satu muka surat boleh dipaparkan: item dengan satu buku, atau item berjilid
- * yang nama failnya ASCII. (archive.org mengekod nama fail bukan ASCII dua kali dalam lencongan /page/, lalu gambarnya sentiasa 404.)
+ * Calon item archive.org yang disemak (25 dan 27 Disember 2026: tajuk item, senarai fail, dan muka depan atau teks OCR dilihat), didahulukan
+ * daripada hasil carian. Item dipilih supaya gambar satu muka surat boleh dipaparkan (item yang mempunyai terbitan _jp2.zip).
  */
 const CALON = {
   abisyuja: ['ghayahtaqrib', 'MatnAbiChedja3', 'citamujahid88_gmail_20160908_1509'],
   fathqarib: ['fath-al-qarib-ibn-hazm', 'Fath_alqarib_almujib_fi_sharah_alfaz_altaqrib'],
   minhaj: ['MinhajTalibinNawawi', 'mnhjtalbieen02', 'MinhajulTalibeen'],
   manhaji: ['fmhji', 'Encycloped405', '1_20240927_20240927_1217'],
-  raudhah: ['03-44492', 'rwdtalibin', '20200129_20200129_1433'],
+  raudhah: ['03-44492', 'rwdtalibin', '20200129_20200129_1433', 'BBib-Alex-09938', 'BBib-Alex-09939', 'BBib-Alex-09940', 'BBib-Alex-09942', 'BBib-Alex-09944'],
   majmu: ['waqmagm', 'magm22_20220524'],
-  bulugh: ['20231128_20231128_1528', '20200129_20200129_0747', '20240210_20240210_1808', '20220417_20220417_0627'],
+  bulugh: ['20231128_20231128_1528', '20200129_20200129_0824', '20220417_20220417_0631', 'AAlexandrina-129870', '20200129_20200129_0747', '20240210_20240210_1808', '20220417_20220417_0627'],
+  ianah: ['037610'],
   bidayah: ['01-29328', 'Bidaya_Al_Mujtahid_Wa_Nihaya_Al_Muqtasid', 'Bedayatt'],
-  fathmuin: ['FathulMuiin', '20230116_20230116_0839', 'AAlexandrina-073176', 'AAlexandrina-110983'],
+  fathmuin: ['FathulMuiin', '20240402_20240402_0259', 'fathulmuin_202411', '20230116_20230116_0839', 'AAlexandrina-073176', 'AAlexandrina-110983'],
   umdahsalik: ['umdahsalik', 'Umdatussaalik', 'AAlexandrina-103517', 'AAlexandrina-094920'],
   iqna: ['a946n', '01_20240430_20240430', '02_20240428_202404'],
-  nihayahzain: ['20250705_20250705_1946', 'nihayat-al-zain'],
-  muhazzab: ['AlMuhaddhab', '20250403_20250403_1235', '2_20250403_20250403_1238'],
-  umm: ['hm5100', 'AloumShafiee', 'Pdf0799'],
+  nihayahzain: ['20250705_20250705_1946', 'Nihaayatuzzyn', 'nihayat-al-zain'],
+  muhazzab: ['AlMuhaddhab', 'BBib-Alex-08734', 'BBib-Alex-08736', 'BBib-Alex-08737', 'sarayassaf_gmail_12', 'sarayassaf_gmail_3', 'sarayassaf_gmail_4', 'sarayassaf_gmail_5', 'sarayassaf_gmail_6', '20250403_20250403_1235', '2_20250403_20250403_1238'],
+  umm: ['hm5100', 'Pdf0798', 'AloumShafiee', 'Pdf0799'],
   nihayah: ['NihayatAlmuhtaj'],
   tuhfah: ['TuhfatulMuhtaj', 'hwshwabd'],
   quduri: ['ahmedmadi81_gmail_20150722', '20200222_20200222_1043', 'MUHTESARULQUDURIfiFiqhiElHanefiEbuLHusejnAhmedB.MuhammedB.DeferElQuduri'],
   nuridah: ['20170531', '20211229_20211229_2028'],
   ikhtiyar: ['hanafi_04', 'alikhtear', 'ikhtiar-talil-mukh'],
-  hidayah: ['hanafi_02_201507', 'hsbmubtdi'],
+  hidayah: ['hanafi_02_201507', 'al-hidayah-al-bushra-burhan-ad-din-al-marghinani-08VolumesComplete', 'hsbmubtdi'],
   raddmuhtar: ['HashyatIbnAbidin', 'HashiyatIbnAbidin', 'BBib-Alex-08308'],
-  risalah: ['Pdf4478', 'feqhmaliki74'],
-  khalil: ['20210528_20210528_0103', 'MUKHTASER.KHLEL.TAHKEQ.AZAWY'],
+  risalah: ['Pdf4478', 'Rissalet_Abu_Zeid', 'RissalatIbnAbuZeid', '20191118_20191118_1943', 'feqhmaliki74'],
+  khalil: ['20210528_20210528_0103', '20251115_20251115_1456', 'feqhmaliki76', 'AAlexandrina-145824', 'MUKHTASER.KHLEL.TAHKEQ.AZAWY'],
   qawanin: ['20220731_20220731_1719', 'Al_Qawaneen_Al_Fiqhiya'],
   fawakih: ['fawakeh_dewani', 'BBib-Alex-16849', 'BBib-Alex-16850'],
   dasuqi: ['HashiyatDassughi', 'addassou9i-1'],
-  zad: ['20230117_20230117_0926', '20261114_20261114_1803'],
+  zad: ['20230117_20230117_0926', 'ZadAlMustaqni', 'a954n', 'Pdf35342', '20261114_20261114_1803'],
   uddah: ['BBib-Alex-08388', 'Pdf1626'],
   raudmurbi: ['20260208_20260208_2326', 'alrawd-ibn-algawzi'],
-  kasysyaf: ['KashafAlghina', 'BBib-Alex-09222', 'BBib-Alex-09223', 'BBib-Alex-09224', 'BBib-Alex-09225', 'BBib-Alex-09226'],
-  ibnqudamah: ['almoghnismk', 'mogshk']
+  kasysyaf: ['KashafAlghina', 'keame', 'Pdf4386', '04-90129', 'BBib-Alex-09222', 'BBib-Alex-09223', 'BBib-Alex-09224', 'BBib-Alex-09225', 'BBib-Alex-09226'],
+  ibnqudamah: ['almoghnismk', 'mogshk'],
+  kifayah: ['Pdf4398', '20200206_20200206_1541', '20200206_20200206_1540', 'BBib-Alex-08315'],
+  asybah: ['Pdf0722', 'IslamicJurisprudenceMaximsKeybook', 'AAlexandrina-153370', 'BBib-Alex-03156']
 };
 // Kata carian archive.org bagi kitab yang tajuk pendeknya terlalu umum (cth. "الأم") atau berbeza daripada tajuk di Shamela
 const CARIAN = {
@@ -321,6 +323,9 @@ async function bacaPenuh(file, np, halaman, ocr, ia) {
  * dibaca, dan mesti sepadan dengan halaman Shamela yang sama. Bentuk gambar pertama yang lulus mengikut keutamaan dipilih:
  * lebar 800 piksel (kira-kira 50 hingga 300 KB) cukup jelas untuk dibaca di skrin telefon, manakala saiz "medium"
  * lebih kecil tetapi baris Arab berharakat sukar dibaca. Fail tanpa gambar yang disahkan kekal dengan pautan PDF.
+ *
+ * Jilid dengan nama fail bertulisan Arab: archive.org mengekod nama itu dua kali dalam lencongan /page/, lalu gambarnya sentiasa
+ * 404. Gambar yang sama dibaca terus daripada arkib _jp2.zip jilid itu ({n4} = nombor fail empat digit), dengan pengesahan yang sama.
  */
 const PAPARAN = 2;
 async function gambar(url, file) {
@@ -346,11 +351,15 @@ async function paparan(c, halaman) {
     const iiif = `https://iiif.archive.org/iiif/3/${c.buku.length > 1 ? `${id}%2F${encodeURIComponent(base)}` : id}$`;
     const calon = [`https://archive.org/download/${sub}/page/n{n}_w800.jpg`, `https://archive.org/download/${sub}/page/n{n}_medium.jpg`,
       `${iiif}{n}/full/800,/0/default.jpg`, `https://archive.org/download/${sub}/page/n{n}.jpg`, `${iiif}{n}/full/max/0/default.jpg`];
+    if (c.buku.length > 1 && /[^!-~]/.test(base)) {
+      const dalam = encodeURIComponent(base.split('/').pop());
+      calon.splice(0, calon.length, `${awal}${base.split('/').map(encodeURIComponent).join('/')}_jp2.zip/${dalam}_jp2%2F${dalam}_{n4}.jp2&ext=jpg`);
+    }
     let pilih = null;
     for (const [p, v] of contoh) for (const off of pilih ? [] : [-1, 0]) {
       for (const t of calon) {
         if (!masa()) break;
-        const url = t.replace('{n}', +p + off), file = join(TMP, 'g.jpg'), saiz = await gambar(url, file);
+        const url = isiMuka(t, +p + off), file = join(TMP, 'g.jpg'), saiz = await gambar(url, file);
         if (typeof saiz !== 'number') { console.log(`    ${url}: ${saiz}`); continue; }
         const { stdout } = await run('tesseract', [file, '-', '-l', 'ara', '--psm', '6'], { maxBuffer: 1 << 24, env: { ...process.env, OMP_THREAD_LIMIT: '1' } }).catch(() => ({ stdout: '' }));
         const m = padan(stdout, halaman), lulus = m?.n === v[0] || padanKata(stdout, halaman.set)?.n === v[0];
@@ -389,8 +398,32 @@ if (cache.huruf !== HURUF) {
   }
   cache.huruf = HURUF;
 }
-// Halaman kitab ini pendek (satu hadis), jadi kitab syarahnya juga mengandungi teks penuh setiap halaman: hanya cetakan matan digunakan
-const SYARAH = { bulugh: /شرح|سبل السلام|توضيح|منحة|فتح|فقه|نيل|إعلام|اعلام|إبانة|تخريج|مختصر|ملخص|الإفهام|تقريب|البدر|مسك|shar[ah]|subul/i };
+/*
+ * Dahulu pencarian berhenti pada 85% dan jilid bernama Arab dianggap tidak boleh dipaparkan. Sekali sahaja: jilid tanpa gambar disahkan
+ * semula, dan bagi kitab yang belum lengkap semua calon dicuba semula. Calon yang ditolak kerana teksnya kekal ditolak, kecuali
+ * bagi kitab yang belum pernah dicuba dengan padanan huruf.
+ */
+const LIPUTAN = 0.99, LENGKAP = 1;
+if (cache.lengkap !== LENGKAP) {
+  for (const c of Object.values(cache.kitab)) {
+    for (const r of [c, ...(c.tambahan || [])]) for (const x of r.fail || []) if (x.paparan && !x.paparan.gambar) delete x.paparan;
+    if ((c.liputanGambar || 0) >= LIPUTAN) continue;
+    c.cuba = {}; delete c.gagal;
+    if (c.liputanGambar >= 0.85) delete c.ditolak;
+  }
+  cache.lengkap = LENGKAP;
+}
+// Karya lain yang memuatkan teks matan (syarah, hasyiah, jadual ringkasan) lulus padanan teks, tetapi muka suratnya bukan muka surat
+// kitab ini. Bagi kitab matan, hanya cetakan kitab itu sendiri digunakan (disemak pada tajuk item).
+const SYARAH = {
+  bulugh: /شرح|سبل السلام|توضيح|منحة|فتح|فقه|نيل|إعلام|اعلام|إبانة|تخريج|مختصر|ملخص|الإفهام|تقريب|البدر|مسك|shar[ah]|subul/i,
+  abisyuja: /شرح|شروح|حاشية|كفاية|التذهيب|تقريب متن/,
+  minhaj: /شرح|اصطلاح|سراج|حاشية|مغني|تحفة|نهاية/,
+  nuridah: /شرح|شروحات|حاشية|مراقي|سبيل/,
+  khalil: /شرح|حاشية|مواهب|جواهر/,
+  risalah: /شرح|حاشية|الفواكه|الثمر|كفاية/,
+  bidayah: /الجداول/
+};
 const simpan = async () => { await mkdir(CACHE, { recursive: true }); await writeFile(join(CACHE, 'cetakan.json'), JSON.stringify(cache)); };
 await mkdir(TMP, { recursive: true });
 await summary('### PDF cetakan kitab (padanan OCR)\n\n| Kitab | Penerbit | Edisi | PDF | Halaman Shamela dipetakan | Bergambar |\n|---|---|---|---|---|---|');
@@ -404,8 +437,8 @@ async function cubaItem(c, rec, id, halaman, seen, perluPeta = true) {
   const { meta, files, servers, buku, xml } = await sekali(`item ${id}`, () => failPdf(id));
   console.log(`    "${meta.title || ''}" | ${files.length} PDF`);
   if (rec.item === id && rec.penerbit === undefined) rec.penerbit = String(meta.publisher || '');
-  // Item baharu berjilid dengan nama fail bukan ASCII tidak dapat memaparkan gambar (lihat CALON); ia hanya berguna untuk pautan PDF
-  if (rec.item !== id && !perluPeta && buku.length > 1 && files.some(f => !/^[!-~]+$/.test(f.name))) { console.log('    langkau: gambar muka surat item ini tidak dapat dipautkan'); return; }
+  // Item baharu tanpa terbitan _jp2 tidak dapat memaparkan gambar; ia hanya berguna untuk pautan PDF
+  if (rec.item !== id && !perluPeta && !buku.length) { console.log('    langkau: item ini tiada gambar muka surat'); return; }
   if (rec.item !== id && SYARAH[c.k]?.test(meta.title || '')) { console.log('    langkau: kitab syarah'); return; }
   const diterima = rec.item === id ? rec.fail : [];
   let tolak = 0;
@@ -413,10 +446,19 @@ async function cubaItem(c, rec, id, halaman, seen, perluPeta = true) {
     if (!masa()) break;
     // Item berjilid yang tiga jilid pertamanya bukan teks kitab ini ialah syarah atau kitab lain: baki jilid tidak perlu dimuat turun
     if (!diterima.length && tolak >= TOLAK_ITEM) { console.log(`    ${tolak} jilid ditolak; baki item dilangkau`); break; }
-    if (f.md5 && seen.has(f.md5)) continue;
-    seen.add(f.md5);
     const { nama, url } = pautan(id, f);
     const lama = diterima.find(x => x.url === url);
+    if (f.md5 && seen.has(f.md5)) {
+      // Salinan fail yang sama: hasil bacaannya digunakan semula (tanpa muat turun) jika salinan terdahulu tiada gambar yang boleh dipaparkan
+      const asal = naskhah(c).flatMap(r => r.fail).find(x => x.url === seen.get(f.md5));
+      if (lama || !asal?.siap || !asal.paparan || asal.paparan.gambar || !buku.includes(f.name.replace(/\.pdf$/i, ''))) continue;
+      diterima.push({ url, np: asal.np, siap: true });
+      cache.ocr[url] = cache.ocr[asal.url];
+      if (!rec.item) Object.assign(rec, { item: id, fail: diterima, judul: String(meta.title || ''), penerbit: String(meta.publisher || '') });
+      console.log(`   ${f.name}: salinan fail yang telah dibaca`);
+      continue;
+    }
+    if (f.md5) seen.set(f.md5, url);
     if (lama && lama.siap) continue;
     if (!lama && c.ditolak?.includes(url)) { tolak++; continue; }
     try {
@@ -458,8 +500,9 @@ async function cubaItem(c, rec, id, halaman, seen, perluPeta = true) {
 /* Semua naskhah yang diterima bagi satu kitab: naskhah utama (c) dan naskhah tambahan (cth. jilid lain, edisi lain) */
 const naskhah = c => [c.item ? c : null, ...(c.tambahan || [])].filter(r => r && r.item);
 const petaGabung = (c, N) => gabung(naskhah(c).map(r => ({ ocr: r.fail.map(x => cache.ocr[x.url] || {}), gambar: r.fail.map(x => !!x.paparan?.gambar) })), N);
-// Teruskan mencari naskhah tambahan sehingga liputan ini dicapai (kitab berjilid-jilid sering dimuat naik satu jilid satu item)
-const LIPUTAN = 0.85, MAX_NASKHAH = 10;
+// Naskhah tambahan dicari sehingga LIPUTAN dicapai (kitab berjilid-jilid sering dimuat naik satu jilid satu item, dan muka surat yang
+// OCR-nya rosak dalam satu cetakan sering terbaca dalam cetakan lain)
+const MAX_NASKHAH = 16, LIPUTAN_PDF = 0.85;
 
 // Kitab tanpa gambar didahulukan bagi semua mazhab, bermula dengan yang paling lama tidak dicuba; kemudian kitab dengan liputan paling rendah
 const lip = k => cache.kitab[k]?.liputanGambar ?? 0, akhir = k => cache.kitab[k]?.akhir || 0;
@@ -519,7 +562,7 @@ while (barisan.length && Date.now() < DEADLINE) {
     if (belum > pages.length * 0.02) { console.log(`  teks Shamela belum lengkap (${belum} halaman lagi); padanan ditangguhkan`); continue; }
     halaman = { set: pages.map(setOf), huruf: indeksHuruf(pages.map(t => t || '')) };
   } catch { console.log('  tiada teks Shamela dalam cache; langkau'); continue; }
-  const N = halaman.set.length, seen = new Set();
+  const N = halaman.set.length, seen = new Map();   // md5 -> url fail
   // 1. Sambung bacaan penuh naskhah yang telah diterima
   for (const r of naskhah(c)) { if (!masa()) break; await cubaItem(c, r, r.item, halaman, seen); await paparan(r, halaman); }
   // 2. Tiada naskhah, atau liputan masih rendah: periksa calon baharu satu demi satu
@@ -535,7 +578,7 @@ while (barisan.length && Date.now() < DEADLINE) {
       const utama = !c.item, rec = utama ? c : {};
       if (!utama) (c.tambahan ||= []).push(rec);
       const sebelum = liputan(), sebelumGambar = liputanGambar(), sebelumGagal = c.gagal?.[id] || 0;
-      await cubaItem(c, rec, id, halaman, seen, sebelum < LIPUTAN);
+      await cubaItem(c, rec, id, halaman, seen, sebelum < LIPUTAN_PDF);
       if (!rec.item) {
         if (!utama) c.tambahan = c.tambahan.filter(r => r !== rec);
         // Muat turun yang gagal (cth. pelayan archive.org sibuk) dicuba semula pada larian seterusnya, paling banyak 3 kali
