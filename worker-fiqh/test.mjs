@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import worker, { readJson, NOTA_PDF, kataKunci, verify, collectRetrieved, norm, normUrl, parseAnswer, MODEL, GEMINI_MODEL, GEMINI_FALLBACKS, DOMAINS, TANYA, TANYA_EFFORT } from './src/app.js';
 import { akaunUji, PROJEK } from './uji-akaun.mjs';
-import { HAD_AKAUN, HAD_PREMIUM, Kuota, ambil, lihat, sahLesen } from './src/kuota.js';
+import { HAD_AKAUN, HAD_PREMIUM, Kuota, ambil, lihat, sahLesen, sudahDijawab, tandaDijawab } from './src/kuota.js';
 import { BY_ID, CORPUS_TEXT } from './src/corpus.js';
 import { resetAset, ASET_MAKS, MAKS_BALDI } from './src/rujukan.js';
 import { MAZHAB, mazhabKitab, petikSekitar, hadTeks, TEKS_MAKS, PETIK_MAKS, ASET_SOALAN, MODEN, KITAB, MUFTI, DOC, buildIndex, muftiDocs, potong, bahagianPdf, search, expand, pageUrl, pagesText, tokens, cetakan, cetakPdf, assetTag } from './src/rujukan.js';
@@ -160,7 +160,12 @@ assert.equal(r.status, 429);
   globalThis.caches = { default: { match: async () => new Response('{"status":"jawab","ringkasan":"cache"}'), put: async () => {} } };
   const n0 = panggilan;
   assert.deepEqual((await tanya1(await dgn('cache')))[1], { status: 'jawab', ringkasan: 'cache', baki: 2 });
-  assert.equal((await tanya1(h))[1].kod, 'habis'); assert.equal(panggilan, n0);
+  // Soalan yang sudah dijawab untuk akaun yang sama dalam 24 jam dibuka semula tanpa dikira, walaupun baki habis; soalan lain tetap dihadkan
+  assert.deepEqual((await tanya1(await dgn('cache')))[1].baki, 2);
+  assert.deepEqual((await tanya1(h))[1], { status: 'jawab', ringkasan: 'cache', baki: 0 });
+  { const x = await call({ q: 'Apakah hukum gadai janji?' }, O, env, h); assert.equal((await x.json()).kod, 'habis'); }
+  { const s = { uid: 'cap', premium: false, sah: true }, jam = Date.now; await tandaDijawab(akaun, s, 'aa'); assert.deepEqual([await sudahDijawab(akaun, s, 'aa'), await sudahDijawab(akaun, s, 'bb')], [true, false]); Date.now = () => jam() + 25 * 3600e3; assert.equal(await sudahDijawab(akaun, s, 'aa'), false); Date.now = jam; }
+  assert.equal(panggilan, n0);
   delete globalThis.caches;
   // Lesen: palsu diabaikan; lesen sah hanya untuk akaun pemiliknya dan sehingga tamat tempoh
   assert.equal((await tanya1({ ...h, 'x-lesen': 'abc.def' }))[1].kod, 'habis');
@@ -182,6 +187,29 @@ assert.equal(r.status, 429);
     assert.equal(esok.baki, HAD_PREMIUM - 1);
     await esok.pulang();
     assert.equal((await lihat(e, s)).baki, HAD_PREMIUM);
+  }
+  // Had yang dijanjikan di laman (ubah di sini jika pemilik menukar had)
+  assert.deepEqual([HAD_AKAUN, HAD_PREMIUM], [3, 20]);
+  // Had harian Premium dimulakan semula pada tengah malam waktu Malaysia, bukan UTC (merentas tahun)
+  {
+    const simpan = new Map(), o = new Kuota({ storage: { get: async k => simpan.get(k), put: async (k, v) => { simpan.set(k, v); } } });
+    const e = { KUOTA: { idFromName: n => n, get: () => ({ fetch: (u, i) => o.fetch(new Request(u, i)) }) } }, s = { uid: 'mlm', premium: true, sah: true };
+    const jam = Date.now;
+    Date.now = () => Date.UTC(2026, 11, 31, 15, 59);   // 31 Dis 11.59 malam
+    for (let i = 0; i < 20; i++) assert.equal((await ambil(e, s)).ok, true);
+    assert.equal((await ambil(e, s)).kod, 'had-hari');
+    Date.now = () => Date.UTC(2026, 11, 31, 16, 0);    // 1 Jan 12.00 tengah malam
+    assert.equal((await ambil(e, s)).baki, 19);
+    Date.now = jam;
+  }
+  // Lesen Premium dibaca daripada pengepala x-lesen melalui HTTP (kunci awam sebenar ditukar dengan kunci ujian)
+  {
+    const asalImport = crypto.subtle.importKey.bind(crypto.subtle);
+    crypto.subtle.importKey = (f, k, ...a) => asalImport(f, f === 'jwk' && k.x && k.x.startsWith('6s-ZFD7k') ? jwk : k, ...a);
+    const [st, x] = await baki({ ...h, 'x-lesen': await lesen(L) });
+    assert.deepEqual([st, x.premium, x.had, x.baki], [200, true, 20, 20]);
+    assert.equal((await baki({ ...h, 'x-lesen': await lesen({ ...L, x: 1 }) }))[1].premium, false);
+    delete crypto.subtle.importKey;
   }
   // Asal asing ditolak
   assert.equal((await baki(h, penuh, 'https://jahat.example'))[0], 403);
@@ -353,13 +381,15 @@ assert.equal(d.penyedia, 'claude');
   await call({ q: 'Apakah hukum forex menurut fatwa kebangsaan??' }, 'https://bijaklabur.my', { ...oenv, DEEPSEEK_API_KEY: 'd-test', TANYA_AI: 'deepseek,openrouter' });
   assert.equal(sent.length, 1); assert.ok(sent[0].u.includes('deepseek'));
 
-  // Disekat oleh penapis kandungan: luar skop; jawapan terpotong: tidak pasti; jawapan kosong di semua model: ralat
+  // Disekat oleh penapis kandungan: luar skop; jawapan terpotong: model seterusnya; terpotong atau kosong di semua model: ralat (soalan dipulangkan)
   jawab = () => oa('', { finish_reason: 'content_filter' });
   d = await (await call({ q: 'Soalan yang disekat penyedia' }, 'https://bijaklabur.my', oenv)).json();
   assert.equal(d.status, 'luar_skop');
   jawab = () => oa('{"status":"jawab","ringkasan":"Ha', { finish_reason: 'length' });
-  d = await (await call({ q: 'Soalan panjang tentang zakat?' }, 'https://bijaklabur.my', oenv)).json();
-  assert.equal(d.status, 'tidak_pasti');
+  assert.equal((await call({ q: 'Soalan panjang tentang zakat?' }, 'https://bijaklabur.my', oenv)).status, 502);
+  sent = []; jawab = b => b.model === 'a/satu:free' ? oa('{"status":"jawab","ringkasan":"Ha', { finish_reason: 'length' }) : oa(FOREX);
+  d = await (await call({ q: 'Hukum forex runcit menurut fatwa???' }, 'https://bijaklabur.my', tiga)).json();
+  assert.deepEqual(sent.map(x => x.b.model), ['a/satu:free', 'b/dua:free']); assert.equal(d.status, 'jawab');
   jawab = () => oa('', { finish_reason: 'length' });
   assert.equal((await call({ q: 'Soalan panjang tentang zakat??' }, 'https://bijaklabur.my', oenv)).status, 502);
   // Model tidak menyokong response_format: cuba semula tanpanya
@@ -1673,7 +1703,11 @@ console.log('Semua ujian Tanya AI lulus');
   // Kad korpus (bab kitab tanpa teks muka surat) bukan bukti pandangan mazhab
   const kad = BY_ID.get('kitab:fathqarib:142');
   v = verify({ status: 'jawab', ringkasan: 'r', huraian: ['h'], sumber: [{ id: kad.id, petikan: kad.teks.slice(0, 60), maksud: 'x' }], mazhab: [{ mazhab: 'syafii', pandangan: 'Rekaan.', sumber: [kad.id] }] }, new Map());
-  assert.ok(v.sumber[0].disahkan); assert.deepEqual(v.mazhab[0].sumber, []); assert.equal(v.mazhab[0].pandangan, '');
+  // Keterangan kad ditulis oleh Ar-Rushd: tidak dipaparkan sebagai petikan kitab, dan tidak mencukupi untuk menjawab
+  assert.deepEqual([v.sumber[0].disahkan, v.sumber[0].petikan, v.status, v.huraian], [false, '', 'tidak_pasti', []]);
+  // Petikan rekaan sahaja: tiada huraian hukum
+  v = jaw({ ringkasan: 'Hukumnya haram.', sumber: [src('ujihanafi', 'نص مخترع لا يوجد في الكتاب أبدا')] });
+  assert.deepEqual([v.status, v.huraian], ['tidak_pasti', []]); assert.doesNotMatch(v.ringkasan, /haram/);
 
   // Kitab perbandingan: hanya mazhab yang disebut dalam petikan, dan dilabel sebagai kitab perbandingan
   const bd = src('bidayah', 'وقال أبو حنيفة: لا يجب الوضوء من لمس النساء'), bd2 = src('bidayah', 'وذهب جماعة إلى غير ذلك في المسألة');
