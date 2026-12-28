@@ -34,6 +34,8 @@ Selepas menambah rahsia: **Actions > "Pusat Kawalan" > Run workflow** (dan "Pela
    - "Ada PR yang menunggu saya merge?"
    - "Tambah penapis saham Syariah ikut sektor di halaman Pasaran" (agen membuka issue `arahan`; AI Agent harian membinanya melalui PR).
 
+Arahan bebas beratur dan dijawab satu demi satu. Jika agen belum siap selepas 20 saat, bot memberitahu bahawa kerja masih berjalan; selepas 5 minit ia dihentikan dan jawapan menyatakan issue yang sempat dibuka. Arahan yang terputus (cth. pelayan dipasang semula) tidak diulang sendiri, dan bot memberitahu anda. Arahan pantas seperti `/stat` tidak perlu menunggu giliran.
+
 Bot juga menghantar **amaran** apabila mana-mana pelayan rosak dua semakan berturut (dan apabila pulih), serta **laporan harian jam 08:00**. Matikan dengan `/amaran off` atau `/harian off`.
 
 ## Privasi pelawat
