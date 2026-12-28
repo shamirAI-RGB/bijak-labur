@@ -6,6 +6,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, panggilanAI, logMasuk, TANYA } from './harness.mjs';
+import { appAsli, jejak, isiFail } from './capacitor-palsu.mjs';
 import { verify } from '../../worker-fiqh/src/app.js';
 import { DOC } from '../../worker-fiqh/src/rujukan.js';
 import { bankSoalan } from '../../worker-fiqh/src/soalan.js';
@@ -499,6 +500,73 @@ const KES = [
     sama(await page.$$eval('.pr-bell', bs => bs.map(b => b.getAttribute('aria-pressed'))), ['true', 'true', 'true', 'false', 'true'], 'Loceng ikut peringatan (Maghrib kekal mati)');
   } },
 
+  { kumpulan: K, nama: 'App Android 14: azan dijadualkan tanpa membuka tetapan; tetapan hanya selepas pengguna menekan butang', langkah: async (t, page) => {
+    await masa(page); await senyap(page); await appAsli(page, { tepat: false, izin: 'prompt' });
+    await t.buka('#solat');
+    pastikan(await page.$eval('#azanTepat', b => b.classList.contains('hidden')), 'Butang azan tepat sebelum peringatan dihidupkan');
+    await t.klik('#notifBtn');
+    await t.ada('#notifSub', /^Aktif untuk zon WLY01, tetapi azan mungkin lewat beberapa minit\. .*hidupkan "Penggera & peringatan" \(Alarms & reminders\) untuk Ar-Rushd\.$/);
+    await t.ada('#azanTepat', /^Benarkan azan tepat waktu$/);
+    const siap = () => page.waitForFunction(() => Object.keys(window.__app.jadual).length === 60);
+    await siap();
+    let A = await jejak(page);
+    sama([A.tetapan, A.mintaIzin, A.jadual.some(n => n.tepat)], [0, 1, false], 'Dijadualkan secara anggaran, tetapan tidak dibuka');
+    sama(A.jadual.map(n => n.at).sort()[0], tsSolat('WLY01', 2026, 10, 10, 'asr') * 1000, 'Azan pertama');
+    // Buka semula app dan tukar loceng: masih tiada tetapan
+    await page.reload(); await t.ada('#azanTepat', /Benarkan/); await siap();
+    await t.klik('.pr-bell[data-k="maghrib"]');
+    await page.waitForFunction(() => Object.values(window.__app.jadual).length === 60 && !Object.values(window.__app.jadual).some(n => n.title === 'Waktu Maghrib'));
+    sama((await jejak(page)).tetapan, 0, 'Tetapan dibuka tanpa diminta');
+    // Pengguna menekan butang tetapi tidak membenarkan
+    await t.klik('#azanTepat');
+    await t.ada('.toast', /^Belum dibenarkan\. Azan tetap berbunyi, mungkin lewat beberapa minit\.$/);
+    pastikan(await page.isVisible('#azanTepat'), 'Butang kekal selepas ditolak');
+    // Kemudian membenarkan: dijadualkan semula tepat pada waktunya dan butang hilang
+    await page.evaluate(() => { window.__app.pengguna = 'benarkan'; });
+    await t.klik('#azanTepat');
+    await t.ada('.toast', /^Azan akan berbunyi tepat pada waktunya$/);
+    A = await jejak(page);
+    sama([A.tetapan, A.jadual.length, A.jadual.every(n => n.tepat)], [2, 60, true], 'Penggera tepat');
+    pastikan(await page.$eval('#azanTepat', b => b.classList.contains('hidden')), 'Butang hilang selepas dibenarkan');
+    await t.ada('#notifSub', /^Aktif untuk zon WLY01\. Tekan loceng/);
+    // Kebenaran ditukar terus dalam tetapan telefon: dikesan apabila app dibuka kembali
+    await page.evaluate(() => { window.__app.tepat = false; document.dispatchEvent(new Event('visibilitychange')); });
+    await t.ada('#notifSub', /mungkin lewat beberapa minit/);
+    await page.waitForFunction(() => { const j = Object.values(window.__app.jadual); return j.length === 60 && !j.some(n => n.tepat); });
+    // Kebenaran notifikasi ditarik balik: tiada permintaan berulang
+    const minta = (await jejak(page)).mintaIzin;
+    await page.evaluate(() => { window.__app.izin = 'denied'; window.__app.simpan(); }); await page.reload();
+    await t.ada('#notifSub', /^Notifikasi disekat dalam tetapan telefon\./);
+    await t.rehat(300);
+    A = await jejak(page);
+    sama([A.mintaIzin, A.tetapan], [minta, 2], 'Tiada gangguan selepas ditolak');
+    // Matikan: semua azan dibatalkan
+    await t.klik('#notifBtn'); await t.ada('#notifSub', /^Notifikasi apabila masuk waktu$/);
+    await page.waitForFunction(() => !Object.keys(window.__app.jadual).length);
+  } },
+  { kumpulan: K, nama: 'App Android: penggera tepat dibenarkan, dan peringatan haul tidak dibatalkan oleh azan atau membuka tetapan', storan: { bl_azanNotif: true, bl_pfSyariahCfg: { haul: '2026-01-01', ingatHaul: true, ingatSC: false } }, langkah: async (t, page) => {
+    await masa(page); await senyap(page); await appAsli(page);
+    await t.buka('#solat');
+    await page.waitForFunction(() => Object.keys(window.__app.jadual).length === 61);
+    let A = await jejak(page);
+    sama([A.tetapan, A.jadual.filter(n => n.tepat).length, A.jadual.filter(n => n.id === 7300001).map(n => n.tepat)], [0, 60, [false]], 'Azan tepat, haul anggaran');
+    pastikan(await page.$eval('#azanTepat', b => b.classList.contains('hidden')), 'Butang tidak perlu');
+    // Tanpa kebenaran: haul, azan dan notifikasi serta-merta tidak membuka tetapan
+    await page.evaluate(() => { window.__app.tepat = false; window.__app.simpan(); }); await page.reload();
+    await t.ada('#azanTepat', /Benarkan/);
+    await page.evaluate(() => Notify.show('Amaran harga', 'BTC'));
+    await t.rehat(300);
+    A = await jejak(page);
+    sama([A.tetapan, A.jadual.some(n => n.id === 7300001)], [0, true], 'Tetapan tidak dibuka dan haul kekal');
+  } },
+  { kumpulan: K, nama: 'App iPhone: azan dijadualkan tanpa butang penggera tepat', langkah: async (t, page) => {
+    await masa(page); await senyap(page); await appAsli(page, { platform: 'ios' });
+    await t.buka('#solat'); await t.klik('#notifBtn');
+    await page.waitForFunction(() => Object.keys(window.__app.jadual).length === 60);
+    await t.ada('#notifSub', /^Aktif untuk zon WLY01\. Tekan loceng/);
+    sama(await page.$$eval('#azanTepat', x => x.length), 0, 'Butang Android pada iPhone');
+  } },
+
   { kumpulan: K, nama: 'Waktu Solat: notifikasi latar belakang (Web Push) didaftar, mengikut zon dan loceng, diuji dan dibatalkan', langkah: async (t, page) => {
     await masa(page); await senyap(page); await pushPalsu(page);
     await page.context().grantPermissions(['notifications']);
@@ -811,6 +879,15 @@ const KES = [
     const d = await muatTurun(page, '[data-gal="0"]');
     sama(d.suggestedFilename(), 'ar-rushd-1.png', 'Nama fail kad');
     await t.ada('.toast', /^Kad dimuat turun$/);
+  } },
+
+  { kumpulan: K, nama: 'App Android: kad galeri disimpan sebagai PNG penuh', langkah: async (t, page) => {
+    await appAsli(page); await t.buka('#ibadah/galeri');
+    await page.waitForSelector('[data-gal="0"]'); await t.klik('[data-gal="0"]');
+    await t.ada('.toast', /^Disimpan dalam telefon: Documents\/Ar-Rushd\/ar-rushd-1-\d{8}-\d{6}\.png\.$/);
+    const { data } = await isiFail(page, /^DOCUMENTS.*\.png$/);
+    sama([data.toString('latin1', 1, 4), data.readUInt32BE(16), data.readUInt32BE(20), data.toString('latin1', data.length - 8, data.length - 4)], ['PNG', 1080, 1350, 'IEND'], 'PNG lengkap');
+    sama((await jejak(page)).turun, 0, 'Muat turun pelayar');
   } },
 
   { kumpulan: K, nama: 'Panduan Haid: mod uzur menjeda rekod solat; Profil dan Tetapan (tema, padam data)',

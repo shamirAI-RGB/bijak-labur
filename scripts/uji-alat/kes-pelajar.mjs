@@ -1,6 +1,7 @@
 /* Ujian hujung ke hujung: alat pelajar (ruang pemilik kedai nota).
    Jalankan: NODE_PATH=$(npm root -g) node scripts/uji-alat/jalan.mjs pelajar */
 import { readFile } from 'node:fs/promises';
+import { appAsli, jejak, isiFail } from './capacitor-palsu.mjs';
 
 const K = 'Pelajar';
 const FIQH = 'https://fiqh.siswacap.my';
@@ -99,6 +100,7 @@ export const fixture = [
     const p = new URL(u).pathname;
     if (p === '/admin/check') return balas({ ok: true });
     if (p === '/admin/notes') return balas({ notes: [...NOTA, { id: 'aaaaaa06', title: 'Draf tersembunyi', code: 'HIM999', desc: '', price: 5, pages: 3, size: 1000, ext: 'pdf', preview: '', created: '2026-09-06T00:00:00.000Z', hidden: true, name: 'draf.pdf' }].map(n => ({ hidden: false, name: n.title + '.pdf', ...n })), settings: TETAPAN });
+    if (/\/file$/.test(p)) return new Response(PNG, { headers: { 'content-type': 'application/pdf', 'access-control-allow-origin': '*' } });
     if (/\/link$/.test(p)) return balas({ ok: true, url: 'https://nota.siswacap.my/dl/abcdefghijkmnpqrstuvwxyz', expires: '2026-10-17T00:00:00.000Z' });
     return balas({ error: 'Laluan tidak dijumpai.' }, 404);
   }]
@@ -140,6 +142,18 @@ export default [
     await t.klik('#view-nota [data-act="logout"]');
     await toast(t, /Log keluar/);
     await tunggu(page, () => !document.querySelector('#view-nota .nt-badge'), null, 5000);
+  } },
+
+  { kumpulan: K, nama: 'Nota: fail pemilik dimuat turun dalam pelayar dan disimpan dalam app', lebar: 1280, storan: { bl_nota_key: JSON.stringify(KUNCI_PEMILIK) }, langkah: async (t, page) => {
+    const dl = '#view-nota .nt-card[data-id="aaaaaa06"] [data-act="dl"]';
+    await t.buka('#nota'); await t.tunggu(dl);
+    const f = await muatTurun(page, () => t.klik(dl));
+    sama(f.nama, 'draf.pdf', 'Nama fail');
+    await appAsli(page); await t.buka('?app#nota'); await t.tunggu(dl);
+    await t.klik(dl);
+    await toast(t, /^Disimpan dalam telefon: Documents\/Ar-Rushd\/draf-\d{8}-\d{6}\.pdf\.$/);
+    sama((await isiFail(page, /^DOCUMENTS/)).data.length, PNG.length, 'Saiz fail');
+    sama((await jejak(page)).turun, 0, 'Muat turun pelayar');
   } },
 
   /* ================= Jadual ketika UiTM tidak dapat dicapai ================= */

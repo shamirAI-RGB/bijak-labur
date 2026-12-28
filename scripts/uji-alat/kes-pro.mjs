@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { appPlay } from './play-palsu.mjs';
 import { ROOT, logMasuk } from './harness.mjs';
+import { appAsli, jejak, isiFail } from './capacitor-palsu.mjs';
 
 const K = 'Premium';
 
@@ -127,6 +128,20 @@ export default [
     const jadual = await page.$$eval('#proBanding table tr', rs => rs.map(r => [...r.children].map(c => c.textContent.replace(/\s+/g, ' ').trim())));
     pasti(JSON.stringify(jadual.slice(0, 3)) === JSON.stringify([['Ciri', 'Percuma', 'Premium'], ['Harga', 'RM0', 'RM15/30 hari'], ['Tanya AI Fiqh', '3 soalan bagi setiap akaun', '20 soalan sehari']]), 'Jadual: ' + JSON.stringify(jadual.slice(0, 3)));
     pasti(jadual.slice(3).every(r => r[1] === 'Ya' && r[2] === 'Ya'), 'Ciri lain patut percuma: ' + JSON.stringify(jadual));
+  } },
+
+  { kumpulan: K, nama: 'Premium: kaedah log masuk untuk tetamu sepadan dengan butang yang ada (web dan app)', premium: false, langkah: async (t, page) => {
+    const semak = async (jangka, butang) => {
+      await t.buka(`?${butang.length}#premium`);
+      await t.ada('#proGuestText', new RegExp(`^Log masuk atau daftar dengan ${jangka} untuk 3 soalan`));
+      // Kad tetamu tersembunyi dalam app selagi produk kedai belum dimuat, jadi dialog dibuka terus
+      await page.evaluate(() => Akaun.open()); await t.tunggu('dialog[open] .ak-list');
+      const b = await page.$$eval('.ak-list [data-ak], .ak-list [data-ak-pane]', l => l.map(x => x.dataset.ak || x.dataset.akPane));
+      pasti(b.join() === butang, `Butang log masuk: ${b}`);
+    };
+    await semak('Google atau e-mel', 'google,emel');
+    await appAsli(page);
+    await semak('e-mel', 'emel');
   } },
 
   /* ---------- App Android: langganan Google Play disahkan oleh pelayan ---------- */
@@ -736,6 +751,35 @@ export default [
     await t.ada('#cvPreview .cv-meta', /3 November 2026/);
     pasti(!!(await page.$('#cvPreview img.cv-logo')), 'Logo patut kekal selepas muat semula');
   } },
+
+  { kumpulan: K, nama: 'App Android: muka depan menjadi PDF A4 dan CSV jurnal disimpan, tanpa cetak atau muat turun pelayar',
+    storan: { bl_t_mukadepan: { cvUni: 'Universiti Teknologi MARA', cvFac: 'Fakulti Perakaunan', cvCode: 'FIN310', cvCourse: 'Pengurusan Pelaburan', cvTitle: 'Analisis Portfolio Patuh Syariah bagi Pelabur Muda di Malaysia', cvStudents: 'Nur Aisyah binti Ahmad, 2023123456\nMuhammad Danish Hakimi bin Abdul Rahman Shah, 2023654321', cvLect: 'Dr. Rahman', cvDate: '2026-11-03' },
+      bl_coverLogo: JSON.stringify(`data:image/png;base64,${PNG.toString('base64')}`), bl_journal: [{ date: '2026-01-05', sym: 'MAYBANK', side: 'long', qty: 1000, inP: 9.5, outP: 10, fee: 20, note: 'Ikut pelan' }] }, langkah: async (t, page) => {
+      await appAsli(page);
+      await alat(t, page, 'mukadepan');
+      await t.ada('#cvPrint', /^Simpan PDF$/);
+      await tekan(page, '#cvPrint');
+      await toastAda(t, /^Disimpan dalam telefon: Documents\/Ar-Rushd\/muka-depan-tugasan-\d{8}-\d{6}\.pdf\. Buka PDF itu untuk mencetak\.$/);
+      const pdf = (await isiFail(page, /^DOCUMENTS.*\.pdf$/)).data, s = pdf.toString('latin1');
+      pasti(/^%PDF-1\.4\n[\s\S]*\/MediaBox \[0 0 595 842\][\s\S]*\/Width 1654 \/Height 2339[\s\S]*%%EOF\n$/.test(s), 'PDF A4 menegak');
+      const mula = s.indexOf('stream\n', s.indexOf('/DCTDecode')) + 7, jpg = pdf.subarray(mula, mula + +s.match(/\/DCTDecode \/Length (\d+)/)[1]);
+      if (process.env.UJI_MUKADEPAN) (await import('node:fs')).writeFileSync(process.env.UJI_MUKADEPAN, jpg);
+      // Kandungan dilukis: ada dakwat pada bahagian atas (universiti), tengah (jadual) dan bawah (pensyarah, tarikh); tepi kekal putih
+      const dakwat = await page.evaluate(async b => {
+        const i = new Image(); i.src = 'data:image/jpeg;base64,' + b; await i.decode();
+        const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0);
+        const d = (X, Y, W, H) => { const p = x.getImageData(X, Y, W, H).data; let n = 0; for (let k = 0; k < p.length; k += 4) if (p[k] < 128) n++; return n > 200; };
+        return [d(170, 190, 1314, 300), d(170, 800, 1314, 600), d(170, 1800, 1314, 380), d(0, 0, 150, 2339), d(1504, 0, 150, 2339), d(0, 2250, 1654, 89)];
+      }, jpg.toString('base64'));
+      pasti(dakwat.join() === 'true,true,true,false,false,false', 'Susunan muka depan: ' + dakwat);
+      const cetak = await jejak(page);
+      await muatSemula(t, page); await alat(t, page, 'jurnal');
+      await tekan(page, '#jnCsv');
+      await toastAda(t, /^Disimpan dalam telefon: Documents\/Ar-Rushd\/jurnal-dagangan-\d{8}-\d{6}\.csv\.$/);
+      pasti(/^\ufeffTarikh,Simbol.*\n"2026-01-05","MAYBANK",long,1000,9\.5,10,20,480\.00,"Ikut pelan"$/.test((await isiFail(page, /^DOCUMENTS.*\.csv$/)).data.toString('utf8')), 'Kandungan CSV');
+      const A = await jejak(page);
+      pasti(A.turun + A.cetak + cetak.turun + cetak.cetak === 0 && !(await kelas(page, 'body', 'printing')), 'Muat turun atau cetakan pelayar digunakan');
+    } },
 
   { kumpulan: K, nama: 'Muka depan: storan lama dengan nilai input fail tidak merosakkan alat', storan: { bl_t_mukadepan: { cvUni: 'Universiti Malaya', cvTitle: 'Tugasan 2', cvLogo: 'C:\\fakepath\\logo.png' } }, langkah: async (t, page) => {
     await alat(t, page, 'mukadepan');
