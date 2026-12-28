@@ -1,6 +1,10 @@
 // Muat turun waktu solat JAKIM (bulan ini dan bulan depan) untuk semua zon ke data/solat/.
 // Digunakan sebagai sandaran jika api.waktusolat.app tidak dapat dicapai dari pelayar atau app.
-import { mkdirSync, writeFileSync, readdirSync, readFileSync, unlinkSync } from 'node:fs';
+// Zon atau bulan yang tiada di api.waktusolat.app (cth. Januari 2027: Selangor dan Sabah) diambil terus daripada
+// portal e-Solat JAKIM (scripts/solat-jakim.mjs), tetapi hanya jika failnya belum ada, supaya permintaan ke sana sedikit.
+import { existsSync, mkdirSync, writeFileSync, readdirSync, readFileSync, unlinkSync } from 'node:fs';
+import { ambilJakim } from './solat-jakim.mjs';
+import { semakZon } from './bina-solat-negeri.mjs';
 
 const API = 'https://api.waktusolat.app';
 const OUT = 'data/solat';
@@ -14,9 +18,10 @@ const keep = new Set(months.map(([y, m]) => `${y}-${String(m).padStart(2, '0')}`
 async function get(url, tries = 3) {
   for (let i = 0; i < tries; i++) {
     try {
-      const r = await fetch(url);
+      const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
       if (r.ok) return await r.json();
-    } catch {}
+      if (r.status === 404) throw Object.assign(new Error('Tiada data (404): ' + url), { tiada: true });
+    } catch (e) { if (e.tiada) throw e; }
     await new Promise(res => setTimeout(res, 1500 * (i + 1)));
   }
   throw new Error('Gagal: ' + url);
@@ -37,19 +42,40 @@ function betulkanSejam(j) {
   return j;
 }
 
-const zones = await get(`${API}/zones`);
-writeFileSync(`${OUT}/zones.json`, JSON.stringify(zones));
-let ok = 0, fail = 0;
-const jobs = zones.flatMap(z => months.map(([y, m]) => ({ z: z.jakimCode, y, m })));
+let zones;
+try { zones = await get(`${API}/zones`); writeFileSync(`${OUT}/zones.json`, JSON.stringify(zones)); }
+catch (e) { zones = JSON.parse(readFileSync(`${OUT}/zones.json`, 'utf8')); console.warn('Senarai zon sedia ada digunakan:', e.message); }
+const namaFail = ({ z, y, m }) => `${OUT}/${z}-${y}-${String(m).padStart(2, '0')}.json`;
+let ok = 0;
+const jobs = zones.flatMap(z => months.map(([y, m]) => ({ z: z.jakimCode, y, m }))), gagal = [];
 for (let i = 0; i < jobs.length; i += 4) {
-  await Promise.all(jobs.slice(i, i + 4).map(async ({ z, y, m }) => {
+  await Promise.all(jobs.slice(i, i + 4).map(async job => {
+    const { z, y, m } = job;
     try {
       const j = await get(`${API}/v2/solat/${z}?year=${y}&month=${m}`);
-      if (!j.prayers || !j.prayers.length) throw new Error('kosong');
-      writeFileSync(`${OUT}/${z}-${y}-${String(m).padStart(2, '0')}.json`, JSON.stringify(betulkanSejam(j)));
+      if (!j.prayers || j.prayers.length !== new Date(Date.UTC(y, m, 0)).getUTCDate()) throw new Error('kosong atau tidak lengkap');
+      writeFileSync(namaFail(job), JSON.stringify(betulkanSejam(j)));
       ok++;
-    } catch (e) { fail++; console.warn(z, y, m, e.message); }
+    } catch (e) { gagal.push(job); console.warn(z, y, m, e.message); }
   }));
+}
+
+/* Sandaran rasmi: satu permintaan pada satu masa, dan berhenti selepas 3 kegagalan berturut-turut supaya portal JAKIM tidak dibebani.
+   Data disemak seperti halaman negeri (semakZon: bilangan hari, julat dan Zohor berbanding kedudukan matahari) sebelum disimpan. */
+const longitud = Object.fromEntries([...readFileSync('js/solat.js', 'utf8').matchAll(/([A-Z]{3}\d\d): \[[\d.]+, ([\d.]+)\]/g)].map(x => [x[1], +x[2]]));
+const tiada = [];
+let jakim = 0, kekal = 0, berturut = 0;
+for (const job of gagal) {
+  const { z, y, m } = job, nama = `${z}-${y}-${String(m).padStart(2, '0')}`;
+  if (existsSync(namaFail(job))) { kekal++; continue; }
+  if (berturut >= 3) { tiada.push(nama); continue; }
+  if (jakim || berturut) await new Promise(res => setTimeout(res, 1500));
+  try {
+    const j = await ambilJakim(z, y, m);
+    semakZon(z, nama.slice(6), j, longitud[z]);
+    writeFileSync(namaFail(job), JSON.stringify(j));
+    jakim++; berturut = 0;
+  } catch (e) { berturut++; tiada.push(nama); console.warn(e.message); }
 }
 // Buang fail bulan lama
 for (const f of readdirSync(OUT)) {
@@ -94,5 +120,5 @@ window.HIJRI_JAKIM = { mula: [${+k[0].slice(0, 4)}, ${+k[0].slice(5)}, '${new Da
 `);
   console.log(`Takwim Hijri: ${panjang.length} bulan`);
 }
-console.log(`Selesai: ${ok} fail, ${fail} gagal`);
-if (ok === 0) process.exit(1);
+console.log(`Selesai: ${ok} fail daripada api.waktusolat.app, ${jakim} daripada e-Solat JAKIM, ${kekal} fail lama dikekalkan, ${tiada.length} tiada${tiada.length ? ': ' + tiada.join(' ') : ''}`);
+if (ok + jakim === 0) process.exit(1);
