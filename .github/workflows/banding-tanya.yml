@@ -17,7 +17,12 @@ permissions:
   contents: read
 
 jobs:
+  # Hanya dari main (Run workflow > Branch: main), supaya kunci tidak diberikan kepada kod cawangan yang belum disemak
   banding:
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: produksi
+      deployment: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

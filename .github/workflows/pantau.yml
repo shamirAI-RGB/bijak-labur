@@ -12,19 +12,30 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 concurrency:
-  group: pantau
+  group: pantau-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  # Hanya di main. Persekitaran "produksi" mesti dihadkan kepada main oleh pemilik (Settings > Environments), supaya token
+  # Cloudflare tidak dapat dibaca oleh cawangan atau PR walaupun fail ini diubah di situ. deployment: false: larian setiap
+  # jam ini bukan pemasangan, jadi tiada rekod pemasangan dibuat.
   pantau:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    environment:
+      name: produksi
+      deployment: false
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - &kod
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
@@ -50,7 +61,6 @@ jobs:
         run: cat pantau.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Buka, kemas kini atau tutup issue
-        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -70,6 +80,27 @@ jobs:
             gh issue close "$open" --comment "✅ Semua semakan kritikal kembali sihat. $RUN_URL"
           fi
 
+  # PR dan cawangan selain main: skrip pemantau dijalankan tanpa rahsia dan tanpa kebenaran menulis issue (statistik Cloudflare dilangkau)
+  uji:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - *kod
+      - *node
+      - name: Sejarah uptime (baca sahaja)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: pantau-sejarah.json
+          key: pantau-sejarah-${{ github.run_id }}
+          restore-keys: pantau-sejarah-
+      - name: Semak
+        id: semak
+        run: node scripts/pantau.mjs
+        continue-on-error: true
+      - name: Ringkasan
+        if: always()
+        run: cat pantau.md >> "$GITHUB_STEP_SUMMARY"
       - name: Gagal jika PR merosakkan pemantau
-        if: github.event_name == 'pull_request' && steps.semak.outcome == 'failure'
+        if: steps.semak.outcome == 'failure'
         run: echo "::warning::Pemantau melaporkan kerosakan (lihat ringkasan)."
