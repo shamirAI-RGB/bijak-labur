@@ -140,5 +140,34 @@ export default [
     await t.klik('#view-nota [data-act="logout"]');
     await toast(t, /Log keluar/);
     await tunggu(page, () => !document.querySelector('#view-nota .nt-badge'), null, 5000);
-  } }
+  } },
+
+  /* ================= Jadual ketika UiTM tidak dapat dicapai ================= */
+  { kumpulan: K, nama: 'Jadual: iCress tidak dapat dicapai (504): notis, tiada tunggu berulang, Cuba lagi dan kelas sendiri', langkah: async (t, page) => {
+    let panggil = 0;
+    await page.route(/jadual\.siswacap\.my/, r => { panggil++; return r.fulfill({ status: 504, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"error":"x"}' }); });
+    await t.buka('#jadual');
+    await t.ada('#jdDown', /Jadual UiTM tidak dapat dicapai.*bukan salah anda/s);
+    sama(panggil, 1, 'Satu panggilan sahaja');
+    await t.klik('#jdDown [data-down="cuba"]');
+    await t.ada('#jdDown', /bukan salah anda/);
+    sama(panggil, 2, 'Cuba lagi menghubungi pelayan semula');
+    await t.klik('#jdDown [data-down="manual"]');
+    await page.waitForSelector('#jmKod', { state: 'visible' });
+    await t.isi('#jmKod', 'CSC584'); await t.klik('#jdManual button[type=submit]');
+    await t.ada('#jdItems', /CSC584/);
+    await t.klik('#jdSiap');
+    await t.ada('.jd-legend', /CSC584/);
+    sama((await page.$$('.jd-acts [data-act="refresh"]')).length, 0, 'Tiada butang kemas kini bagi kelas sendiri');
+  } },
+
+  { kumpulan: K, nama: 'Jadual: jadual tersimpan kekal apabila kemas kini gagal (502)',
+    storan: { bl_jadual: { uni: 'UiTM', campus: 'J', campusName: 'SEGAMAT', picks: [{ course: 'CSC584', group: 'CS2305A' }], items: [{ course: 'CSC584', name: '', group: 'CS2305A', slots: [{ d: 1, s: 480, e: 600, room: 'BK 1' }] }], updated: 1 } },
+    langkah: async (t, page) => {
+      await page.route(/jadual\.siswacap\.my/, r => r.fulfill({ status: 502, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{}' }));
+      await t.buka('#jadual');
+      await t.klik('.jd-acts [data-act="refresh"]');
+      await t.ada('#jdDown', /disimpan dalam peranti ini masih boleh digunakan/);
+      await t.ada('.jd-legend', /CSC584/);
+    } }
 ];

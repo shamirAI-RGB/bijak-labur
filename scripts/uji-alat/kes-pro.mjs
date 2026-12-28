@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { appPlay } from './play-palsu.mjs';
+import { ROOT, logMasuk } from './harness.mjs';
 
 const K = 'Premium';
 
@@ -45,6 +46,34 @@ const tickerSatu = page => jawab(page, /data-api\.binance\.vision\/api\/v3\/tick
   const s = new URL(u).searchParams.get('symbol'); return { symbol: s, price: HARGA[s] || '1.00' };
 });
 
+/* Bayaran web: pelayan Premium tiruan dan kunci lesen ujian. g.jawab menentukan jawapan /claim: 'bayar', 'proses' atau 'belum'. */
+async function bayarWeb(page, jawab) {
+  const kunci = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const b64 = x => Buffer.from(x).toString('base64url'), g = { jawab, tuntut: 0, exp: Math.floor(Date.now() / 1000) + 30 * 86400 };
+  await logMasuk(page);
+  await page.route('**/js/premium.js', async r => {
+    const pub = await crypto.subtle.exportKey('jwk', kunci.publicKey);
+    const js = (await readFile(`${ROOT}/js/premium.js`, 'utf8')).replace(/x: '[^']+', y: '[^']+'/, `x: '${pub.x}', y: '${pub.y}'`);
+    await r.fulfill({ contentType: 'text/javascript', body: js });
+  });
+  await page.route('https://bijak-labur-premium.khanz-amir.workers.dev/**', async r => {
+    const q = r.request(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization' };
+    if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    let status = 200, d = { ok: true, licence: null };
+    if (new URL(q.url()).pathname === '/claim') {
+      g.tuntut++;
+      if (g.jawab === 'bayar') {
+        const isi = b64(JSON.stringify({ v: 2, p: 'lengkap', x: Math.floor(Date.now() / 1000) + 7 * 86400, e: g.exp, b: 'abc12345', u: 'uji-u1', d: q.postDataJSON().device }));
+        d = { licence: `${isi}.${b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kunci.privateKey, new TextEncoder().encode(isi)))}`, plan: 'lengkap', exp: g.exp };
+      } else { status = 402; d = { error: 'Pembayaran untuk bil ini belum diterima.', pending: g.jawab === 'proses' }; }
+    }
+    return r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(d) });
+  });
+  return g;
+}
+const bilSimpan = (umurHari = 0) => ({ bl_pendingBill: { code: 'abc12345', email: 'ali@contoh.my', at: Date.now() - umurHari * 864e5 } });
+const tarikhMs = sec => new Intl.DateTimeFormat('ms-MY', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(sec * 1000));
+
 const PF = [
   { type: 'crypto', sym: 'BTC', qty: 0.1, cost: 60000, cur: 'USD' },
   { type: 'stock', sym: 'MAYBANK', qty: 1000, cost: 9.5, cur: 'MYR', price: 10.2 }
@@ -60,7 +89,7 @@ function haulDijangka(iso) {
   // Enjin tarikh laman sendiri (js/hijri.js); ketepatannya diuji dalam kes-islam.mjs
   const h = d => { const x = Hijri.of(d); return { day: x.d, month: x.m, year: x.y }; };
   const [y, m, d] = iso.split('-').map(Number), mula = Date.UTC(y, m - 1, d, 4), h0 = h(new Date(mula));
-  for (let i = 1; i < 800; i++) {
+  for (let i = 1; i < 40000; i++) {
     const t = new Date(mula + i * 864e5), x = h(t);
     if (x.year > h0.year && x.month === h0.month && x.day === h0.day && t.getTime() >= Date.now() - 432e5) return { t, h: x };
   }
@@ -195,6 +224,43 @@ export default [
     await page.fill('#akPw', 'Rahsia123'); await t.klik('#akGo');
     await t.ada('.toast', /Akaun anda telah dipadam/);
     pasti(g.dipadam === 1 && g.minta.includes('/akaun/padam'), 'Pelayan patut memadam akaun');
+  } },
+
+  /* ---------- Bayaran web (ToyyibPay) ---------- */
+  { kumpulan: K, nama: 'Bayaran web: bil tertangguh diaktifkan pada lawatan seterusnya dengan tarikh tamat 30 hari', premium: false, storan: bilSimpan(), langkah: async (t, page) => {
+    const g = await bayarWeb(page, 'bayar');
+    await t.buka('#premium');
+    await t.ada('.toast', new RegExp('Pelan Premium aktif hingga ' + rx(tarikhMs(g.exp))));
+    pasti(g.tuntut === 1, 'Patut dituntut sekali, bukan ' + g.tuntut);
+    pasti(await page.evaluate(() => localStorage.getItem('bl_pendingBill') === 'null'), 'Rekod bil patut dibuang');
+  } },
+  { kumpulan: K, nama: 'Bayaran web: status 2 dinyatakan sedang diproses, jangan bayar semula, kemudian Semak semula berjaya', premium: false, storan: bilSimpan(), langkah: async (t, page) => {
+    const g = await bayarWeb(page, 'belum');
+    await t.buka('?bill=abc12345&status=2#premium');
+    await t.ada('.toast', /masih diproses\. Jangan bayar semula/);
+    await t.ada('#proStatus', /Pembayaran sedang diproses.*Jangan bayar semula/);
+    pasti(g.tuntut === 1, 'Tidak patut disemak dua kali: ' + g.tuntut);
+    await t.klik('[data-bil-semula]');
+    await t.ada('.toast', /jangan bayar semula/);
+    g.jawab = 'bayar';
+    await t.klik('[data-bil-semula]');
+    await t.ada('#proStatus', /Pelan Premium aktif/);
+  } },
+  { kumpulan: K, nama: 'Bayaran web: bil belum dibayar disemak sekali secara senyap', premium: false, storan: bilSimpan(), langkah: async (t, page) => {
+    const g = await bayarWeb(page, 'belum');
+    await t.buka('#premium');
+    await page.waitForFunction(() => Akaun.active);
+    await t.rehat(1500);
+    pasti(g.tuntut === 1, 'Patut disemak sekali: ' + g.tuntut);
+    pasti(!(await page.$('.toast')) && !(await page.$('[data-bil-semula]')), 'Bil belum dibayar patut senyap');
+  } },
+  { kumpulan: K, nama: 'Bayaran web: bil berumur lebih 7 hari tidak disemak dan dibuang', premium: false, storan: bilSimpan(8), langkah: async (t, page) => {
+    const g = await bayarWeb(page, 'bayar');
+    await t.buka('#premium');
+    await page.waitForFunction(() => Akaun.active);
+    await t.rehat(800);
+    pasti(g.tuntut === 0, 'Bil lama tidak patut disemak');
+    pasti(await page.evaluate(() => localStorage.getItem('bl_pendingBill') === 'null'), 'Rekod lama patut dibuang');
   } },
 
   /* ---------- 1. Portfolio ---------- */

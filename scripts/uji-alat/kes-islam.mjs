@@ -358,7 +358,7 @@ const KES = [
     await blok(page, /api\.waktusolat\.app/);
     await blok(page, /\/data\/solat\/WLY01-2026-1\d\.json$/, 404);
     await t.buka('#solat');
-    await t.ada('#zoneName', /waktu anggaran luar talian$/);
+    await t.ada('#zoneName', /semak e-Solat$/);
     await t.ada('#nextName', /^Asar pada .* · lagi$/);
     const rasmi = JSON.parse(readFileSync(OKT, 'utf8')).prayers[9];
     const r = await baris(page), beza = SENARAI.map(([k], i) => [k, keMinit(r[i].t) - minitKL(rasmi[k])]);
@@ -909,6 +909,43 @@ const KES = [
     await t.ada('#fqBaki', /^Baki 2 daripada 3 soalan percuma\./);
   } },
 
+  { kumpulan: K, nama: 'Tanya AI: petunjuk soalan bercantum, masa menunggu dan soalan tidak hilang selepas gagal', langkah: async (t, page) => {
+    await masa(page); await masukTanya(page);
+    let lepas, n = 0;
+    await tanyaPalsu(page, async r => {
+      n++;
+      if (n === 1) { await new Promise(ok => { lepas = ok; }); return json(r, 502, { error: 'Tanya AI tidak tersedia buat masa ini.' }); }
+      if (n === 2) return r.abort();
+      return json(r, 200, {});
+    });
+    await t.buka('#ibadah/fiqh/tanya');
+    const q = 'Boleh saya jamak dan qasar? Bagaimana jika saya ragu tertinggal rukun?';
+    await t.isi('#fqAsk', 'Apakah hukum jamak solat?'); await t.ada('#fqPecah', /^$/);
+    await t.isi('#fqAsk', q); await t.ada('#fqPecah', /^Soalan ini nampak mengandungi beberapa perkara\./);
+    await page.evaluate(() => { FiqhBank.tawaran = () => []; FiqhSoalan.serupa = () => []; });
+    await t.klik('[data-fq-ask]');
+    await t.ada('#fqStatus', /sehingga satu minit atau lebih/);
+    await t.ada('#fqMasa', /^Masa berlalu: \d+ saat$/);
+    sama(await page.getAttribute('#fqMasa', 'aria-hidden'), 'true', 'Kiraan saat tidak dibacakan');
+    // Keluar dan kembali semasa menunggu: soalan dan masa menunggu dipaparkan semula
+    await lompat(page, '#ibadah/fiqh'); await lompat(page, '#ibadah/fiqh/tanya');
+    await t.ada('#fqMasa', /^Masa berlalu: \d+ saat$/);
+    sama(await page.inputValue('#fqAsk'), q, 'Draf semasa menunggu');
+    pastikan(await page.$eval('[data-fq-ask]', b => b.disabled), 'Butang Tanya aktif semasa menunggu');
+    lepas();
+    await t.ada('#fqAns', /^Tanya AI tidak tersedia buat masa ini\. Tekan Tanya untuk mencuba lagi\. Soalan anda masih ada dalam kotak di atas\.$/);
+    sama(await page.inputValue('#fqAsk'), q, 'Soalan kekal selepas ralat pelayan');
+    // Muat semula halaman tidak menghilangkan soalan
+    await page.reload(); await t.ada('#fqJum', /\d/);
+    sama(await page.inputValue('#fqAsk'), q, 'Draf selepas muat semula');
+    await page.evaluate(() => { FiqhBank.tawaran = () => []; FiqhSoalan.serupa = () => []; });
+    await t.klik('[data-fq-ask]');
+    await t.ada('#fqAns', /^Tidak dapat menghubungi Tanya AI\. Semak sambungan internet anda\. Tekan Tanya/);
+    await t.klik('[data-fq-ask]');
+    await t.ada('#fqAns', /^Jawapan yang diterima tidak lengkap\. Tekan Tanya/);
+    sama(await page.inputValue('#fqAsk'), q, 'Soalan kekal selepas jawapan tidak lengkap');
+  } },
+
   { kumpulan: K, nama: 'Tanya AI: jawapan bersumber dengan kad rujukan, gambar muka surat, APA 7 dan butang salin', lebar: 1280, langkah: async (t, page) => {
     await masa(page); await masukTanya(page);
     const jaw = jawapanBersumber();
@@ -917,7 +954,7 @@ const KES = [
     await t.buka('#ibadah/fiqh/tanya');
     await t.isi('#fqAsk', 'Apakah hukum trading forex secara individu?');
     await t.klik('[data-fq-ask]');
-    await t.ada('.fq-ai-st', /^8 rujukan, 6 petikan disemak$/);
+    await t.ada('.fq-ai-st', /^8 rujukan, 5 petikan disemak$/);
     await t.ada('.fq-ai-khilaf', /^Perbezaan pendapat/);
     sama(await page.$$eval('.fq-ai-src', x => x.length), 8, 'Kad sumber');
     // Ayat dan hadis dimuat terus daripada sumber
@@ -998,7 +1035,7 @@ const KES = [
     await tanyaPalsu(page, r => json(r, 200, jaw));
     await t.buka('#ibadah/fiqh/tanya');
     await t.isi('#fqAsk', 'Apakah hukum trading forex secara individu?'); await t.klik('[data-fq-ask]');
-    await t.ada('.fq-ai-st', /^8 rujukan, 6 petikan disemak$/);
+    await t.ada('.fq-ai-st', /^8 rujukan, 5 petikan disemak$/);
     sama(await page.$$eval('.fq-banding', x => x.length), 0, 'Tiada bahagian perbandingan bagi jawapan lama');
     sama(await page.$$eval('.fq-ai-src .fq-mz', x => x.map(e => e.textContent)), ["Mazhab Syafi'i", "Mazhab Syafi'i"], 'Mazhab daripada ID kitab Shamela');
     await lompat(page, '#ibadah/fiqh'); await t.ada('.fq-pustaka h3', /^Mazhab Syafi'i\d+ kitab$/);
@@ -1016,11 +1053,11 @@ const KES = [
     await t.buka('#ibadah/fiqh/tanya');
     await t.isi('#fqAsk', 'Bolehkah solat jamak dan qasar jika pulang hari?');
     await t.klik('[data-fq-ask]');
-    await t.ada('#fqAns .note', /^Tanya AI tidak tersedia buat masa ini\.$/);
+    await t.ada('#fqAns .note', /^Tanya AI tidak tersedia buat masa ini\. Tekan Tanya untuk mencuba lagi\. Soalan anda masih ada dalam kotak di atas\.$/);
     pastikan(!(await page.$eval('[data-fq-ask]', b => b.disabled)), 'Butang Tanya tidak aktif semula');
     mod = 'putus';
     await t.klik('[data-fq-ask]');
-    await t.ada('#fqAns .note', /^Tidak dapat menghubungi Tanya AI\. Semak sambungan internet anda\.$/);
+    await t.ada('#fqAns .note', /^Tidak dapat menghubungi Tanya AI\. Semak sambungan internet anda\. Tekan Tanya untuk mencuba lagi\. Soalan anda masih ada dalam kotak di atas\.$/);
   } },
 
   { kumpulan: K, nama: 'Tanya AI: tetamu mesti log masuk, dan soalan sedia ada dijawab dengan dalil tanpa AI', premium: false, langkah: async (t, page) => {
