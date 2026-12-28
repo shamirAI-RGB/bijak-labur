@@ -666,6 +666,9 @@ export default {
       if (req.method === 'POST' && url.pathname === '/tanya') return await tanya(req, env, url, h);
       if (req.method === 'GET' && url.pathname === '/tanya/baki') return await bakiTanya(req, env, h);
       if (req.method === 'GET' && (url.pathname === '/soalan' || url.pathname.startsWith('/soalan/'))) return await laluanBank(req, env, url, h, json);
+      // Alat ini sudah dibuang daripada laman: ditutup supaya orang luar tidak menghabiskan kuota AI. Buka semula dengan ALAT_AI = "on" dalam wrangler.toml
+      if (env.ALAT_AI !== 'on' && (['/semak', '/kalori', '/gambar'].includes(url.pathname) || Object.hasOwn(AI_ROUTES, url.pathname)))
+        return h['access-control-allow-origin'] ? json({ error: 'Ciri ini telah ditutup.' }, 410, h) : json({ error: 'Tidak dibenarkan.' }, 403, h);
       if (req.method === 'POST' && url.pathname === '/semak') return await semakRoute(req, env, h);
       if (req.method === 'POST' && url.pathname === '/kalori') return await kaloriRoute(req, env, h);
       if (req.method === 'POST' && url.pathname === '/gambar') return await gambarRoute(req, env, h);
