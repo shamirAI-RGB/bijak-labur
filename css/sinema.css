@@ -9,7 +9,7 @@
   color-scheme: dark;
   --bg: #07080b; --surface: #101217; --surface-2: #181b22; --text: #f3f2ee; --muted: #a9adb6; --faint: #8b9099;
   --border: #23262e; --rule: #3a3e48; --brand: #7fe3b9; --brand-ink: #06110c; --brand-soft: #12241c;
-  --gold: #e9b860; --ink-red: #ff7a6b;
+  --gold: #e9b860; --ink-red: #ff7a6b; --up: #3ccf91; --down: #f0715f; --warn: #e9a23b; --info: #6ea2ff; --purple: #a98bf0;
   --radius: 16px;
   --display: "Schibsted Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   --sn-glass: rgba(255, 255, 255, .06); --sn-line: rgba(255, 255, 255, .1);

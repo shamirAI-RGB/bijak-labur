@@ -10,9 +10,8 @@
   --mz-syafii: #1b7a3d; --mz-hanafi: #f2c200; --mz-hanafi-teks: #7a5b00; --mz-maliki: #1f5fbf; --mz-hanbali: #c0271e; --mz-banding: #525c69; --mz-ink: #fff;
   --ng-merah: #b3261e; --ng-kuning: #7a5b00; --ng-hijau: #1d7340;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --mz-syafii: #7bd69b; --mz-hanafi: #f5d13d; --mz-hanafi-teks: #f5d13d; --mz-maliki: #8fb8f7; --mz-hanbali: #ff9a90; --mz-banding: #b3bdca; --mz-ink: #10161c; --ng-merah: #ff9a90; --ng-kuning: #ecc94b; --ng-hijau: #7bd69b; }
-}
+/* Auto sentiasa gelap (sinema.css) */
+:root:not([data-theme="light"]) { --mz-syafii: #7bd69b; --mz-hanafi: #f5d13d; --mz-hanafi-teks: #f5d13d; --mz-maliki: #8fb8f7; --mz-hanbali: #ff9a90; --mz-banding: #b3bdca; --mz-ink: #10161c; --ng-merah: #ff9a90; --ng-kuning: #ecc94b; --ng-hijau: #7bd69b; }
 :root[data-theme="dark"] { --mz-syafii: #7bd69b; --mz-hanafi: #f5d13d; --mz-hanafi-teks: #f5d13d; --mz-maliki: #8fb8f7; --mz-hanbali: #ff9a90; --mz-banding: #b3bdca; --mz-ink: #10161c; --ng-merah: #ff9a90; --ng-kuning: #ecc94b; --ng-hijau: #7bd69b; }
 .fq-mz-syafii { --mz: var(--mz-syafii); } .fq-mz-hanafi { --mz: var(--mz-hanafi); } .fq-mz-maliki { --mz: var(--mz-maliki); }
 /* Warna pilihan pemilik: Syafi'i hijau, Hanafi kuning, Maliki biru, Hanbali merah. Kuning cerah hanya untuk latar dan garisan. */
@@ -132,6 +131,8 @@
 .fq-ai-eg .chip { font-weight: 500; }
 .fq-ai-wait { display: flex; gap: 14px; align-items: center; }
 .fq-ai-wait p { margin: 2px 0 0; }
+.fq-pecah { margin: 6px 0 8px; }
+.fq-pecah:empty { margin: 0; }
 .fq-tawar h3 { margin: 0 0 4px; }
 .fq-tawar h3:focus { outline: none; }
 .fq-ai-spin { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--brand) 20%, transparent); border-top-color: var(--brand); animation: fq-spin .9s linear infinite; }
