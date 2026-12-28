@@ -243,6 +243,14 @@ assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com'
   assert.equal((await sesi(DEV_B, true))[0], 200);
   assert.equal((await sesi(DEV_C, true))[0], 200);
   assert.equal((await sesi(DEV_D, true))[0], 429);
+  // Percubaan sah sehari sahaja: masih Premium selepas 23 jam, tamat selepas 25 jam
+  Date.now = () => jam() + 23 * 3600e3;
+  assert.equal((await sesi(DEV_C))[1].plan, 'lengkap');
+  Date.now = () => jam() + 25 * 3600e3;
+  { const [st, x] = await sesi(DEV_C); assert.deepEqual([st, x.plan, x.licence], [200, null, null]); }
+  // Had tukar peranti kekal pada hari ke-29 dan pulih selepas 30 hari
+  Date.now = () => jam() + 29 * 864e5;
+  assert.equal((await sesi(DEV_D, true))[0], 429);
   Date.now = () => jam() + 31 * 864e5;
   const [st, x] = await sesi(DEV_D, true);
   assert.equal(st, 200); assert.equal(x.plan, null); assert.equal(x.licence, null); assert.equal(x.trialUsed, true);
