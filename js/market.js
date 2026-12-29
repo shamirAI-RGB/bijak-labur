@@ -253,6 +253,9 @@
       e.stopPropagation();
       if (syms.length <= 1) return toast('Sekurang-kurangnya satu kripto diperlukan.');
       syms = syms.filter(s => s !== del.dataset.del); store.set('cryptoSyms', syms);
+      // Harga kripto yang dibuang tidak lagi dipantau, jadi amarannya tidak akan berbunyi
+      const n = alerts.length; alerts = alerts.filter(a => a.sym !== del.dataset.del);
+      if (alerts.length < n) { store.set('alerts', alerts); renderAlerts(); toast(`Amaran ${del.dataset.del} turut dibuang.`); }
       if (chartSym === del.dataset.del) { chartSym = syms[0]; loadChart(); }
       renderRows(); connect(); return;
     }

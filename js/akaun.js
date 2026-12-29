@@ -45,12 +45,14 @@ const Akaun = (function () {
 
   const api = {
     enabled, device, social: SOCIAL,
+    // Kaedah log masuk yang benar-benar ditawarkan pada platform ini, untuk teks di halaman lain
+    get kaedah() { return [SOCIAL && METHODS.google && 'Google', SOCIAL && METHODS.facebook && 'Facebook', 'e-mel'].filter(Boolean).join(', ').replace(/, ([^,]+)$/, ' atau $1'); },
     get user() { return user ? { uid: user.uid, name: user.displayName || '', email: user.email || '', phone: user.phoneNumber || '' } : null; },
     get state() { return state; },
     get active() { return state === 'active'; },
     get licence() { return user && licence && licence.uid === user.uid ? licence.token : null; },
     get info() { return info; },
-    call, open, signOut, sync,
+    call, open, signOut, sync, hantarSahkan: () => user.sendEmailVerification(),
     // Token ID untuk pelayan lain (cth. Komuniti); force = muat semula token
     token: force => user ? user.getIdToken(!!force) : Promise.reject(Object.assign(new Error('Sila log masuk dahulu.'), { status: 401 })),
     // Pengepala untuk Tanya AI Fiqh: soalan dikira di pelayan bagi setiap akaun, dan lesen Premium membuka had itu
@@ -92,7 +94,7 @@ const Akaun = (function () {
       store.set('akaun_terikat', user.uid);
       setState('active', { trialUsed: d.trialUsed, plan: d.plan, exp: d.exp, switchesLeft: d.switchesLeft, playSedia: d.playSedia, appleSedia: d.appleSedia });
       if (takeover) { toast('Akaun kini aktif pada peranti ini. Peranti lain telah dilog keluar.', 4500); close(); }
-      else if (fresh && dlg.open) { close(); toast('Log masuk berjaya. Akaun anda aktif pada peranti ini.', 3500); }
+      else if (fresh && dlg.open) { close(); toast(user.emailVerified ? 'Log masuk berjaya. Akaun anda aktif pada peranti ini.' : 'Log masuk berjaya. Buka pautan pengesahan dalam e-mel anda (semak folder spam) sebelum bertanya.', user.emailVerified ? 3500 : 8000); }
     } catch (e) {
       const d = e.data || {};
       if (e.status === 409 && d.code === 'device') {
@@ -105,7 +107,7 @@ const Akaun = (function () {
         setState('conflict', { other: d.other, switchesLeft: d.switchesLeft }); open();
       } else if (e.status === 429) { setState('limit', { next: d.next }); open(); }
       else if (e.status === 403 && d.code === 'password') { setState('password'); open(); }
-      else if (!e.status && boundTo() === user.uid) setState('active');   // luar talian: guna lesen tersimpan
+      else if ((!e.status || e.status >= 500) && boundTo() === user.uid) setState('active');   // luar talian: guna lesen tersimpan
       else { setState('error', { error: e.status ? e.message : 'Tiada sambungan ke pelayan akaun. Cuba lagi sebentar.' }); if (!quiet) open(); }
     }
   }
@@ -378,6 +380,7 @@ const Akaun = (function () {
         await user.getIdToken(true);
         await call('/akaun/padam', { sah: 'PADAM' });
         await signOut(false);
+        store.set('payer', {}); store.set('pendingBill', null);
         pane = 'pilih'; close(); toast('Akaun anda telah dipadam.', 5000);
       } else if (f.id === 'akSetPwForm') {
         const email = v('akEmail').trim(), pw = v('akPw');

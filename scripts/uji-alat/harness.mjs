@@ -9,7 +9,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { existsSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, extname, join, normalize } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const require = createRequire(import.meta.url);
@@ -87,8 +87,8 @@ export async function logMasuk(page, token = 'token-uji') {
   await page.route('**/js/vendor/firebase-auth-compat.js', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
 }
 async function workerFiqh(origin, tambahan = {}) {
-  const { default: worker } = await import(join(ROOT, 'worker-fiqh', 'src', 'app.js'));
-  const akaun = await (await import(join(ROOT, 'worker-fiqh', 'uji-akaun.mjs'))).akaunUji();
+  const { default: worker } = await import(pathToFileURL(join(ROOT, 'worker-fiqh', 'src', 'app.js')));
+  const akaun = await (await import(pathToFileURL(join(ROOT, 'worker-fiqh', 'uji-akaun.mjs')))).akaunUji();
   TANYA.token = await akaun.token('uji-u1'); TANYA.kosongkan = akaun.kosongkan;
   const asal = globalThis.fetch;
   // Hanya panggilan ke model AI dipintas; selebihnya (jika ada) ditolak supaya tiada rangkaian sebenar digunakan

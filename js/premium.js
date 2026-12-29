@@ -46,6 +46,7 @@ const Premium = (function () {
   let playInfo = null;       // { status, tamat, auto, percubaan } daripada pelayan
   let playMasalah = null;    // { kod, mesej, semula } apabila kedai kata melanggan tetapi pelayan belum mengesahkannya
   let products = {};         // products[plan][period] = { priceString, trial, ... }
+  let bilDiproses = null;    // { code, email } bil web yang bayarannya masih diproses
   // Percuma semasa pelancaran: selagi bayaran belum dibuka (web: ToyyibPay, app: produk kedai),
   // semua alat Premium dibuka untuk semua orang tanpa akaun. Tukar ke false untuk mengunci semula.
   // Premium hanya membuka had Tanya AI Fiqh; alat dan amaran harga percuma untuk semua.
@@ -105,6 +106,7 @@ const Premium = (function () {
 
   function statusHTML() {
     const p = api.plan;
+    if (bilDiproses) return `<div class="sc-body"><div class="sc-title">Pembayaran sedang diproses</div><div class="sc-sub">Jangan bayar semula. Semak semula selepas beberapa minit. Kod bil ${esc(bilDiproses.code)}</div></div><button class="btn sm" type="button" data-bil-semula>Semak semula</button>`;
     if (playMasalah && !lesenPlay()) return `<div class="sc-body"><div class="sc-title">Langganan belum disahkan</div><div class="sc-sub">${esc(playMasalah.mesej)}</div></div>${playMasalah.semula ? '<button class="btn sm" type="button" data-play-semula>Cuba lagi</button>' : ''}`;
     if (!p) return '';
     if (launchFree()) return `<span class="sc-ico">${icon('check')}</span><div class="sc-body"><div class="sc-title">Percuma semasa pelancaran</div><div class="sc-sub">Semua bahagian percuma buat masa ini. Tanya AI Fiqh memerlukan log masuk, dengan ${HAD_TANYA} soalan bagi setiap akaun.</div></div>`;
@@ -177,7 +179,7 @@ const Premium = (function () {
       guest.classList.toggle('hidden', Akaun.active || free);
       $('#proGuestText').textContent = !Akaun.enabled ? 'Log masuk akan dibuka tidak lama lagi. Premium dan percubaan percuma 1 hari memerlukan akaun.'
         : Akaun.user ? 'Lengkapkan log masuk akaun anda untuk menggunakan Premium pada peranti ini.'
-        : 'Log masuk atau daftar dengan Google, Facebook atau e-mel untuk ' + HAD_TANYA + ' soalan Tanya AI Fiqh percuma. Bahagian lain boleh digunakan tanpa akaun.';
+        : 'Log masuk atau daftar dengan ' + Akaun.kaedah + ' untuk ' + HAD_TANYA + ' soalan Tanya AI Fiqh percuma. Bahagian lain boleh digunakan tanpa akaun.';
       $('#proGuestGo').classList.toggle('hidden', !Akaun.enabled);
     }
     const canTrial = !isNative && Akaun.active && Akaun.info.trialUsed === false && !validLic();
@@ -355,6 +357,55 @@ const Premium = (function () {
     dlg.showModal();
   }
 
+  /* Bil yang belum diaktifkan disimpan dalam peranti ({ code, email, at }) dan disemak semula sekali bagi setiap muatan halaman,
+     supaya pembeli yang menutup tab selepas membayar tidak perlu memasukkan kod bil. Pelayan tetap mengesahkan bil itu dengan ToyyibPay. */
+  const BIL_HARI = 7;   // bil ToyyibPay tamat selepas 3 hari; selebihnya kelonggaran untuk bayaran yang lambat disahkan
+  const MESEJ_DIPROSES = 'Pembayaran anda masih diproses. Jangan bayar semula. Semak semula selepas beberapa minit.';
+  let bilSedia = false, bilDisemak = false;
+
+  // Ralat rangkaian daripada pelayar (cth. "Failed to fetch") dan ralat pelayan tidak difahami oleh pembeli
+  const mesejTuntut = err => err instanceof TypeError ? 'Tiada sambungan ke pelayan. Semak internet anda dan cuba lagi. Jika anda sudah membayar, jangan bayar semula.'
+    : err.status >= 500 ? 'Pembayaran tidak dapat disemak buat masa ini. Jika anda sudah membayar, jangan bayar semula; cuba lagi sebentar.' : err.message;
+
+  function tandaDiproses(code, email) {
+    const lama = store.get('pendingBill', null);
+    store.set('pendingBill', { code, email, at: lama && lama.code === code && lama.at || Date.now() });
+    bilDiproses = { code, email };
+    announce();
+    toast(MESEJ_DIPROSES, 7000);
+  }
+
+  async function semakBil() {
+    if (isNative || !PAY_API || !bilSedia || bilDisemak || !Akaun.active) return;
+    const pend = store.get('pendingBill', null);
+    if (!pend || !pend.code || !pend.email) return;
+    // Rekod lama tiada tarikh: dikira mulai sekarang
+    if (!pend.at) store.set('pendingBill', Object.assign(pend, { at: Date.now() }));
+    if (Date.now() - pend.at > BIL_HARI * 864e5) { store.set('pendingBill', null); return; }
+    bilDisemak = true;
+    // Senyap jika belum dibayar: pembeli mungkin hanya membatalkan bayaran
+    try { await claim(pend.code, pend.email); }
+    catch (err) {
+      if (err.data && err.data.pending) tandaDiproses(pend.code, pend.email);
+      else if (err.status === 404 || err.status === 410) store.set('pendingBill', null);
+    }
+  }
+
+  async function semakSemula(btn) {
+    const { code, email } = bilDiproses;
+    btn.disabled = true;
+    try { await claim(code, email); }
+    catch (err) {
+      if (err.data && err.data.pending) toast(MESEJ_DIPROSES, 7000);
+      else {
+        if (err.status === 410) { bilDiproses = null; announce(); }
+        // ToyyibPay mungkin belum merekodkan bayaran: kad dikekalkan dan pembeli tidak digalakkan membayar dua kali
+        toast(err.status === 402 ? `${err.message} Jika wang sudah ditolak daripada akaun anda, jangan bayar semula.` : mesejTuntut(err), 7000);
+      }
+    }
+    btn.disabled = false;
+  }
+
   async function submitCheckout(e) {
     e.preventDefault();
     const dlg = $('#payDlg'), btn = $('#payGo');
@@ -363,12 +414,14 @@ const Premium = (function () {
     btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Menyediakan bil';
     try {
       const d = await post('/checkout', body);
-      store.set('pendingBill', { code: d.billcode, email: body.email });
+      store.set('pendingBill', { code: d.billcode, email: body.email, at: Date.now() });
       // Hanya halaman bayaran ToyyibPay yang sah
       if (!/^https:\/\/(dev\.)?toyyibpay\.com\//.test(d.url)) throw new Error('Alamat pembayaran tidak sah. Sila cuba lagi.');
       location.href = d.url;
     } catch (err) {
-      $('#payErr').textContent = err.message;
+      // Ralat gerbang (502) mengandungi butiran teknikal ToyyibPay yang tidak bermakna kepada pembeli
+      $('#payErr').textContent = err instanceof TypeError ? 'Tiada sambungan ke pelayan. Semak internet anda dan cuba lagi. Tiada caj dikenakan.'
+        : err.status === 502 ? 'Gerbang pembayaran tidak dapat menyediakan bil buat masa ini. Tiada caj dikenakan. Sila cuba lagi sebentar.' : err.message;
       btn.disabled = false; btn.textContent = 'Teruskan ke pembayaran';
     }
   }
@@ -379,9 +432,14 @@ const Premium = (function () {
     const v = await verify(d.licence);
     if (!v) throw new Error('Lesen tidak dapat disahkan.');
     lic = v;
-    store.set('pendingBill', null);
+    // Buang hanya rekod bil ini: bil lain yang belum diaktifkan masih perlu disemak
+    const pend = store.get('pendingBill', null), kod = String(code).trim().replace(/\/$/, '');
+    if (pend && kod.endsWith(pend.code)) store.set('pendingBill', null);
+    bilDiproses = null;
     announce();
-    if (!quiet) toast(`Pelan ${PLANS[v.p].name} aktif hingga ${dateMs(v.x)}.`, 4500);
+    // v.x ialah had lesen pada peranti (beberapa hari); tarikh tamat Premium ialah e atau exp daripada pelayan
+    const tamat = v.e || d.exp;
+    if (!quiet) toast(`Pelan ${PLANS[v.p].name} aktif${tamat ? ` hingga ${dateMs(tamat)}` : ''}.`, 4500);
     return v;
   }
 
@@ -391,15 +449,25 @@ const Premium = (function () {
     if (!code) return;
     history.replaceState(null, '', location.pathname + location.hash);
     const pend = store.get('pendingBill', null), email = pend && pend.code === code ? pend.email : (store.get('payer', {}).email || '');
-    if (q.get('status') !== '1') { toast('Pembayaran tidak selesai. Tiada caj dikenakan.', 4500); return; }
+    // status_id ToyyibPay: 1 berjaya, 2 belum selesai (masih diproses), 3 gagal
+    const status = q.get('status'), belum = status === '2';
+    if (status !== '1' && !belum) { bilDisemak = true; toast('Pembayaran tidak selesai. Tiada caj dikenakan.', 4500); return; }
+    bilDisemak = !!email;
     if (!Akaun.active) { await Akaun.ready; }
-    if (!email) { $('#restoreCode').value = code; $('#restore').open = true; toast('Masukkan e-mel pembayaran untuk mengaktifkan Premium.', 4500); return; }
+    // Belum log masuk: semakBil() mencuba lagi sebaik sahaja akaun aktif
+    if (!Akaun.active) bilDisemak = false;
+    if (!email) { $('#restoreCode').value = code; $('#restore').open = true; toast(`Masukkan e-mel pembayaran untuk mengaktifkan Premium.${belum ? ' Jangan bayar semula.' : ''}`, 4500); return; }
     toast('Mengesahkan pembayaran…', 8000);
     for (let i = 0; i < 4; i++) {
       try { await claim(code, email); return; }
       catch (err) {
-        if (!(err.data && err.data.pending) || i === 3) { toast(err.message, 6000); $('#restoreCode').value = code; $('#restoreEmail').value = email; $('#restore').open = true; return; }
-        await new Promise(r => setTimeout(r, 4000));
+        const pending = !!(err.data && err.data.pending);
+        if (pending && i < 3) { await new Promise(r => setTimeout(r, 4000)); continue; }
+        $('#restoreCode').value = code; $('#restoreEmail').value = email; $('#restore').open = true;
+        // Bil berstatus 2 yang belum direkodkan oleh ToyyibPay juga dianggap masih diproses
+        if (pending || (belum && err.status === 402)) tandaDiproses(code, email);
+        else toast(mesejTuntut(err) + (belum ? ' Jangan bayar semula.' : ''), 6000);
+        return;
       }
     }
   }
@@ -409,7 +477,10 @@ const Premium = (function () {
     if (!PAY_API) return toast('Pembayaran belum dibuka.');
     const btn = $('#restoreGo'); btn.disabled = true;
     try { await claim($('#restoreCode').value, $('#restoreEmail').value.trim()); $('#restore').open = false; }
-    catch (err) { toast(err.message, 5000); }
+    catch (err) {
+      if (err.data && err.data.pending) tandaDiproses($('#restoreCode').value.trim(), $('#restoreEmail').value.trim());
+      else toast(mesejTuntut(err), 5000);
+    }
     btn.disabled = false;
   }
 
@@ -453,6 +524,7 @@ const Premium = (function () {
     $('#payForm').addEventListener('submit', submitCheckout);
     $('#payCancel').addEventListener('click', () => $('#payDlg').close());
     $('#restoreForm').addEventListener('submit', submitRestore);
+    $('#proStatus').addEventListener('click', e => { const b = e.target.closest('[data-bil-semula]'); if (b && bilDiproses) semakSemula(b); });
     window.addEventListener('pageshow', () => { const b = $('#payGo'); b.disabled = false; b.textContent = 'Teruskan ke pembayaran'; });
   }
   // Kemas kini kiraan masa percubaan
@@ -461,8 +533,8 @@ const Premium = (function () {
   // Lesen datang daripada pelayan akaun; sahkan semula setiap kali akaun berubah
   async function loadLicence() { lic = Akaun.licence ? await verify(Akaun.licence) : null; }
   document.addEventListener('akaunchange', () => {
-    if (!Akaun.user) { playMasalah = playInfo = playAkhir = null; clearTimeout(playMasa); storeTrial = false; }
-    loadLicence().then(announce).then(() => segarPlay());
+    if (!Akaun.user) { playMasalah = playInfo = playAkhir = bilDiproses = null; clearTimeout(playMasa); storeTrial = false; }
+    loadLicence().then(announce).then(() => segarPlay()).then(semakBil);
   });
 
   async function load() {
@@ -470,6 +542,7 @@ const Premium = (function () {
     store.set('trial', null); store.set('license', null);
     await Promise.all([isNative ? loadProducts() : null, isNative ? refreshEntitlements() : null, Akaun.ready.catch(() => {}).then(loadLicence)]);
   }
-  api.ready = load().then(() => { announce(); if (!isNative) handleReturn(); else segarPlay(); });
+  // handleReturn dipanggil dahulu supaya bil dalam pautan kembali tidak disemak dua kali
+  api.ready = load().then(() => { announce(); if (isNative) { segarPlay(); return; } handleReturn(); bilSedia = true; semakBil(); });
   return api;
 })();

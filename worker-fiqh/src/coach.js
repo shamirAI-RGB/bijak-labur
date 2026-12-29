@@ -42,8 +42,8 @@ const str = (v, n) => String(v == null ? '' : v).replace(/\r\n/g, '\n').trim().s
 
 export function check(b) {
   b = b && typeof b === 'object' ? b : {};
-  if (!LALUAN[b.laluan]) return { error: 'Laluan tidak sah.' };
-  const tahap = TAHAP[b.tahap] ? b.tahap : 'beginner';
+  if (!Object.hasOwn(LALUAN, b.laluan)) return { error: 'Laluan tidak sah.' };
+  const tahap = Object.hasOwn(TAHAP, b.tahap) ? b.tahap : 'beginner';
   const soalan = String(b.soalan || '').trim();
   if (soalan.length < 2) return { error: 'Tulis soalan anda dahulu.' };
   if (soalan.length > MAX_SOALAN) return { error: `Soalan terlalu panjang (had ${MAX_SOALAN} aksara).`, status: 413 };

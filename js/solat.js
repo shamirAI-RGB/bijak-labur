@@ -140,6 +140,7 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
     }
     async function play(text) {
       label = text;
+      document.dispatchEvent(new Event('azanmula'));
       const s = await src();
       if (el.src !== s) el.src = s;
       el.currentTime = 0;
@@ -148,7 +149,7 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
     function stop() { el.pause(); paint(''); }
     el.addEventListener('ended', () => paint(''));
     $('#azanStop').addEventListener('click', () => el.paused ? play(label) : stop());
-    const onFirst = () => { if (store.get('azanSound', true)) unlock(); if (unlocked) ['click', 'touchend', 'keydown'].forEach(t => document.removeEventListener(t, onFirst, true)); };
+    const onFirst = e => { if (e.target.closest && e.target.closest('#azanBar')) return; if (store.get('azanSound', true)) unlock(); if (unlocked) ['click', 'touchend', 'keydown'].forEach(t => document.removeEventListener(t, onFirst, true)); };
     ['click', 'touchend', 'keydown'].forEach(t => document.addEventListener(t, onFirst, true));
     return { play, stop, unlock, playing: () => !el.paused && el.src !== SILENT };
   })();
@@ -235,7 +236,7 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
   }
   /* Sandaran terakhir apabila pelayan dan data terbina tiada: kira sendiri dengan adhan-js
      pada koordinat bandar utama zon. Sudut dan pelarasan dipadankan dengan jadual JAKIM
-     (beza 0 hingga 3 minit). Hasil tidak disimpan supaya data rasmi menggantikannya kemudian. */
+     (beza biasanya 0 hingga 3 minit, sehingga 8 minit di sesetengah zon Sabah). Hasil tidak disimpan supaya data rasmi menggantikannya kemudian. */
   async function anggar(z, y, m) {
     const c = ZONE_LL[z];
     if (!c) throw new Error('tiada data');
@@ -274,7 +275,7 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
       if (isGL() && month.tz && month.tz !== city.tz) { city = { ...city, tz: month.tz }; store.set('solatCity', city); setTZ(city.tz); }
       renderToday(); renderMonth();
       const nm = p.month === 12 ? [p.year + 1, 1] : [p.year, p.month + 1];
-      fetchMonth(zone, nm[0], nm[1]).then(j => { nextMonth = j; scheduleNative(); }).catch(() => scheduleNative());
+      fetchMonth(zone, nm[0], nm[1]).then(j => { if (no !== muatan) return; nextMonth = j; renderDays(); tick(); scheduleNative(); }).catch(() => scheduleNative());
     } catch {
       if (no !== muatan || month) return;
       $('#nextName').textContent = 'Waktu solat tidak dapat dimuatkan';
@@ -304,7 +305,7 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
     const z = zoneInfo(), date = dFmt.format(new Date()), hj = hijriStr(d.hijri);
     $('#solatDate').textContent = `${date} · ${hj}`;
     $('#todayLine').textContent = `${date} · ${hj}`;
-    $('#zoneName').textContent = `${z.daerah}${z.negeri ? ', ' + z.negeri : ''}${month.anggaran ? ' · waktu anggaran luar talian' : ''}`;
+    $('#zoneName').textContent = `${z.daerah}${z.negeri ? ', ' + z.negeri : ''}${month.anggaran ? ' · anggaran sahaja (data rasmi tidak dapat diambil), semak e-Solat' : ''}`;
     $('#homeZone').textContent = z.daerah.split(',')[0];
     $('#zoneShort').textContent = z.daerah.split(',')[0];
     listSig = homeSig = '';
@@ -366,19 +367,37 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
     }
   }
 
-  /* Dalam app asli: jadualkan notifikasi terus dalam sistem supaya berbunyi walaupun app ditutup */
-  async function scheduleNative() {
+  /* Android 12+: penggera tepat memerlukan kebenaran "Penggera & peringatan" (Android 14+ tidak memberinya secara lalai).
+     Tanpa isExactNotification: false, plugin membuka skrin tetapan itu sendiri setiap kali menjadualkan. Jadi status disemak
+     dahulu, azan dijadualkan secara anggaran jika belum dibenarkan, dan tetapan hanya dibuka melalui #azanTepat. */
+  const android = !!Native && Native.getPlatform() === 'android';
+  let tepat = true, izin = true;   // tepat: penggera tepat dibenarkan; izin: kebenaran notifikasi masih diberi
+  async function semakTepat() {
+    const LN = plugin('LocalNotifications');
+    if (android) tepat = await LN.checkExactNotificationSetting().then(r => r.exact_alarm === 'granted', () => false);
+    return tepat;
+  }
+
+  /* Dalam app asli: jadualkan notifikasi terus dalam sistem supaya berbunyi walaupun app ditutup.
+     Satu demi satu supaya penjadualan lama tidak menulis semula azan yang baru dimatikan. */
+  let giliran = Promise.resolve();
+  const scheduleNative = () => giliran = giliran.then(jadualkan);
+  async function jadualkan() {
     const LN = plugin('LocalNotifications'); if (!LN) return;
     try {
-      const pending = await LN.getPending();
-      if (pending.notifications.length) await LN.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) });
+      const pending = (await LN.getPending()).notifications.filter(n => n.id !== 7300001);   // 7300001: peringatan haul (js/pro-syariah.js)
+      if (pending.length) await LN.cancel({ notifications: pending.map(n => ({ id: n.id })) });
       if (!notifOn) return;
+      // Kebenaran yang ditarik balik dalam tetapan telefon: jangan jadualkan (plugin akan memintanya semula setiap kali app dibuka)
+      izin = (await LN.checkPermissions()).display === 'granted';
+      await semakTepat(); paintNotif();
+      if (!izin) return;
       // Android: saluran "Azan" dengan bunyi res/raw/azan.mp3. iOS: azan.caf (had iOS 30 saat)
       if (azanSound && LN.createChannel) await LN.createChannel({ id: 'azan', name: 'Azan waktu solat', description: 'Azan berbunyi apabila masuk waktu solat', importance: 5, visibility: 1, sound: 'azan.mp3', vibration: true }).catch(() => {});
       const bunyi = azanSound ? { channelId: 'azan', sound: 'azan.caf' } : {};
       const now = Date.now() / 1000, list = [];
       [month, nextMonth].filter(Boolean).forEach(src => src.prayers.forEach(d => MAIN.forEach(([k, n]) => {
-        if (!azanOff.includes(k) && d[k] > now && list.length < 60) list.push({ id: d[k] % 2147483647, title: `Waktu ${n}`, body: `Telah masuk waktu ${n} (${fmtT(d[k])}) · ${zoneInfo().daerah}`, schedule: { at: new Date(d[k] * 1000), allowWhileIdle: true }, ...bunyi });
+        if (!azanOff.includes(k) && d[k] > now && list.length < 60) list.push({ id: d[k] % 2147483647, title: `Waktu ${n}`, body: `Telah masuk waktu ${n} (${fmtT(d[k])}) · ${zoneInfo().daerah}`, schedule: { at: new Date(d[k] * 1000), allowWhileIdle: true }, isExactNotification: tepat, ...bunyi });
       })));
       if (list.length) await LN.schedule({ notifications: list });
     } catch {}
@@ -525,7 +544,7 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
     zone = z; store.set('zone', zone);
     if (c) { city = c; store.set('solatCity', c); }
     setTZ(isGL() ? city.tz : 'Asia/Kuala_Lumpur');
-    month = nextMonth = null; renderZones(); load(); segerak();
+    month = nextMonth = null; dayOff = 0; renderZones(); load(); segerak();
   }
   $('#zoneSel').addEventListener('change', e => {
     if (e.target.value === '__dunia') { renderZones(); openCity(); return; }
@@ -603,6 +622,11 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
       : st === 'ralat' ? 'Notifikasi latar belakang belum dapat diaktifkan. Cuba hidupkan semula sebentar lagi.'
       : 'Aktif untuk zon ' + zone + '. Tekan loceng untuk setiap waktu.';
     $('#notifUji').classList.toggle('hidden', !(notifOn && st === 'aktif'));
+    if (!android) return;
+    const b = $('#azanTepat');
+    b.classList.toggle('hidden', !(notifOn && izin && !tepat));
+    if (notifOn && !izin) $('#notifSub').textContent = 'Notifikasi disekat dalam tetapan telefon. Benarkan notifikasi untuk Ar-Rushd dalam Tetapan, kemudian buka semula app.';
+    else if (notifOn && !tepat) $('#notifSub').textContent = `Aktif untuk zon ${zone}, tetapi azan mungkin lewat beberapa minit. Untuk azan tepat pada waktunya, tekan butang di bawah dan hidupkan "Penggera & peringatan" (Alarms & reminders) untuk Ar-Rushd.`;
   };
   const paintSwitch = () => {
     paintNotif();
@@ -621,6 +645,23 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
     } else { Azan.stop(); toast('Bunyi azan dimatikan'); }
     paintSwitch(); scheduleNative();
   });
+  if (android) {
+    $('#notifUji').insertAdjacentHTML('afterend', `<button type="button" class="azan-uji hidden" id="azanTepat">${icon('clock')}Benarkan azan tepat waktu</button>`);
+    // Satu-satunya tempat yang membuka tetapan sistem
+    $('#azanTepat').addEventListener('click', async () => {
+      try { await plugin('LocalNotifications').changeExactNotificationSetting(); }
+      catch { toast('Tetapan tidak dapat dibuka. Buka Tetapan telefon, Apl, Ar-Rushd, Penggera & peringatan.', 6000); return; }
+      await scheduleNative();
+      toast(tepat ? 'Azan akan berbunyi tepat pada waktunya' : 'Belum dibenarkan. Azan tetap berbunyi, mungkin lewat beberapa minit.', 4000);
+    });
+    // Kebenaran ditukar terus dalam tetapan telefon: jadualkan semula apabila app dibuka kembali
+    document.addEventListener('visibilitychange', async () => {
+      if (document.hidden || !notifOn) return;
+      const dulu = tepat, dahulu = izin;
+      izin = await plugin('LocalNotifications').checkPermissions().then(r => r.display === 'granted', () => izin);
+      if (await semakTepat() !== dulu || izin !== dahulu) scheduleNative();
+    });
+  }
   $('#azanUji').addEventListener('click', () => Azan.playing() ? Azan.stop() : Azan.play('Contoh azan'));
   $('#notifBtn').addEventListener('click', async () => {
     if (notifOn) notifOn = false;
@@ -642,10 +683,10 @@ WLY02|Wilayah Persekutuan|Labuan`.split('\n').map(l => { const [jakimCode, neger
   })();
   renderZones(); paintSwitch(); load(); zonGPS(); segerak();
   document.addEventListener('azanpush', paintNotif);
-  let lastDay = partsKL(new Date()).day;
+  let lastDay = partsKL(new Date()).day, cubaBulan = 0;
   setInterval(() => {
     const p = partsKL(new Date());
-    if (month && p.month !== month.month_number) load();
+    if (month && p.month !== month.month_number && Date.now() - cubaBulan > 30000) { cubaBulan = Date.now(); load(); }
     else if (p.day !== lastDay) { lastDay = p.day; dayOff = 0; renderToday(); renderMonth(); }
     else tick();
   }, 1000);

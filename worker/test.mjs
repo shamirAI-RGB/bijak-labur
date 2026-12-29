@@ -176,6 +176,11 @@ assert.deepEqual((({ plan, period, sen }) => ({ plan, period, sen }))(await (awa
 tx = [{ billpaymentStatus: '3', billEmail: 'ali@mail.com' }];
 assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com', device: DEV_C })).status, 402);
 
+// Bil yang belum diaktifkan pun tidak boleh dituntut oleh akaun lain
+assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com', device: DEV_D }, undefined, await idToken('abu'))).status, 403);
+// Bayaran masih diproses: 402 dengan pending, supaya laman mencuba semula
+tx = [{ billpaymentStatus: '2', billEmail: 'ali@mail.com' }];
+r = await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com', device: DEV_C }); assert.equal(r.status, 402); assert.equal((await r.json()).pending, true);
 // Sudah bayar
 const now = new Date(Date.now() + 8 * 3600e3), p2 = n => String(n).padStart(2, '0');
 const tpDate = `${p2(now.getUTCDate())}-${p2(now.getUTCMonth() + 1)}-${now.getUTCFullYear()} ${p2(now.getUTCHours())}:${p2(now.getUTCMinutes())}:00`;
@@ -201,6 +206,9 @@ const ABU = await idToken('abu');
 assert.equal((await call('/akaun/sesi', { device: DEV_D }, undefined, ABU)).status, 200);
 assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com', device: DEV_D }, undefined, ABU)).status, 403);
 
+// Menuntut bil yang sama sekali lagi tidak menambah hak kedua
+assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com', device: DEV_C })).status, 200);
+assert.equal((await objects['u:ali'].load()).ents.filter(e => e.b === 'abc12345').length, 1);
 // Jumlah kurang daripada harga ditolak
 tx[0].billpaymentAmount = '6.90';
 assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com', device: DEV_C })).status, 400);
@@ -225,11 +233,59 @@ assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com'
   assert.ok(fiqh.includes(awam[1]) && fiqh.includes(awam[2]), 'Kunci awam Tanya AI mesti sama');
 }
 
+/* ---------- Had tukar peranti pulih selepas 30 hari, dan Premium yang tamat ---------- */
+{
+  pwUsers.add('mei'); verified.add('mei');
+  const jam = Date.now;
+  const sesi = async (device, takeover) => { const x = await call('/akaun/sesi', { device, takeover }, undefined, await idToken('mei')); return [x.status, await x.json()]; };
+  assert.equal((await sesi(DEV_A))[0], 200);
+  assert.equal((await call('/akaun/percubaan', { device: DEV_A }, undefined, await idToken('mei'))).status, 200);
+  assert.equal((await sesi(DEV_B, true))[0], 200);
+  assert.equal((await sesi(DEV_C, true))[0], 200);
+  assert.equal((await sesi(DEV_D, true))[0], 429);
+  // Percubaan sah sehari sahaja: masih Premium selepas 23 jam, tamat selepas 25 jam
+  Date.now = () => jam() + 23 * 3600e3;
+  assert.equal((await sesi(DEV_C))[1].plan, 'lengkap');
+  Date.now = () => jam() + 25 * 3600e3;
+  { const [st, x] = await sesi(DEV_C); assert.deepEqual([st, x.plan, x.licence], [200, null, null]); }
+  // Had tukar peranti kekal pada hari ke-29 dan pulih selepas 30 hari
+  Date.now = () => jam() + 29 * 864e5;
+  assert.equal((await sesi(DEV_D, true))[0], 429);
+  Date.now = () => jam() + 31 * 864e5;
+  const [st, x] = await sesi(DEV_D, true);
+  assert.equal(st, 200); assert.equal(x.plan, null); assert.equal(x.licence, null); assert.equal(x.trialUsed, true);
+  Date.now = jam;
+}
+
+/* ---------- Pulang daripada ToyyibPay: js/premium.js menuntut bil ---------- */
+{
+  const src = await (await import('node:fs/promises')).readFile(new URL('../js/premium.js', import.meta.url), 'utf8');
+  const kembali = async search => {
+    const panggil = [], mesej = [], els = {}, simpan = { pendingBill: { code: 'abc12345', email: 'ali@mail.com' } };
+    const el = () => ({ addEventListener() {}, classList: { toggle() {}, add() {}, remove() {} }, dataset: {}, value: '', textContent: '', innerHTML: '' });
+    const Akaun = { enabled: true, active: true, user: { uid: 'ali' }, device: 'd', info: {}, ready: Promise.resolve(), licence: null, open() {},
+      call: async (p, b) => { panggil.push([p, b]); throw Object.assign(new Error('belum diterima'), { data: {} }); } };
+    const palsu = { Akaun, Native: null, plugin: () => null, store: { get: (k, d) => simpan[k] ?? d, set: (k, v) => { simpan[k] = v; } },
+      $: s => els[s] || (els[s] = el()), $$: () => [], toast: m => mesej.push(m), icon: () => '', esc: s => s,
+      document: { addEventListener() {}, dispatchEvent() {} }, window: { addEventListener() {} }, location: { search, pathname: '/', hash: '#premium' },
+      history: { replaceState() {} }, setInterval: () => 0 };
+    const P = new Function(...Object.keys(palsu), src + '\nreturn Premium;')(...Object.values(palsu));
+    await P.ready; await new Promise(r => setTimeout(r, 20));
+    return { panggil, mesej, els };
+  };
+  let k = await kembali('?bill=abc12345&status=1');
+  assert.deepEqual(k.panggil, [['/claim', { billcode: 'abc12345', email: 'ali@mail.com' }]]);
+  // Tuntutan gagal: kod dan e-mel diisi dalam borang pulih supaya pembeli boleh cuba semula
+  assert.equal(k.els['#restoreCode'].value, 'abc12345'); assert.equal(k.els['#restoreEmail'].value, 'ali@mail.com'); assert.equal(k.els['#restore'].open, true);
+  k = await kembali('?bill=abc12345&status=3');
+  assert.equal(k.panggil.length, 0); assert.match(k.mesej.join(), /Tiada caj/);
+}
+
 /* ---------- Langganan Google Play (Google palsu) ---------- */
 {
   const { idKabur, tafsir, jedaSemak, resetOauth } = await import('./src/google-play.js');
   const asalFetch = globalThis.fetch, asalNow = Date.now, asalLog = console.log;
-  let lari = 0; Date.now = () => asalNow() + lari * 1000;
+  const mula = asalNow(); let lari = 0; Date.now = () => mula + lari * 1000;
   const saat = () => Math.floor(Date.now() / 1000), iso = s => new Date(s * 1000).toISOString();
   const JAM = 3600, HARI = 86400;
   const log = []; console.log = (...a) => log.push(a.join(' '));
@@ -437,7 +493,7 @@ assert.equal((await call('/claim', { billcode: 'abc12345', email: 'ali@mail.com'
 {
   const { uuidAkaun, tafsirApple, resetJwt, BUNDLE } = await import('./src/app-store.js');
   const asalFetch = globalThis.fetch, asalNow = Date.now, asalLog = console.log;
-  let lari = 0; Date.now = () => asalNow() + lari * 1000;
+  const mula = asalNow(); let lari = 0; Date.now = () => mula + lari * 1000;
   const saat = () => Math.floor(Date.now() / 1000), JAM = 3600, HARI = 86400;
   const log = []; console.log = (...a) => log.push(a.join(' '));
   const kunci = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);

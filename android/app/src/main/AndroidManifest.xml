@@ -54,7 +54,7 @@
     <!-- GPS tepat untuk peta (kedudukan semasa) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
-    <!-- Geofencing tidak digunakan -->
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+    <!-- Azan yang dijadualkan dipulihkan selepas telefon dimulakan semula -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
 </manifest>

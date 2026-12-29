@@ -238,6 +238,26 @@ assert.deepEqual(tolak.map(t => t.u), [wly.endpoint]); assert.equal(baca(wly).b,
 tolak.length = 0;
 await tik(mt(HARI, 13, 10) + 5);
 assert.deepEqual(tolak.map(t => t.u).sort(), sgr.map(x => x.endpoint).sort()); assert.equal(baca(sgr[0]).t, 'Waktu Zohor');
+// Zon tanpa data bulan ini: pelanggan dimaklumkan sekali sahaja (siang hari, selepas azan dihantar), bukan senyap dan bukan waktu anggaran
+{
+  const jamAsal = Date.now, beku = async t => { Date.now = () => t * 1000; try { await sesi().alarm(); } finally { Date.now = jamAsal; } };
+  const tiada = () => db.prepare("SELECT COUNT(*) AS n FROM kerja WHERE k = 'tiada'").get().n;
+  assert.equal(tiada(), 1, 'makluman beratur di belakang azan'); tolak.length = 0;
+  await beku(mt(HARI, 13, 10) + 8);
+  assert.deepEqual(tolak.map(t => t.u), [tanpaData.endpoint]);
+  const n = baca(tanpaData);
+  assert.equal(n.t, 'Notifikasi azan terhenti seketika'); assert.equal(n.g, 'azan-tiada');
+  assert.match(n.b, new RegExp(`JAKIM Disember ${TAHUN} bagi Johor belum kami terima.*e-solat\\.gov\\.my`)); assert.ok(n.b.length <= 200);
+  tolak.length = 0;
+  await tik(mt(HARI, 13, 20) + 5); await tik(mt(HARI, 13, 21) + 5); assert.equal(tiada(), 0, 'sekali sahaja sebulan'); assert.equal(tolak.length, 0);
+  // Fail bulan ini dicuba semula selepas 30 minit; apabila data tiba, azan bersambung sendiri
+  const kali = () => luar.filter(u => u.includes(`JHR05-${TAHUN}-12`)).length, a = kali();
+  db.prepare("UPDATE waktu SET t = t - 1700 WHERE kunci LIKE 'JHR05%'").run(); await tik(mt(HARI, 13, 22) + 5); assert.equal(kali(), a);
+  db.prepare("UPDATE waktu SET t = t - 200 WHERE kunci LIKE 'JHR05%'").run(); await tik(mt(HARI, 13, 23) + 5); assert.equal(kali(), a + 1);
+  tapakRosak.delete('JHR05'); db.prepare("UPDATE waktu SET t = t - 1900 WHERE kunci LIKE 'JHR05%'").run();
+  await tik(mt(HARI, 13, 24) + 5); assert.equal(sesi().one("SELECT json != '' AS ada FROM waktu WHERE kunci LIKE 'JHR05%'").ada, 1);
+  db.prepare('DELETE FROM langgan WHERE id = ?').run(tanpaData.id);
+}
 // Tik yang terlewat beberapa minit masih mengejar waktu solat yang terlepas, tetapi tidak lebih daripada 5 minit
 tolak.length = 0;
 await tik(mt(HARI, 16, 33) + 5);        // tik sebelumnya 13:10; Asar 16:30 baru 3 minit lalu
@@ -351,4 +371,50 @@ assert.equal((await call('/', {}, undefined, { ...env, LANGGAN: undefined })).st
   assert.deepEqual(JSON.parse(f[2]), { endpoint: 'https://fcm.googleapis.com/fcm/send/baru', keys: { p256dh: 'p', auth: 'a' }, zon: 'SGR01', solat: 31 });
 }
 console.log('Service worker (push, klik, tukar langganan) OK');
+
+/* ---------- 9. Service worker laman (sw.js): rangkaian dahulu, salinan tersimpan jika sambungan tersekat ---------- */
+{
+  const vm = await import('node:vm'), fs = await import('node:fs');
+  const kod = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), asal = 'https://siswacap.my/';
+  // Jam palsu: maju(ms) menjalankan pemasa mengikut turutan
+  const persekitaran = () => {
+    const isi = new Map(), pengendali = {}, pemasa = []; let kini = 1e12, jawab;
+    const kunci = r => (typeof r === 'string' ? new URL(r, asal).href : r.url), ambil = async (r, o) => { let k = kunci(r); if (o && o.ignoreSearch) k = k.split('?')[0]; const v = isi.get(k); return v === undefined ? undefined : new Response(v); };
+    class Req { constructor(u, o = {}) { this.url = typeof u === 'string' ? u : u.url; this.method = 'GET'; this.cache = o.cache; } }
+    vm.runInContext(kod, vm.createContext({ self: { addEventListener: (n, f) => { pengendali[n] = f; } }, location: new URL(asal + 'sw.js'), URL, Response, Request: Req, Promise, RegExp, console,
+      Date: { now: () => kini }, setTimeout: (f, ms) => { pemasa.push({ t: kini + ms, f }); },
+      caches: { match: ambil, open: async () => ({ put: async (k, r) => { isi.set(kunci(k), await r.text()); }, match: ambil }), keys: async () => [] },
+      fetch: r => jawab(r) }));
+    const reda = async () => { for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r)); };
+    return {
+      isi, rangkaian: f => { jawab = f; },
+      async minta(u, mode = 'no-cors') { const s = { selesai: false }; let p; pengendali.fetch({ request: { url: new URL(u, asal).href, method: 'GET', mode }, respondWith: x => { p = x; }, waitUntil: x => { s.latar = x; } }); p.then(async r => { s.selesai = true; s.jenis = r.type; s.teks = await r.text(); }); await reda(); return s; },
+      async maju(ms) { const had = kini + ms; for (;;) { pemasa.sort((a, b) => a.t - b.t); if (!pemasa.length || pemasa[0].t > had) break; const x = pemasa.shift(); kini = x.t; x.f(); await reda(); } kini = had; await reda(); }
+    };
+  };
+  const tergantung = () => new Promise(() => {});
+  // Rangkaian baik: jawapan rangkaian digunakan dan disimpan tanpa pertanyaan
+  let p = persekitaran(); p.isi.set(asal + 'css/a.css', 'lama'); p.rangkaian(async () => new Response('baharu'));
+  let s = await p.minta('css/a.css?x=1'); assert.equal(s.teks, 'baharu'); await s.latar; assert.equal(p.isi.get(asal + 'css/a.css'), 'baharu'); assert.ok(!p.isi.has(asal + 'css/a.css?x=1'));
+  // Tersekat: menunggu 4 saat, kemudian salinan tersimpan; fail seterusnya 0.8 saat sahaja
+  p = persekitaran(); p.isi.set(asal, 'laman'); p.isi.set(asal + 'js/a.js', 'skrip'); p.rangkaian(tergantung);
+  s = await p.minta('./', 'navigate'); await p.maju(3900); assert.equal(s.selesai, false, 'belum 4 saat: tunggu rangkaian'); await p.maju(200); assert.equal(s.teks, 'laman');
+  s = await p.minta('js/a.js'); await p.maju(700); assert.equal(s.selesai, false); await p.maju(200); assert.equal(s.teks, 'skrip');
+  // Tersekat dan tiada salinan: terus menunggu rangkaian (bukan ralat atau laman lain)
+  let lepas; p.rangkaian(() => new Promise(r => { lepas = r; }));
+  s = await p.minta('js/tiada.js'); await p.maju(20000); assert.equal(s.selesai, false); lepas(new Response('akhirnya')); await p.maju(1); assert.equal(s.teks, 'akhirnya');
+  // Jawapan yang lewat masih mengemas kini simpanan untuk kali seterusnya, dan had kembali 4 saat selepas 30 saat
+  await p.maju(31000); s = await p.minta('js/a.js'); await p.maju(3900); assert.equal(s.selesai, false); await p.maju(200); assert.equal(s.teks, 'skrip');
+  lepas(new Response('skrip baharu')); await s.latar; assert.equal(p.isi.get(asal + 'js/a.js'), 'skrip baharu');
+  // Rangkaian lambat tetapi di bawah had: versi baharu menang
+  p = persekitaran(); p.isi.set(asal + 'js/a.js', 'lama'); p.rangkaian(() => new Promise(r => { lepas = r; }));
+  s = await p.minta('js/a.js'); await p.maju(3000); lepas(new Response('baharu')); await p.maju(1); assert.equal(s.teks, 'baharu'); await p.maju(5000); assert.equal(s.teks, 'baharu');
+  // Luar talian: serta-merta daripada simpanan; laman utama kepada index.html; fail yang tiada = ralat rangkaian, bukan index.html
+  p = persekitaran(); p.isi.set(asal + 'js/a.js', 'skrip'); p.isi.set(asal + 'index.html', 'utama'); p.rangkaian(async () => { throw new TypeError('luar talian'); });
+  assert.equal((await p.minta('js/a.js')).teks, 'skrip'); assert.equal((await p.minta('./', 'navigate')).teks, 'utama');
+  assert.equal((await p.minta('js/tiada.js')).jenis, 'error'); assert.equal((await p.minta('waktu-solat/x.html', 'navigate')).jenis, 'error');
+  // 404 dihantar terus dan tidak disimpan
+  p = persekitaran(); p.rangkaian(async () => new Response('tiada', { status: 404 })); assert.equal((await p.minta('x.json')).teks, 'tiada'); assert.equal(p.isi.size, 0);
+}
+console.log('Service worker (had masa rangkaian) OK');
 console.log('worker-azan: semua ujian lulus');

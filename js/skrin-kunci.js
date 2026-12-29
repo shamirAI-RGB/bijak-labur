@@ -114,7 +114,7 @@
   }
   async function downloadOne(btn) {
     btn.disabled = true;
-    try { await window.Jadual.kunci().saveBlob(await blobFor(), FAIL, 'Wallpaper dimuat turun. Buka Foto atau Galeri, kemudian tetapkan sebagai wallpaper.'); }
+    try { await Simpan.fail(await blobFor(), FAIL, { judul: 'Jadual kelas', ms: 4000, msg: 'Wallpaper dimuat turun. Buka Foto atau Galeri, kemudian tetapkan sebagai wallpaper.', asli: 'Buka gambar itu dalam Galeri atau app Fail, kemudian tetapkan sebagai wallpaper.' }); }
     catch (e) { toast('Gagal menyimpan: ' + e.message, 4000); }
     btn.disabled = false;
   }
@@ -174,7 +174,7 @@
           <div class="segmented kc-tabs" role="tablist">${[['bg', 'Latar'], ['lay', 'Susun atur'], ['show', 'Papar']].map(([id, n]) => `<button type="button" role="tab" class="seg" data-tab="${id}">${n}</button>`).join('')}</div>
           <div class="kc-scroll"><div class="kc-panel" id="kcPanel"></div>
             <p class="kc-note muted small">Wallpaper ialah gambar tetap. Simpan sekali dan guna sepanjang semester. Muat turun semula hanya jika jadual anda berubah. <button type="button" class="link-btn" data-reset>Tetap semula reka bentuk</button></p></div>
-          <div class="kc-act"><button class="btn" type="button" id="kcDl">${icon('download')}Muat turun jadual seminggu</button></div>
+          <div class="kc-act"><button class="btn" type="button" id="kcDl">${icon('download')}${Native ? 'Simpan jadual seminggu' : 'Muat turun jadual seminggu'}</button></div>
         </section>
       </div>`;
     document.body.appendChild(dlg);
@@ -213,8 +213,8 @@
   function help() {
     const d = document.createElement('dialog'); d.className = 'kc-help';
     d.innerHTML = `<button class="icon-btn plain km-x" type="button" data-close aria-label="Tutup">${icon('x')}</button><h2>Cara menetapkan wallpaper</h2>
-      <h3>iPhone</h3><ol><li>Muat turun gambar, kemudian buka <b>Foto</b> dan pilih gambar itu.</li><li>Tekan <b>Kongsi</b>, kemudian <b>Gunakan sebagai Wallpaper</b>.</li><li>Pilih skrin kunci. Jangan letak widget di bawah jam supaya kad jadual tidak tertutup.</li></ol>
-      <h3>Android</h3><ol><li>Buka gambar dalam <b>Galeri</b>.</li><li>Tekan menu ⋮, pilih <b>Tetapkan sebagai</b>, kemudian <b>Wallpaper skrin kunci</b>.</li></ol>
+      <h3>iPhone</h3><ol><li>${Native ? 'Simpan gambar (pilih <b>Simpan Imej</b>)' : 'Muat turun gambar'}, kemudian buka <b>Foto</b> dan pilih gambar itu.</li><li>Tekan <b>Kongsi</b>, kemudian <b>Gunakan sebagai Wallpaper</b>.</li><li>Pilih skrin kunci. Jangan letak widget di bawah jam supaya kad jadual tidak tertutup.</li></ol>
+      <h3>Android</h3><ol><li>Buka gambar dalam <b>Galeri</b>${Native ? ' atau app <b>Fail</b> (folder Documents/Ar-Rushd)' : ''}.</li><li>Tekan menu ⋮, pilih <b>Tetapkan sebagai</b>, kemudian <b>Wallpaper skrin kunci</b>.</li></ol>
       <p class="muted small">Ruang di atas dikosongkan untuk jam dan tarikh. Kad bermula di bawahnya, jadi tidak bertindih dengan jam iPhone atau Android.</p>`;
     document.body.appendChild(d); d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); d.addEventListener('close', () => d.remove()); d.showModal();
   }

@@ -5,6 +5,7 @@
    Semua WebSocket dipalsukan (tiada rangkaian sebenar) dan GPS dipalsukan supaya keputusan sentiasa sama.
    Jalankan: NODE_PATH=$(npm root -g) node scripts/uji-alat/jalan.mjs umum */
 import { logMasuk } from './harness.mjs';
+import { appAsli, jejak, isiFail } from './capacitor-palsu.mjs';
 import { readFile } from 'node:fs/promises';
 import { crc32 } from 'node:zlib';
 
@@ -734,6 +735,102 @@ export default [
     // Skrin utama (pelayar): arahan pasang
     await t.klik('.jd-save [data-act="home"]');
     await t.ada('.toast', /Add to Home screen|Install app/);
+  } },
+
+  { kumpulan: K, nama: 'App Android: JPG, PDF, ICS, cetak dan wallpaper disimpan dalam Documents dan dikongsi, tanpa muat turun pelayar', storan: { bl_jadual: JADUAL_SIMPAN, bl_jadual_mode: '"minggu"' }, langkah: async (t, page) => {
+    await wsPalsu(page); await appAsli(page);
+    await page.clock.setFixedTime(new Date('2026-10-12T07:00:00+08:00'));
+    await t.buka('#jadual');
+    await page.waitForSelector('.jd-legend');
+    await t.klik('.jd-save [data-act="jpg"]');
+    await t.ada('.toast', /^Disimpan dalam telefon: Documents\/Ar-Rushd\/jadual-kelas-uitm-20261012-070000\.jpg\.$/);
+    const jpg = await isiFail(page, /^DOCUMENTS.*\.jpg$/);
+    sama(saizJpeg(jpg.data), { w: 2480, h: 1754 }, 'Gambar penuh dalam Documents');
+    sama([jpg.data.at(-2), jpg.data.at(-1)], [0xFF, 0xD9], 'JPEG lengkap');
+    let A = await jejak(page);
+    sama(A.dikongsi.map(x => x.files), [['file:///data/user/0/com.arrushd.app/CACHE/eksport/jadual-kelas-uitm.jpg']], 'Fail cache dikongsi');
+    await t.klik('.jd-save [data-act="pdf"]');
+    await t.ada('.toast', /^Disimpan dalam telefon: Documents\/Ar-Rushd\/jadual-kelas-uitm-20261012-070000\.pdf\.$/);
+    const pdf = (await isiFail(page, /^DOCUMENTS.*\.pdf$/)).data.toString('latin1');
+    padan(pdf, /^%PDF-1\.4\n[\s\S]*\/Title \(Jadual kelas UiTM\)[\s\S]*%%EOF\n$/, 'PDF lengkap');
+    await t.klik('.jd-save [data-act="ics"]');
+    await t.ada('.toast', /Documents\/Ar-Rushd\/jadual-kelas-uitm-20261012-070000\.ics\. Buka fail itu dalam app Fail \(Files\) untuk menambah kelas ke kalendar\.$/);
+    padan((await isiFail(page, /^DOCUMENTS.*\.ics$/)).data.toString('utf8'), /^BEGIN:VCALENDAR\r\n[\s\S]*END:VCALENDAR$/, 'ICS lengkap');
+    // Cetak: WebView tiada fungsi cetak, jadi PDF
+    padan(await t.teks('.jd-save [data-act="print"]'), /Cetak\s*Melalui PDF/, 'Label cetak dalam app');
+    await t.klik('.jd-save [data-act="print"]');
+    await t.ada('.toast', /\.pdf\. Buka PDF itu untuk mencetak\.$/);
+    // Wallpaper: toast berada di dalam dialog penuh skrin supaya kelihatan
+    await t.klik('.jd-save [data-act="wall"]');
+    await page.waitForSelector('dialog.kc-dlg[open]');
+    await t.klik('#kcDl');
+    await t.ada('.toast', /jadual-seminggu-20261012-070000\.jpg\. Buka gambar itu dalam Galeri/);
+    pastikan(await page.evaluate(() => { const b = document.querySelector('dialog.kc-dlg .toast').getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('.toast'); }), 'Toast tertutup oleh dialog');
+    A = await jejak(page);
+    sama([A.turun, A.cetak, A.dikongsi.length], [0, 0, 5], 'Tiada muat turun atau cetakan pelayar; lima perkongsian');
+    pastikan(A.dikongsi.every(x => /^[\w:/.()-]+$/.test(x.files[0])), 'URI kongsi mesti ASCII tanpa ruang');
+  } },
+  { kumpulan: K, nama: 'App Android: gagal, dibatalkan dan Android 10 tidak pernah menyatakan fail disimpan', storan: { bl_jadual: JADUAL_SIMPAN, bl_jadual_mode: '"minggu"' }, langkah: async (t, page) => {
+    await wsPalsu(page); await appAsli(page, { storan: false });
+    const toasts = () => page.evaluate(() => window.__toast.splice(0)), set = o => page.evaluate(o => Object.assign(window.__app, { fail: {}, dikongsi: [], ...o }), o);
+    const eksport = async () => { await t.klik('.jd-save [data-act="jpg"]'); await page.waitForFunction(() => !document.querySelector('.jd-save [data-act="jpg"]').disabled); return [await toasts(), await jejak(page)]; };
+    await t.buka('#jadual'); await page.waitForSelector('.jd-legend'); await toasts();
+    // Android 10 dan ke bawah: tiada kebenaran storan, helaian kongsi sahaja
+    let [m, A] = await eksport();
+    sama([m, Object.keys(A.fail), A.dikongsi.length], [[], ['CACHE/eksport/jadual-kelas-uitm.jpg'], 1], 'Kongsi sahaja');
+    await set({ kongsi: 'batal' }); [m] = await eksport();
+    sama(m, [], 'Dibatalkan: tiada mesej');
+    const G = ['Fail tidak dapat disimpan atau dikongsi. Cuba lagi, atau buka siswacap.my dalam pelayar.'];
+    await set({ kongsi: 'ralat' }); [m] = await eksport();
+    sama(m, G, 'Kongsi gagal');
+    // Android 11+: telefon penuh, dan fail Documents terpotong dipadam semula
+    await set({ kongsi: 'ok', storan: true, potong: 'semua' }); [m, A] = await eksport();
+    sama([m, A.dikongsi.length], [G, 0], 'Tiada ruang');
+    await set({ kongsi: 'batal', potong: 'DOCUMENTS' }); [m, A] = await eksport();
+    sama([m, Object.keys(A.fail)], [[], ['CACHE/eksport/jadual-kelas-uitm.jpg']], 'Fail terpotong tidak dikira disimpan');
+    // Disimpan walaupun helaian kongsi ditutup
+    await set({ kongsi: 'batal', potong: '' }); [m] = await eksport();
+    padan(m.join(), /^Disimpan dalam telefon: Documents\/Ar-Rushd\/jadual-kelas-uitm-\d{8}-\d{6}\.jpg\.$/, 'Disimpan tanpa kongsi');
+    // Binaan lama tanpa plugin
+    await page.evaluate(() => { delete Capacitor.Plugins.Filesystem; }); [m] = await eksport();
+    sama(m, G, 'Tanpa plugin');
+    sama((await jejak(page)).turun, 0, 'Tiada muat turun pelayar');
+  } },
+  { kumpulan: K, nama: 'App iPhone: eksport melalui helaian kongsi sahaja; fail besar ditulis berperingkat dan nama dibersihkan', storan: { bl_jadual: JADUAL_SIMPAN, bl_jadual_mode: '"minggu"' }, langkah: async (t, page) => {
+    await wsPalsu(page); await appAsli(page, { platform: 'ios' });
+    await t.buka('#jadual'); await page.waitForSelector('.jd-legend');
+    await t.klik('.jd-save [data-act="pdf"]');
+    await page.waitForFunction(() => window.__app.dikongsi.length === 1);
+    let A = await jejak(page);
+    sama([Object.keys(A.fail), A.turun], [['CACHE/eksport/jadual-kelas-uitm.pdf'], 0], 'Cache sahaja pada iPhone');
+    const r = await page.evaluate(async () => {
+      const d = new Uint8Array(2000001).map((_, i) => i % 251);
+      const ok = await Simpan.fail(new Blob([d]), 'Nota Bab 1: Al-Qur’an & café (akhir).PDF');
+      const [k, v] = Object.entries(window.__app.fail).pop(); return [ok, k, v.length, v.every((x, i) => x === i % 251), await Simpan.fail(new Blob(['x']), 'نوتا.pdf'), Object.keys(window.__app.fail).pop()];
+    });
+    sama(r, [true, 'CACHE/eksport/Nota-Bab-1-Al-Qur-an-cafe-(akhir).pdf', 2000001, true, true, 'CACHE/eksport/fail.pdf'], 'Fail besar dan nama');
+  } },
+  { kumpulan: K, nama: 'Pelayar dengan Web Share: fail dikongsi, batal senyap, dan gagal beralih ke muat turun', storan: { bl_jadual: JADUAL_SIMPAN, bl_jadual_mode: '"minggu"' }, langkah: async (t, page) => {
+    await wsPalsu(page);
+    await page.addInitScript(() => {
+      window.__ws = { kongsi: [], ralat: '' };
+      Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+      Object.defineProperty(navigator, 'share', { value: async o => { window.__ws.kongsi.push([o.title, o.files[0].name, o.files[0].type]); if (window.__ws.ralat) throw new DOMException('x', window.__ws.ralat); }, configurable: true });
+    });
+    let turun = 0; page.on('download', () => turun++);
+    await t.buka('#jadual'); await page.waitForSelector('.jd-legend');
+    const klik = async a => { const n = await page.evaluate(() => window.__ws.kongsi.length); await t.klik(`.jd-save [data-act="${a}"]`); await page.waitForFunction(n => window.__ws.kongsi.length > n, n); await t.rehat(250); };
+    await klik('jpg'); await klik('pdf'); await klik('ics');
+    sama(await page.evaluate(() => window.__ws.kongsi), [['Jadual kelas', 'jadual-kelas-uitm.jpg', 'image/jpeg'], ['Jadual kelas', 'jadual-kelas-uitm.pdf', 'application/pdf'], ['Jadual kelas', 'jadual-kelas-uitm.ics', 'text/calendar']], 'Fail dikongsi');
+    await page.evaluate(() => { window.__ws.ralat = 'AbortError'; }); await klik('jpg');
+    sama([turun, await page.evaluate(() => window.__toast)], [0, []], 'Tiada muat turun atau toast');
+    await page.evaluate(() => { window.__ws.ralat = 'NotAllowedError'; }); await klik('ics');
+    sama(turun, 0, 'ICS: kongsi sahaja seperti sebelum ini');
+    await klik('jpg'); await t.ada('.toast', /^Gambar jadual dimuat turun\.$/); sama(turun, 1, 'Beralih ke muat turun');
+    // Cetak dalam pelayar kekal menggunakan print()
+    await page.evaluate(() => { window.__cetak = 0; window.print = () => { window.__cetak++; }; });
+    await t.klik('.jd-save [data-act="print"]'); await page.waitForFunction(() => window.__cetak === 1);
+    pastikan(await page.evaluate(() => document.body.classList.contains('jd-printing')), 'Mod cetak jadual');
   } },
 
   { kumpulan: K, nama: 'Studio Skrin Kunci: satu gambar seminggu tanpa tarikh dan pilihan reka bentuk', lebar: 1280, storan: { bl_jadual: JADUAL_SIMPAN }, langkah: async (t, page) => {

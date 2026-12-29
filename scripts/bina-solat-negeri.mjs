@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
+import { SUMBER_JAKIM } from './solat-jakim.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LAMAN = 'https://siswacap.my';
@@ -181,6 +182,13 @@ function perbandingan(zon, bulan) {
   return ayat;
 }
 
+/* Nyatakan bulan yang datanya diambil terus daripada e-Solat JAKIM kerana tiada di api.waktusolat.app (medan "sumber" dalam data/solat) */
+function ayatSumber(zon, bulan) {
+  const jakim = (z, b) => z.data[b].sumber === SUMBER_JAKIM, terus = bulan.filter(b => zon.some(z => jakim(z, b)));
+  if (!terus.length) return 'melalui api.waktusolat.app dan';
+  if (zon.every(z => bulan.every(b => jakim(z, b)))) return 'terus daripada portal e-Solat JAKIM dan';
+  return `melalui api.waktusolat.app dan terus daripada portal e-Solat JAKIM (${zon.every(z => terus.every(b => jakim(z, b))) ? '' : 'sesetengah zon, '}${terus.map(namaBulan).join(' dan ')}), kemudian`;
+}
 function halamanNegeri(negeri, N, zon, bulan, hijriOf, mufti) {
   const nama = N.paparan || negeri, fail = `waktu-solat/${N.slug}.html`, tempoh = bulan.map(namaBulan).join(' dan ');
   const semua = zon.flatMap(z => bulan.flatMap(b => z.data[b])), imsak10 = semua.every(r => r.imsak === 10);
@@ -218,7 +226,7 @@ ${N.nota.map(t => `      <li>${esc(t)}</li>`).join('\n')}
     </ul>
 
     <h2>Sumber dan semakan</h2>
-    <p>Waktu di atas ialah waktu solat JAKIM mengikut zon, diambil melalui api.waktusolat.app dan ditukar terus kepada waktu Malaysia. Ar-Rushd tidak mengira atau melaraskannya. Jika berbeza dengan pengumuman rasmi, ikut <a href="https://www.e-solat.gov.my/" rel="noopener">portal e-Solat JAKIM</a> atau <a href="${esc(mufti.url)}" rel="noopener">${esc(mufti.nama)}</a>.</p>
+    <p>Waktu di atas ialah waktu solat JAKIM mengikut zon, diambil ${ayatSumber(zon, bulan)} ditukar terus kepada waktu Malaysia. Ar-Rushd tidak mengira atau melaraskannya. Jika berbeza dengan pengumuman rasmi, ikut <a href="https://www.e-solat.gov.my/" rel="noopener">portal e-Solat JAKIM</a> atau <a href="${esc(mufti.url)}" rel="noopener">${esc(mufti.nama)}</a>.</p>
 
     <h2>Negeri lain</h2>
 ${senaraiNegeri(negeri)}
@@ -264,7 +272,7 @@ ${zon.map(z => `      <tr><th scope="row"><a href="${NEGERI[n].slug}.html#${z.ko
     <h2 id="soalan">Soalan lazim</h2>
 ${FAQ.map(([q, t]) => `    <h3>${esc(q)}</h3>\n    <p>${esc(t)}</p>`).join('\n')}
 
-    <p class="pd-kecil">Sumber: waktu solat JAKIM mengikut zon, melalui api.waktusolat.app. Untuk semakan rasmi, rujuk <a href="https://www.e-solat.gov.my/" rel="noopener">portal e-Solat JAKIM</a>.</p>
+    <p class="pd-kecil">Sumber: waktu solat JAKIM mengikut zon, ${ayatSumber(semua, [bulan]).replace(/,? \w+$/, '')}. Untuk semakan rasmi, rujuk <a href="https://www.e-solat.gov.my/" rel="noopener">portal e-Solat JAKIM</a>.</p>
 ${kaki}
   </main>
 </body>
@@ -293,6 +301,7 @@ export function bina({ tarikh, baca = f => readFileSync(join(ROOT, f), 'utf8'), 
     let j;
     try { j = JSON.parse(baca(`data/solat/${z.kod}-${ym}.json`)); } catch (e) { throw new Error(`${z.kod} ${ym}: fail tiada atau rosak (${e.code || e.message})`); }
     const baris = semakZon(z.kod, ym, j, lon[z.kod]);
+    baris.sumber = j.sumber;
     // Hijri.of dan data waktu solat kedua-duanya daripada takwim JAKIM: jika tidak sepadan, salah satunya lapuk
     for (const r of baris) { const h = hijriOf(r.iso), t = `${h.y}-${dua(h.m)}-${dua(h.d)}`; if (r.hijri !== t) throw new Error(`${z.kod} ${r.iso}: tarikh Hijri ${r.hijri} tidak sepadan dengan takwim (${t})`); }
     return baris;

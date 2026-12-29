@@ -30,6 +30,9 @@ export const STUDENT_URL = 'https://cdn.uitm.link/jadual/baru/';
 const UA = 'Mozilla/5.0 (compatible; Ar-Rushd/1.0; +https://siswacap.my)';
 const TTL = { session: 3600, campuses: 21600, faculties: 21600, courses: 3600, groups: 1200, timetable: 1200, uiam: 1800 };
 const MAX_PICKS = 15;
+// Selepas tamat masa, sumber yang sama tidak ditunggu lagi selama ini (saat): permintaan seterusnya gagal serta-merta
+const JEDA_GAGAL = 60;
+const ICRESS = new Set(['/session', '/campuses', '/faculties', '/courses', '/groups', '/timetable']);
 
 const RE = {
   campus: /^[A-Z0-9]{1,6}$/,
@@ -390,7 +393,7 @@ export default {
       if (!h['access-control-allow-origin']) return json({ error: 'Tidak dibenarkan.' }, 403, h);
       if (await limited(env, 'PELAJAR_LIMIT', req)) return json({ error: 'Terlalu banyak carian. Cuba lagi sebentar.' }, 429, h);
     }
-    if (url.pathname.startsWith('/_lama')) return json({ error: 'Tidak dijumpai' }, 404, h);
+    if (url.pathname.startsWith('/_lama') || url.pathname.startsWith('/_gagal')) return json({ error: 'Tidak dijumpai' }, 404, h);
     const key = cacheKey(url);
     if (cache) {
       const hit = await cache.match(key);
@@ -403,8 +406,13 @@ export default {
     const simpan = (k, r) => cache.put(k, r).catch(e => console.log('cache', e && e.message));
     const hitLama = bolehLama ? await cache.match(keyLama(key)) : null;
     const lama = hitLama ? { teks: await hitLama.text(), tarikh: hitLama.headers.get('x-jadual-lama') || '' } : null;
+    // Penanda tamat masa bagi setiap sumber (tiada data pengguna disimpan)
+    const sumber = ICRESS.has(url.pathname) ? 'icress' : url.pathname === '/pelajar' ? 'pelajar' : '';
+    const kunciGagal = cache && sumber ? new Request(url.origin + '/_gagal/' + sumber) : null;
+    const baruGagal = kunciGagal ? !!await cache.match(kunciGagal) : false;
+    const ambil = baruGagal ? async () => { throw new DOMException('baru tamat masa', 'TimeoutError'); } : deps.fetch || fetch;
     const segar = (async () => {
-      const [data, ttl, status = 200] = await handle(url, client(deps.fetch), deps.fetch || fetch);
+      const [data, ttl, status = 200] = await handle(url, client(ambil), ambil);
       if (lama && status === 200 && !berisi(data)) throw new IcressError('iCress memberi jawapan kosong');
       if (cache && ttl && status === 200) {
         const p = Promise.all([
@@ -414,7 +422,10 @@ export default {
         if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p;
       }
       return json(data, status, h, status === 200 ? ttl : 0);
-    })();
+    })().catch(async e => {
+      if (kunciGagal && !baruGagal && e && e.name === 'TimeoutError') await simpan(kunciGagal, json({}, 200, {}, JEDA_GAGAL));
+      throw e;
+    });
     // Permintaan diteruskan di belakang tabir walaupun salinan lama sudah dihidangkan, supaya cache segar semula
     if (ctx && ctx.waitUntil) ctx.waitUntil(segar.catch(() => {}));
     try {
@@ -434,8 +445,8 @@ export default {
       if (e instanceof BadRequest) return json({ error: e.message }, 400, h);
       console.log('ralat', e && e.stack || e);
       const timeout = e && e.name === 'TimeoutError';
-      const uni = url.pathname.startsWith('/uiam/') ? 'UIAM' : 'UiTM (iCress)';
-      return json({ error: timeout ? `Laman jadual ${uni} lambat menjawab. Cuba lagi sebentar.` : `Laman jadual ${uni} tidak dapat dibaca sekarang. Cuba lagi sebentar.` }, timeout ? 504 : 502, h);
+      const laman = url.pathname.startsWith('/uiam/') ? 'Laman jadual UIAM' : url.pathname === '/pelajar' ? 'Sumber jadual pelajar UiTM' : 'Laman jadual UiTM (iCress)';
+      return json({ error: `${laman} ${timeout ? 'tidak dapat dicapai' : 'tidak dapat dibaca'} sekarang. Ini bukan salah anda. Cuba lagi kemudian.` }, timeout ? 504 : 502, h);
     }
   }
 };

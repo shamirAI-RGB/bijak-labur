@@ -14,7 +14,13 @@
  *  POST /sembang {peran, teks}      GET /sembang       DELETE /sembang
  *  POST /kesihatan [{nama, ok, ms, nota}] -> { peralihan: [...] }
  *  GET  /tetapan    POST /tetapan {k: v}
+ *  POST /tugas {chat, teks} -> { ok }   arahan Telegram untuk agen AI, dijalankan satu demi satu oleh alarm()
+ *
+ * Agen AI Telegram berjalan dalam alarm, bukan dalam waitUntil webhook: Cloudflare membatalkan waitUntil 30 saat selepas respons
+ * dihantar, manakala pengendali alarm Durable Object dibenarkan 15 minit (developers.cloudflare.com/workers/platform/limits/#duration).
  */
+import { jawab, HAD } from './agen.js';
+import { hantar, menaip } from './telegram.js';
 const nowSec = () => Math.floor(Date.now() / 1000);
 const DAY = 86400;
 export const AKTIF_SAAT = 75;        // sesi dikira "sedang melayari" jika denyut terakhir dalam 75 saat
@@ -23,6 +29,8 @@ const SIMPAN_SESI = 2 * DAY;         // baris sesi mentah dibuang selepas 2 hari
 const SIMPAN_TOKEN = 7 * DAY;        // baris token mentah dibuang selepas 7 hari (agregat harian kekal)
 const MAX_SEMBANG = 40;
 const MAX_PERISTIWA = 400;
+const MAX_TUGAS = 10;                // arahan yang beratur pada satu masa
+const CUBA_HANTAR = 5, JARAK_CUBA = 30000;   // jawapan yang gagal dihantar ke Telegram dicuba semula setiap 30 saat
 
 // Tarikh Malaysia (UTC+8)
 export const hariMY = (t = nowSec()) => new Date((t + 8 * 3600) * 1000).toISOString().slice(0, 10);
@@ -47,6 +55,7 @@ export class Pusat {
       CREATE TABLE IF NOT EXISTS kesihatan (nama TEXT PRIMARY KEY, ok INTEGER, ms INTEGER, nota TEXT, t INTEGER, gagal INTEGER DEFAULT 0, sejak INTEGER);
       CREATE TABLE IF NOT EXISTS tetapan (k TEXT PRIMARY KEY, v TEXT);
       CREATE TABLE IF NOT EXISTS tiket (id TEXT PRIMARY KEY, t INTEGER);
+      CREATE TABLE IF NOT EXISTS tugas (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, chat TEXT, teks TEXT, mula INTEGER, jawapan TEXT, cuba INTEGER DEFAULT 0);
     `);
     this.siarMasa = 0;
   }
@@ -74,6 +83,7 @@ export class Pusat {
       if (p === '/kesihatan') return json(this.all('SELECT * FROM kesihatan ORDER BY nama'));
       if (p === '/tetapan' && M === 'POST') { for (const [k, v] of Object.entries(body || {})) this.setTetapan(k, v); return json(this.tetapan()); }
       if (p === '/tetapan') return json(this.tetapan());
+      if (p === '/tugas' && M === 'POST') return json(await this.tugas(body));
       return json({ error: 'Tidak dijumpai' }, 404);
     } catch (e) {
       console.log('Pusat ralat', e && e.stack || e);
@@ -221,6 +231,39 @@ export class Pusat {
     k = teks(k, 32); if (!/^[a-z_]{1,32}$/.test(k)) return;
     if (v === null || v === undefined) this.run('DELETE FROM tetapan WHERE k = ?', k);
     else this.run('INSERT INTO tetapan (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v', k, JSON.stringify(v).slice(0, 2000));
+  }
+
+  /* ---------- Arahan Telegram untuk agen AI (alarm) ---------- */
+  async tugas(b) {
+    const chat = teks(b.chat, 32), t = String(b.teks || '').slice(0, 4000);
+    if (!chat || !t || this.one('SELECT COUNT(*) AS n FROM tugas').n >= MAX_TUGAS) return { ok: false };
+    this.run('INSERT INTO tugas (t, chat, teks) VALUES (?, ?, ?)', nowSec(), chat, t);
+    await this.state.storage.setAlarm(Date.now());
+    return { ok: true };
+  }
+  /** Satu arahan setiap alarm. Alarm boleh diulang oleh Cloudflare (sekurang-kurangnya sekali), jadi arahan yang sudah bermula tidak dijalankan semula:
+      agen mungkin sudah membuka issue. Pemilik diberitahu bahawa ia terputus. */
+  async alarm() {
+    const x = this.one('SELECT * FROM tugas ORDER BY id LIMIT 1');
+    if (!x) return;
+    let jawapan = x.jawapan;
+    if (!jawapan && x.mula) jawapan = `Arahan "${teks(x.teks, 80)}" terputus sebelum siap kerana pelayan dimulakan semula. Saya tidak mengulanginya sendiri kerana sebahagian kerja mungkin sudah dibuat. Semak /issue, kemudian hantar semula jika perlu.`;
+    if (!jawapan) {
+      this.run('UPDATE tugas SET mula = ? WHERE id = ?', nowSec(), x.id);
+      const maklum = setTimeout(() => { hantar(this.env, x.chat, 'Masih diusahakan. Saya akan membalas apabila siap, paling lama kira-kira 5 minit.').catch(() => {}); }, HAD.maklum);
+      try {
+        await menaip(this.env, x.chat);
+        ({ jawapan } = await jawab(this.env, { fetch: (u, init) => this.fetch(new Request(u, init)) }, x.teks, 'telegram'));
+      } catch (e) {
+        console.log('tugas ralat', e && e.stack || e);
+        jawapan = 'Maaf, arahan ini gagal kerana ralat pelayan. Semak /issue sebelum mengulang.';
+      } finally { clearTimeout(maklum); }
+    }
+    this.run('UPDATE tugas SET jawapan = ?, cuba = cuba + 1 WHERE id = ?', jawapan, x.id);
+    const sampai = await hantar(this.env, x.chat, jawapan).then(d => !!(d && d.ok), () => false), habis = x.cuba + 1 >= CUBA_HANTAR;
+    if (sampai || habis) this.run('DELETE FROM tugas WHERE id = ?', x.id);
+    if (!sampai && habis) this.peristiwa('telegram', `Jawapan agen gagal dihantar selepas ${CUBA_HANTAR} cubaan. Baca jawapan itu dalam sembang papan.`);
+    if (this.one('SELECT id FROM tugas LIMIT 1')) await this.state.storage.setAlarm(Date.now() + (sampai || habis ? 0 : JARAK_CUBA));
   }
 
   /* ---------- WebSocket papan (API hibernasi) ---------- */

@@ -13,7 +13,7 @@
 
   const blank = () => ({ uni: 'UiTM', campus: '', campusName: '', faculty: '', picks: [], items: [], session: '', label: '', updated: 0, lama: false, demo: false });
   let S = Object.assign(blank(), store.get('jadual', {}));
-  let ui = { mode: store.get('jadual_mode', innerWidth < 760 ? 'hari' : 'minggu'), day: 0, editing: !S.items.length, campuses: null, faculties: null, courses: {}, groups: {} };
+  let ui = { mode: store.get('jadual_mode', innerWidth < 760 ? 'hari' : 'minggu'), day: 0, editing: !S.items.length, campuses: null, faculties: null, courses: {}, groups: {}, down: null, gagal: {}, jenis: {} };
   const save = () => store.set('jadual', S);
   const UNI = window.Universiti || {};
   const UNI_LAIN = 'Lain-lain';
@@ -74,14 +74,83 @@
 
   // Pelayan menghantar x-jadual-lama (tarikh ISO) apabila UiTM lambat dan salinan terakhir digunakan
   const lamaOf = r => { const t = Date.parse(r.headers.get('x-jadual-lama') || ''); return Number.isFinite(t) ? t : 0; };
+  // UiTM mempunyai dua sumber berasingan (iCress dan jadual pelajar); UIAM tidak terlibat dengan notis gangguan
+  const sumberOf = p => p.startsWith('/uiam/') ? '' : p.startsWith('/pelajar') ? 'pelajar' : 'icress';
+  const JEDA = 60000;
+  const RALAT_GANGGUAN = 'Jadual UiTM tidak dapat dimuatkan. Lihat notis di bahagian atas halaman.';
   async function api(path, info) {
+    const src = sumberOf(path);
+    // Sumber yang baru sahaja gagal tidak ditunggu sekali lagi; "Cuba lagi" mengosongkan rekod ini
+    if (src && Date.now() - (ui.gagal[src] || 0) < JEDA) { lapor(path, ui.jenis[src]); throw new Error(RALAT_GANGGUAN); }
     let r;
     try { r = await fetch(API + path, { headers: { accept: 'application/json' } }); }
-    catch { throw new Error(navigator.onLine === false ? 'Tiada sambungan internet.' : 'Pelayan jadual belum dapat dihubungi. Cuba lagi sebentar.'); }
+    catch {
+      const offline = navigator.onLine === false;
+      if (src) lapor(path, offline ? 'offline' : 'rangkaian');
+      throw new Error(offline ? 'Tiada sambungan internet.' : 'Pelayan jadual belum dapat dihubungi. Cuba lagi sebentar.');
+    }
     const j = await r.json().catch(() => ({}));
+    if (src && (r.status === 502 || r.status === 504)) {
+      ui.gagal[src] = Date.now(); ui.jenis[src] = 'uitm'; lapor(path, 'uitm');
+      throw new Error(RALAT_GANGGUAN);
+    }
     if (!r.ok) throw new Error(j.error || 'Pelayan jadual tidak dapat dihubungi.');
+    if (src) { delete ui.gagal[src]; if (ui.down && ui.down.src === src) { ui.down = null; paintDown(); } }
     if (info) info.lama = lamaOf(r);
     return j;
+  }
+  function lapor(path, jenis) {
+    ui.down = { path, jenis, src: sumberOf(path) };
+    paintDown();
+  }
+
+  /* Notis gangguan: dilukis di dalam bekas sendiri supaya teks yang sedang ditaip dalam borang tidak hilang */
+  function paintDown() {
+    const el = $('#jdDown');
+    if (!el) return;
+    const d = ui.down;
+    if (!d || S.uni !== 'UiTM') { el.innerHTML = ''; return; }
+    const [tajuk, teks] = d.jenis === 'offline'
+      ? ['Tiada sambungan internet', 'Jadual baharu tidak dapat dimuatkan tanpa internet. Cuba lagi apabila sambungan pulih.']
+      : d.jenis === 'rangkaian'
+        ? ['Pelayan jadual tidak dapat dihubungi', 'Ini bukan salah anda. Semak sambungan internet anda, atau cuba lagi sebentar.']
+        : ['Jadual UiTM tidak dapat dicapai sekarang', `${d.src === 'pelajar' ? 'Sumber jadual pelajar UiTM' : 'Laman jadual UiTM (iCress)'} buat masa ini tidak dapat dicapai dari luar rangkaian UiTM. Ini bukan salah anda, dan nombor pelajar atau kod kursus anda tidak perlu diubah.`];
+    el.innerHTML = `<div class="card">
+        <h3>${tajuk}</h3>
+        <p>${teks}${S.items.length && !S.demo ? ' Jadual yang sudah disimpan dalam peranti ini masih boleh digunakan.' : ''} Anda juga boleh menambah kelas sendiri.</p>
+        <div class="jd-build">
+          <button class="btn" type="button" data-down="cuba">${icon('refresh')}Cuba lagi</button>
+          <button class="btn ghost" type="button" data-down="manual">${icon('plus')}Tambah kelas sendiri</button>
+          ${ui.editing && S.items.length ? `<button class="btn ghost" type="button" data-down="simpan">${icon('calendar')}Lihat jadual tersimpan</button>` : ''}
+        </div>
+      </div>`;
+  }
+  function klikDown(e) {
+    const b = e.target.closest('[data-down]');
+    if (!b) return;
+    e.stopPropagation();
+    if (b.dataset.down === 'simpan') { ui.editing = false; render(); }
+    else if (b.dataset.down === 'manual') bukaManual();
+    else cubaLagi();
+  }
+  function bukaManual() {
+    if (!ui.editing) mulaUrus();
+    const d = $('.jd-manual');
+    if (!d) return;
+    d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); $('#jmKod').focus({ preventScroll: true });
+  }
+  function cubaLagi() {
+    const path = ui.down.path;
+    ui.gagal = {}; ui.down = null; paintDown();
+    const segar = !ui.editing && path.startsWith('/timetable') && $('.jd-acts [data-act="refresh"]');
+    if (segar) act('refresh', segar);
+    else if (!ui.editing) mulaUrus();
+    else if (path.startsWith('/pelajar')) $('#jdStu').requestSubmit();
+    else if (path.startsWith('/timetable')) $('#jdBuild').click();
+    else {
+      render();
+      loadCampuses().then(() => { const c = $('#jdCourse'); if (c && c.value) c.dispatchEvent(new Event('input')); });
+    }
   }
   const q = o => '?' + new URLSearchParams(Object.entries(o).filter(([, v]) => v)).toString();
 
@@ -115,11 +184,13 @@
         </div>` : ''}
       </div>
       ${S.demo && S.items.length ? `<p class="jd-demo">${icon('alert')}<span>Ini jadual contoh. Tekan <b>Urus kursus</b> untuk membina jadual anda sendiri.</span></p>` : ''}
+      <div id="jdDown" role="status"></div>
       ${ui.editing ? setupHTML() : ''}
       ${S.items.length && !ui.editing ? viewHTML() : ''}
       <p class="note">${icon('alert')}<span>${S.uni === 'UiTM' ? 'Data jadual dibaca daripada sumber jadual awam UiTM dan boleh berubah. Sahkan dengan jadual rasmi di MyStudent. Ar-Rushd tidak bergabung dengan UiTM.'
         : S.uni === 'UIAM' ? 'Data jadual dibaca daripada halaman Course Schedule awam UIAM dan boleh berubah. Sahkan dengan jadual rasmi di i-Ma\'luum. Ar-Rushd tidak bergabung dengan UIAM.'
           : 'Jadual ini dimasukkan oleh anda sendiri dan disimpan dalam peranti ini sahaja. Sahkan dengan jadual rasmi universiti anda.'}</span></p>`;
+    paintDown(); $('#jdDown').onclick = klikDown;
     if (ui.editing) bindSetup(); else bindView();
   }
 
@@ -162,7 +233,7 @@
     </details>`;
   const itemsHTML = () => `<div class="card">
       <h3>Kelas dalam jadual anda</h3>
-      ${S.items.length ? `<ul class="jd-picks" id="jdItems">${S.items.map((it, i) => `<li class="jd-pick" style="--h:var(--jd${i % HUES})"><span class="jd-dot"></span><b>${esc(it.course)}</b><span class="jd-grp">${esc([it.group, it.slots.map(s => `${DAY3[s.d]} ${fmtShort(s.s)}-${fmtShort(s.e)}`).join(', ')].filter(Boolean).join(' · '))}</span><button class="icon-btn plain" data-del="${i}" aria-label="Buang ${esc(it.course)}">${icon('x')}</button></li>`).join('')}</ul>` : '<p class="muted small">Belum ada kelas. Tambah kelas pertama anda di atas.</p>'}
+      ${S.items.length ? `<ul class="jd-picks" id="jdItems">${S.items.map((it, i) => `<li class="jd-pick" style="--h:var(--jd${i % HUES})"><span class="jd-dot"></span><b>${esc(it.course)}</b><span class="jd-grp">${esc([it.group, it.slots.map(s => `${DAY3[s.d]} ${fmtShort(s.s)}-${fmtShort(s.e)}`).join(', ')].filter(Boolean).join(' · '))}</span><button class="icon-btn plain" data-${S.uni === 'UiTM' ? 'delitem' : 'del'}="${i}" aria-label="Buang ${esc(it.course)}">${icon('x')}</button></li>`).join('')}</ul>` : '<p class="muted small">Belum ada kelas. Tambah kelas pertama anda di atas.</p>'}
     </div>
     <div class="jd-build">
       <button class="btn" id="jdSiap"${S.items.length ? '' : ' disabled'}>${icon('calendar')}Lihat jadual saya</button>
@@ -188,7 +259,7 @@
         <div class="jd-step-b">
           <h3>Kampus anda</h3>
           <div class="form-grid jd-cf">
-            <div class="field"><label for="jdCampus">Kampus</label><select id="jdCampus"><option value="">${ui.campuses ? 'Pilih kampus' : 'Memuatkan senarai kampus'}</option>${(ui.campuses || []).map(c => `<option value="${esc(c.id)}"${c.id === S.campus ? ' selected' : ''}>${esc(c.text)}</option>`).join('')}</select></div>
+            <div class="field"><label for="jdCampus">Kampus</label><select id="jdCampus"><option value="">${ui.campuses ? 'Pilih kampus' : ui.down ? 'Senarai kampus tidak dapat dimuatkan' : 'Memuatkan senarai kampus'}</option>${(ui.campuses || []).map(c => `<option value="${esc(c.id)}"${c.id === S.campus ? ' selected' : ''}>${esc(c.text)}</option>`).join('')}</select></div>
             <div class="field${S.campus === 'B' ? '' : ' hidden'}" id="jdFacWrap"><label for="jdFac">Fakulti (Shah Alam)</label><select id="jdFac"><option value="">Pilih fakulti</option>${(ui.faculties || []).map(f => `<option value="${esc(f.id)}"${f.id === S.faculty ? ' selected' : ''}>${esc(f.id + ' · ' + f.text)}</option>`).join('')}</select></div>
           </div>
           <p class="err" id="jdCampErr"></p>
@@ -220,6 +291,7 @@
       </div>
       <p class="err" id="jdBuildErr"></p>
 
+      ${manualHTML(false)}${S.items.some(it => it.manual) ? itemsHTML() : ''}
     </div>`;
   }
   const pickHTML = (p, i) => `<li class="jd-pick" style="--h:var(--jd${i % HUES})">
@@ -258,7 +330,7 @@
           <button class="seg${ui.mode === 'hari' ? ' active' : ''}" data-mode="hari" role="tab" aria-selected="${ui.mode === 'hari'}">Hari</button>
         </div>
         <div class="jd-acts">
-          ${S.uni === 'UiTM' || S.uni === 'UIAM' ? `<button class="icon-btn" data-act="refresh" aria-label="Kemas kini jadual" title="Kemas kini jadual">${icon('refresh')}</button>` : ''}
+          ${(S.uni === 'UiTM' && S.picks.length) || S.uni === 'UIAM' ? `<button class="icon-btn" data-act="refresh" aria-label="Kemas kini jadual" title="Kemas kini jadual">${icon('refresh')}</button>` : ''}
           <button class="icon-btn" data-act="ics" aria-label="Simpan ke kalendar telefon" title="Simpan ke kalendar">${icon('calendar')}</button>
         </div>
       </div>
@@ -277,7 +349,7 @@
           <button data-act="wall"><span class="sc-ico">${icon('phone')}</span><b>Skrin kunci</b><small>Satu wallpaper untuk seminggu</small></button>
           <button data-act="home"><span class="sc-ico">${icon('home')}</span><b>Skrin utama</b><small>Ikon terus ke jadual</small></button>
           <button data-act="ics"><span class="sc-ico">${icon('calendar')}</span><b>Kalendar</b><small>Dengan peringatan kelas</small></button>
-          <button data-act="print"><span class="sc-ico">${icon('printer')}</span><b>Cetak</b><small>Grid minggu</small></button>
+          <button data-act="print"><span class="sc-ico">${icon('printer')}</span><b>Cetak</b><small>${Native ? 'Melalui PDF' : 'Grid minggu'}</small></button>
         </div>
       </div>`;
   }
@@ -359,7 +431,7 @@
       try { await (S.uni === 'UIAM' ? segarUiam() : build()); toast(S.lama ? 'UiTM lambat menjawab. Salinan terakhir dipaparkan.' : 'Jadual dikemas kini'); } catch (err) { toast(err.message, 4000); render(); }
     }
     else if (a === 'ics') ics();
-    else if (a === 'print') printTable();
+    else if (a === 'print') { if (Native) exportImage('pdf', b, true); else printTable(); }
     else if (a === 'jpg' || a === 'pdf') exportImage(a, b);
     else if (a === 'wall') { if (window.SkrinKunci) SkrinKunci.open(); }
     else if (a === 'home') addHome();
@@ -382,7 +454,7 @@
       if (S.campus === 'B' && !ui.faculties) { ui.faculties = await api('/faculties'); refreshSelects(); }
       if (S.campus) loadCourses();
     } catch (err) {
-      const el = $('#jdCampErr'); if (el) { el.textContent = ''; el.append(err.message, ' Anda masih boleh melihat jadual contoh di bawah.'); }
+      const el = $('#jdCampErr'); if (el) { el.textContent = ''; el.append(err.message, ui.down ? '' : ' Anda masih boleh melihat jadual contoh di bawah.'); }
       const o = $('#jdCampus option[value=""]'); if (o && !ui.campuses) o.textContent = 'Senarai kampus tidak dapat dimuatkan';
     }
   }
@@ -420,6 +492,8 @@
 
   /* Setiap kali kelas berubah: nama universiti dan sesi dipaparkan pada jadual dan eksport */
   function simpanItems() {
+    // UiTM: kelas yang ditambah sendiri tidak mengubah kampus, sesi atau tarikh kemas kini data UiTM
+    if (S.uni === 'UiTM') { S.campusName = S.campusName || 'Jadual saya'; S.demo = false; save(); return; }
     const u = S.uni === 'UIAM' ? uiam() : null;
     Object.assign(S, { campusName: S.uni === UNI_LAIN ? 'Jadual saya' : S.uni, label: u ? `Semester ${u.sem}, ${u.ses}` : '', session: '', updated: Date.now(), lama: false, demo: false });
     save();
@@ -451,22 +525,7 @@
       const b = e.target.closest('[data-act="demo"]');
       if (b) demo();
     };
-    $('#jdManual').onsubmit = e => {
-      e.preventDefault();
-      const v = id => $('#' + id).value.trim(), min = t => { const m = t.match(/^(\d\d):(\d\d)$/); return m ? +m[1] * 60 + +m[2] : null; };
-      const course = v('jmKod'), s = min(v('jmMula')), en = min(v('jmTamat')), d = +v('jmHari'), err = $('#jdManualErr');
-      if (!course) { err.textContent = 'Masukkan kod atau nama subjek.'; return; }
-      if (s == null || en == null || en <= s) { err.textContent = 'Masa tamat mesti selepas masa mula.'; return; }
-      let it = S.items.find(x => x.course.toLowerCase() === course.toLowerCase());
-      if (it && it.slots.some(x => x.d === d && x.s === s)) { err.textContent = 'Kelas ini sudah ada dalam jadual.'; return; }
-      if (!it) { it = { course, name: '', group: '', slots: [] }; S.items.push(it); }
-      if (v('jmNama')) it.name = v('jmNama');
-      it.slots.push({ d, s, e: en, room: v('jmBilik'), mode: '' });
-      it.slots.sort((a, b) => a.d - b.d || a.s - b.s);
-      const buka = $('.jd-manual').open;
-      simpanItems(); render(); $('.jd-manual').open = buka; $('#jmKod').focus();
-      toast(`${course} ditambah pada hari ${DAY[d]}`);
-    };
+    bindManual();
     if (S.uni !== 'UIAM') return;
     const u = uiam(), baca = () => { [u.ses, u.sem] = $('#jdSesi').value.split('|'); u.kuly = $('#jdKuly').value; u.tahap = $('#jdTahap').value; save(); };
     ['jdKuly', 'jdSesi', 'jdTahap'].forEach(id => { $('#' + id).onchange = baca; });
@@ -486,6 +545,25 @@
     };
   }
 
+  function bindManual() {
+    $('#jdManual').onsubmit = e => {
+      e.preventDefault();
+      const v = id => $('#' + id).value.trim(), min = t => { const m = t.match(/^(\d\d):(\d\d)$/); return m ? +m[1] * 60 + +m[2] : null; };
+      const course = v('jmKod'), s = min(v('jmMula')), en = min(v('jmTamat')), d = +v('jmHari'), err = $('#jdManualErr');
+      if (!course) { err.textContent = 'Masukkan kod atau nama subjek.'; return; }
+      if (s == null || en == null || en <= s) { err.textContent = 'Masa tamat mesti selepas masa mula.'; return; }
+      let it = S.items.find(x => x.course.toLowerCase() === course.toLowerCase());
+      if (it && it.slots.some(x => x.d === d && x.s === s)) { err.textContent = 'Kelas ini sudah ada dalam jadual.'; return; }
+      if (!it) { it = { course, name: '', group: '', slots: [], manual: true }; S.items.push(it); }
+      if (v('jmNama')) it.name = v('jmNama');
+      it.slots.push({ d, s, e: en, room: v('jmBilik'), mode: '' });
+      it.slots.sort((a, b) => a.d - b.d || a.s - b.s);
+      const buka = $('.jd-manual').open;
+      simpanItems(); render(); $('.jd-manual').open = buka; $('#jmKod').focus();
+      toast(`${course} ditambah pada hari ${DAY[d]}`);
+    };
+  }
+
   function bindSetup() {
     $('#jdUni').onchange = e => {
       const baru = e.target.value;
@@ -493,6 +571,7 @@
       S = Object.assign(blank(), { uni: baru }); save(); render(); loadCampuses();
     };
     if (S.uni !== 'UiTM') return bindLain();
+    bindManual();
     $('#jdStu').onsubmit = async e => {
       e.preventDefault();
       const id = $('#jdStuId').value.replace(/\D/g, ''), err = $('#jdStuErr'), go = $('#jdStuGo');
@@ -501,7 +580,8 @@
       go.disabled = true; go.innerHTML = '<span class="spinner"></span> Memuatkan';
       try {
         const d = await api('/pelajar' + q({ id }));
-        Object.assign(S, { student: id, items: d.items, picks: d.items.map(i => ({ course: i.course, group: i.group })), campusName: 'Jadual peribadi', label: 'Mengikut No. Pelajar', session: '', updated: Date.now(), lama: false, demo: false });
+        const sendiri = S.demo ? [] : S.items.filter(it => it.manual && !d.items.some(x => x.course === it.course.toUpperCase()));
+        Object.assign(S, { student: id, items: d.items.concat(sendiri), picks: d.items.map(i => ({ course: i.course, group: i.group })), campusName: 'Jadual peribadi', label: 'Mengikut No. Pelajar', session: '', updated: Date.now(), lama: false, demo: false });
         save(); ui.editing = false; render();
         toast(`${d.items.length} kursus dimuatkan`);
       } catch (x) { err.textContent = x.message; go.disabled = false; go.innerHTML = `${icon('search')}Dapatkan jadual`; }
@@ -509,6 +589,12 @@
     root.onclick = e => {
       const del = e.target.closest('[data-del]');
       if (del) { S.picks.splice(+del.dataset.del, 1); save(); refreshSelects(); return; }
+      const buang = e.target.closest('[data-delitem]');
+      if (buang) {
+        const [it] = S.items.splice(+buang.dataset.delitem, 1);
+        S.picks = S.picks.filter(p => p.course !== it.course); save(); refreshSelects(); return;
+      }
+      if (e.target.closest('#jdSiap')) { ui.editing = false; render(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
       const b = e.target.closest('[data-act]');
       if (!b) return;
       if (b.dataset.act === 'cancel') { ui.editing = false; render(); }
@@ -561,7 +647,9 @@
   async function build() {
     const info = {}, d = await api('/timetable' + q({ campus: S.campus, faculty: S.faculty, pick: S.picks.map(p => p.course + '.' + p.group).join(',') }), info);
     if (!d.items.length) throw new Error('Tiada kelas dijumpai untuk kursus dan kumpulan ini. Semak semula kod kumpulan.');
-    Object.assign(S, { items: d.items, session: d.session || '', label: d.label ? 'Sesi ' + d.label : '', updated: info.lama || Date.now(), lama: !!info.lama, demo: false });
+    // Kelas yang ditambah sendiri dikekalkan apabila data UiTM dimuatkan semula
+    const sendiri = S.demo ? [] : S.items.filter(it => it.manual && !d.items.some(x => x.course === it.course.toUpperCase()));
+    Object.assign(S, { items: d.items.concat(sendiri), session: d.session || '', label: d.label ? 'Sesi ' + d.label : '', updated: info.lama || Date.now(), lama: !!info.lama, demo: false });
     save(); render();
     if (d.missing && d.missing.length) toast(`Tidak dijumpai: ${d.missing.map(m => m.course + ' ' + m.group).join(', ')}`, 5000);
   }
@@ -603,11 +691,8 @@
     });
     lines.push('END:VCALENDAR');
     const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-    const file = new File([blob], fail() + '.ics', { type: 'text/calendar' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: 'Jadual kelas' }).catch(() => {}); return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast('Fail kalendar dimuat turun. Buka untuk menambah ke kalendar telefon.', 4000);
+    Simpan.fail(blob, fail() + '.ics', { judul: 'Jadual kelas', kongsiSahaja: true, ms: 4000, msg: 'Fail kalendar dimuat turun. Buka untuk menambah ke kalendar telefon.',
+      asli: 'Buka fail itu dalam app Fail (Files) untuk menambah kelas ke kalendar.' });
   }
 
   function printTable() {
@@ -624,44 +709,16 @@
     dark: ['#4fcfa4', '#7ea6ff', '#f0a066', '#b597ff', '#f586b4', '#5ccbea', '#e3c45a', '#a7cf72']
   };
 
-  /** PDF satu halaman A4 melintang yang membungkus gambar JPEG (DCTDecode) */
-  function jpegToPdf(bytes, iw, ih) {
-    const enc = new TextEncoder(), parts = [], offs = [];
-    let len = 0;
-    const put = p => { const b = typeof p === 'string' ? enc.encode(p) : p; parts.push(b); len += b.length; };
-    const obj = (n, body) => { offs[n] = len; put(`${n} 0 obj\n`); body(); put('\nendobj\n'); };
-    const PW = 842, PH = 595, sc = Math.min(PW / iw, PH / ih), dw = iw * sc, dh = ih * sc;
-    const content = `q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${((PW - dw) / 2).toFixed(2)} ${((PH - dh) / 2).toFixed(2)} cm /Im0 Do Q`;
-    put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
-    obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
-    obj(2, () => put('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
-    obj(3, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`));
-    obj(4, () => { put(`<< /Type /XObject /Subtype /Image /Width ${iw} /Height ${ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`); put(bytes); put('\nendstream'); });
-    obj(5, () => put(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
-    obj(6, () => put(`<< /Title (Jadual kelas${S.uni === UNI_LAIN ? '' : ' ' + S.uni}) /Producer (Ar-Rushd) >>`));
-    const xref = len;
-    put(`xref\n0 7\n0000000000 65535 f \n${offs.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
-    return new Blob(parts, { type: 'application/pdf' });
-  }
-
-  async function saveBlob(blob, name, msg) {
-    const file = new File([blob], name, { type: blob.type });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'Jadual kelas' }); return; } catch (e) { if (e.name === 'AbortError') return; }
-    }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast(msg, 4000);
-  }
-
-  async function exportImage(kind, btn) {
+  /** cetak: dalam app, butang Cetak menghasilkan PDF kerana WebView tidak mempunyai fungsi cetak */
+  async function exportImage(kind, btn, cetak) {
     btn.disabled = true;
     try {
       await JadualPoster.fon();
       const c = JadualPoster.a4(Jadual.kunci());
       const jpg = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
-      if (kind === 'pdf') await saveBlob(jpegToPdf(new Uint8Array(await jpg.arrayBuffer()), c.width, c.height), fail() + '.pdf', 'PDF dimuat turun.');
-      else await saveBlob(jpg, fail() + '.jpg', 'Gambar jadual dimuat turun.');
+      if (kind === 'pdf') await Simpan.fail(Simpan.pdf(new Uint8Array(await jpg.arrayBuffer()), c.width, c.height, `Jadual kelas${S.uni === UNI_LAIN ? '' : ' ' + S.uni}`), fail() + '.pdf',
+        { judul: 'Jadual kelas', msg: 'PDF dimuat turun.', ms: 4000, asli: cetak ? 'Buka PDF itu untuk mencetak.' : '' });
+      else await Simpan.fail(jpg, fail() + '.jpg', { judul: 'Jadual kelas', msg: 'Gambar jadual dimuat turun.', ms: 4000 });
     } catch (e) { toast('Gagal menyimpan: ' + e.message, 4000); }
     btn.disabled = false;
   }
@@ -696,6 +753,6 @@
   // Data jadual untuk Studio Skrin Kunci (js/skrin-kunci.js)
   window.Jadual = {
     parsePaste, render,
-    kunci: () => ({ S, slots: slotsAll(), days: days(), clash: clashes(), nice, fmt, fmtShort, DAY, DAY3, PAL, saveBlob })
+    kunci: () => ({ S, slots: slotsAll(), days: days(), clash: clashes(), nice, fmt, fmtShort, DAY, DAY3, PAL })
   };
 })();

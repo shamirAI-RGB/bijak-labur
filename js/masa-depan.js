@@ -90,7 +90,7 @@
     { t: 'Tema gelap', s: 'Rupa sinema', ic: 'moon', k: 'tema gelap dark sinema', act: () => tema('dark') },
     { t: 'Tema auto', s: 'Ikut peranti', ic: 'sunmoon', k: 'tema auto sistem', act: () => tema('auto') },
     { t: 'Bacakan halaman ini', s: 'Suara membaca kandungan', ic: 'volume', k: 'baca suara dengar bacakan', act: () => { const b = $('#sayBtn'); if (b) b.click(); } },
-    { t: 'Tetapan dan bantuan', s: 'Menu tetapan', ic: 'sliders', k: 'tetapan menu saiz tulisan bantuan', act: () => { const b = $('#menuBtn'); if (b) b.click(); } },
+    { t: 'Tetapan dan bantuan', s: 'Menu tetapan', ic: 'sliders', k: 'tetapan menu saiz tulisan bantuan', act: () => setTimeout(() => { const b = $('#menuBtn'); if (b) b.click(); }) },
     { t: 'Pasang app', s: 'Tambah ke skrin utama', ic: 'download', k: 'pasang install app skrin utama', act: async () => { if (!(window.installApp && await installApp())) toast('Di Chrome: menu ⋮ kemudian Install app. Di Safari: Kongsi kemudian Add to Home Screen.', 5000); } }
   ];
   function tema(v) {

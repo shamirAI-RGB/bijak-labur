@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import worker, { peranti, kerjaBerjadual, prosesTelegram } from './src/app.js';
 import { Pusat, hariMY } from './src/pusat.js';
 import { pecah, webhookSecret, samaRahsia } from './src/telegram.js';
-import { ALAT, alatGemini, alatClaude, arahanPantas, jawab, namaLaluan, bacaLaman } from './src/agen.js';
+import { ALAT, alatGemini, alatClaude, arahanPantas, jawab, namaLaluan, bacaLaman, HAD } from './src/agen.js';
 
 /* ---------- Durable Object palsu (SQLite dalam memori) ---------- */
 const db = new DatabaseSync(':memory:');
@@ -17,8 +17,10 @@ const env = {
   PUSAT_SECRET: SECRET, TELEGRAM_BOT_TOKEN: '123:ABC',
   NOTA_SVC: { fetch: async (u, init) => new Response('{}', { status: (init.headers.Authorization || init.headers.authorization) === 'Bearer ' + KEY ? 200 : 401 }) }
 };
-let obj = null;
-env.PUSAT = { idFromName: n => n, get: () => ({ fetch: (u, init) => (obj = obj || new Pusat({ storage: { sql }, getWebSockets: () => [] }, env)).fetch(u instanceof Request ? u : new Request(u, init)) }) };
+let obj = null, alarmAt = null;
+const storage = { sql, setAlarm: async t => { alarmAt = t; } };
+const alarm = async (n = 20) => { while (alarmAt !== null && n--) { alarmAt = null; await obj.alarm(); } };   // jalankan semua alarm yang dijadualkan
+env.PUSAT = { idFromName: n => n, get: () => ({ fetch: (u, init) => (obj = obj || new Pusat({ storage, getWebSockets: () => [] }, env)).fetch(u instanceof Request ? u : new Request(u, init)) }) };
 const B = 'https://pusat.siswacap.my';
 const ctx = { waitUntil: p => { tunggu.push(p); } };
 let tunggu = [];
@@ -27,13 +29,13 @@ const post = (path, body, extra = {}, origin) => call(path, { method: 'POST', bo
 
 /* ---------- Rangkaian palsu ---------- */
 const dihantar = [];   // mesej Telegram
-let sihatOk = true, claudeJawab = null, geminiJawab = null, github = {};
+let telegramOk = true, sihatOk = true, claudeJawab = null, geminiJawab = null, github = {};
 globalThis.fetch = async (u, init = {}) => {
   u = String(u);
-  if (u.includes('api.telegram.org')) { const b = JSON.parse(init.body); if (u.endsWith('/sendMessage')) dihantar.push(b.text); return new Response(JSON.stringify({ ok: true, result: u.endsWith('/getMe') ? { username: 'BijakLaburBot' } : u.endsWith('/getWebhookInfo') ? { url: B + '/telegram', pending_update_count: 0 } : true })); }
+  if (u.includes('api.telegram.org')) { const b = JSON.parse(init.body); if (u.endsWith('/sendMessage')) { if (!telegramOk) return new Response(JSON.stringify({ ok: false, description: 'gangguan' }), { status: 502 }); dihantar.push(b.text); } return new Response(JSON.stringify({ ok: true, result: u.endsWith('/getMe') ? { username: 'BijakLaburBot' } : u.endsWith('/getWebhookInfo') ? { url: B + '/telegram', pending_update_count: 0 } : true })); }
   if (u.includes('api.github.com')) { const p = new URL(u).pathname; if (init.method === 'POST' && /\/issues$/.test(p)) { github.issue = JSON.parse(init.body); return new Response(JSON.stringify({ number: 77, html_url: 'https://github.com/x/77' }), { status: 201 }); } if (/\/labels$/.test(p)) return new Response('{}', { status: 201 }); if (/\/pulls/.test(p)) return new Response(JSON.stringify([{ number: 5, title: 'Ujian PR', user: { login: 'claude' }, draft: false, updated_at: new Date().toISOString(), html_url: 'https://github.com/x/5' }])); if (/\/actions\/runs/.test(p)) return new Response(JSON.stringify({ workflow_runs: [{ name: 'Pemantau', head_branch: 'main', conclusion: 'success', updated_at: new Date().toISOString(), html_url: 'u' }] })); return new Response('[]'); }
-  if (u.includes('api.anthropic.com')) { const body = JSON.parse(init.body); let out; try { out = claudeJawab(body); } catch (e) { if (e.code === 'ERR_ASSERTION') console.error('mock Claude:', e.message); throw e; } return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } }); }
-  if (u.includes('generativelanguage.googleapis.com')) { const body = JSON.parse(init.body); return new Response(JSON.stringify(geminiJawab(body))); }
+  if (u.includes('api.anthropic.com')) { const body = JSON.parse(init.body); let out; try { out = await claudeJawab(body, init.signal); } catch (e) { if (e.code === 'ERR_ASSERTION') console.error('mock Claude:', e.message); throw e; } return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } }); }
+  if (u.includes('generativelanguage.googleapis.com')) { const body = JSON.parse(init.body); return new Response(JSON.stringify(await geminiJawab(body, init.signal))); }
   // Perkhidmatan yang disemak kesihatannya
   if (!sihatOk) return new Response('rosak', { status: 503 });
   if (u === 'https://siswacap.my/') return new Response('<title>Ar-Rushd (siswacap.my)</title>');
@@ -129,9 +131,10 @@ j = await (await post('/telegram/pasang', {}, { headers: { authorization: 'Beare
 assert.equal(j.ok, true);
 
 /* ---------- Telegram webhook ---------- */
+let tanpaAlarm = false;
 const tg = async (text, chat = 100, extra = {}) => {
   const r = await worker.fetch(new Request(B + '/telegram', { method: 'POST', headers: { 'content-type': 'application/json', ...extra }, body: JSON.stringify({ message: { chat: { id: chat }, from: { first_name: 'Shamir' }, text } }) }), env, ctx);
-  await Promise.all(tunggu.splice(0));
+  await Promise.all(tunggu.splice(0)); if (!tanpaAlarm) await alarm();
   return r.status;
 };
 const S = { 'x-telegram-bot-api-secret-token': await webhookSecret(env) };
@@ -206,6 +209,53 @@ geminiJawab = body => {
 j = await (await post('/papan/arahan', { teks: 'ada PR terbuka?' }, { headers: { authorization: 'Bearer ' + KEY } })).json();
 assert.equal(j.jawapan, 'PR terbuka: Ujian PR'); assert.equal(j.penyedia, 'gemini'); assert.deepEqual(j.alat, ['github']);
 delete env.GEMINI_API_KEY;
+
+/* ---------- Agen Telegram berjalan dalam alarm Durable Object (bukan waitUntil 30 saat) ---------- */
+{
+  const hidup = setInterval(() => {}, 1000);   // AbortSignal.timeout tidak menahan proses Node
+  const tergantung = isyarat => new Promise((_, no) => isyarat.addEventListener('abort', () => no(isyarat.reason)));
+  const bil = () => db.prepare('SELECT COUNT(*) AS n FROM tugas').get().n;
+  const teksG = t => ({ usageMetadata: {}, candidates: [{ content: { parts: [{ text: t }] } }] });
+  const panggilG = (name, args = {}) => ({ usageMetadata: { promptTokenCount: 7, candidatesTokenCount: 1 }, candidates: [{ content: { parts: [{ functionCall: { name, args } }] } }] });
+  env.GEMINI_API_KEY = 'g-ujian'; dihantar.length = 0; tanpaAlarm = true;
+  // Webhook hanya menyimpan arahan; AI tidak dipanggil sehingga alarm. Dua arahan dijawab mengikut turutan
+  let panggilan = 0; geminiJawab = body => { panggilan++; return teksG('Jawapan ' + body.contents.at(-1).parts[0].text); };
+  await tg('satu', 100, S); await tg('dua', 100, S);
+  assert.equal(panggilan, 0); assert.equal(bil(), 2); assert.deepEqual(dihantar, []); assert.ok(alarmAt !== null);
+  await tg('/stat', 100, S); assert.match(dihantar.pop(), /Sedang melayari/, 'arahan pantas tidak menunggu agen'); assert.equal(panggilan, 0);
+  await alarm(); assert.deepEqual(dihantar, ['Jawapan satu', 'Jawapan dua']); assert.equal(bil(), 0);
+  // Orang lain tidak boleh beratur
+  await tg('buat sesuatu', 200, S); assert.equal(bil(), 0);
+  // Agen terlalu lama: dihentikan sendiri, jawapan jujur, dan issue yang sempat dibuka dinyatakan
+  const asalHad = { ...HAD }; dihantar.length = 0; HAD.telegram = 300; HAD.maklum = 50;
+  geminiJawab = (body, isyarat) => body.contents.at(-1).parts[0].functionResponse ? tergantung(isyarat) : panggilG('buka_issue', { tajuk: 'x', badan: 'y' });
+  await tg('kerja panjang', 100, S); await alarm();
+  assert.match(dihantar[0], /Masih diusahakan/); assert.match(dihantar[1], /belum siap selepas 0 saat, jadi saya hentikan\. Issue yang sudah dibuka: #77 https/); assert.equal(dihantar.length, 2);
+  geminiJawab = (b, isyarat) => tergantung(isyarat); dihantar.length = 0; HAD.maklum = 5000;
+  await tg('tergantung', 100, S); await alarm(); assert.match(dihantar[0], /Tiada issue dibuka/); assert.equal(dihantar.length, 1);
+  // Sama untuk penyedia Claude
+  env.ANTHROPIC_API_KEY = 'sk-ujian'; claudeJawab = (b, isyarat) => tergantung(isyarat); dihantar.length = 0;
+  await tg('tergantung', 100, S); await alarm(); assert.match(dihantar[0], /belum siap selepas/); delete env.ANTHROPIC_API_KEY;
+  Object.assign(HAD, asalHad);
+  // Had langkah: tidak berkata "Selesai" jika agen masih memanggil alat
+  dihantar.length = 0; panggilan = 0; geminiJawab = () => { panggilan++; return panggilG('peristiwa'); };
+  await tg('berpusing', 100, S); await alarm(); assert.equal(panggilan, 8); assert.match(dihantar[0], /berhenti selepas 8 langkah/);
+  // Alarm terputus (pelayan dimulakan semula) lalu diulang oleh Cloudflare: arahan tidak dijalankan dua kali, pemilik diberitahu
+  dihantar.length = 0; panggilan = 0;
+  await tg('buka issue baharu', 100, S); db.prepare('UPDATE tugas SET mula = 1').run(); await alarm();
+  assert.equal(panggilan, 0); assert.match(dihantar[0], /"buka issue baharu" terputus sebelum siap/); assert.equal(bil(), 0);
+  // Telegram gagal: jawapan disimpan dan dihantar semula tanpa memanggil AI lagi; berhenti selepas 5 cubaan
+  dihantar.length = 0; panggilan = 0; telegramOk = false; geminiJawab = () => { panggilan++; return teksG('Siap.'); };
+  await tg('hantar', 100, S); await alarm(1); assert.equal(bil(), 1); assert.ok(alarmAt > Date.now() + 20000);
+  telegramOk = true; await alarm(); assert.deepEqual(dihantar, ['Siap.']); assert.equal(panggilan, 1); assert.equal(bil(), 0);
+  telegramOk = false; await tg('hantar', 100, S); await alarm(5); assert.equal(bil(), 0); assert.equal(alarmAt, null); telegramOk = true;
+  // Giliran penuh atau GitHub rosak: tetap ada jawapan
+  dihantar.length = 0; for (let i = 0; i < 10; i++) await tg('a' + i, 100, S); await tg('lebih', 100, S);
+  assert.match(dihantar.pop(), /tidak dapat diterima sekarang/); db.exec('DELETE FROM tugas'); alarmAt = null;
+  const asal = globalThis.fetch; globalThis.fetch = async (u, i) => String(u).includes('api.github.com') ? new Response('{"message":"had kadar"}', { status: 403 }) : asal(u, i);
+  await tg('/pr', 100, S); assert.match(dihantar.pop(), /Arahan ini gagal: GitHub 403: had kadar/); globalThis.fetch = asal;
+  delete env.GEMINI_API_KEY; tanpaAlarm = false; clearInterval(hidup);
+}
 
 /* ---------- Cron: amaran selepas 2 kegagalan berturut, pulih sekali ---------- */
 dihantar.length = 0;

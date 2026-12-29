@@ -1,6 +1,7 @@
 /* Ujian hujung ke hujung: alat pelajar (ruang pemilik kedai nota).
    Jalankan: NODE_PATH=$(npm root -g) node scripts/uji-alat/jalan.mjs pelajar */
 import { readFile } from 'node:fs/promises';
+import { appAsli, jejak, isiFail } from './capacitor-palsu.mjs';
 
 const K = 'Pelajar';
 const FIQH = 'https://fiqh.siswacap.my';
@@ -99,6 +100,7 @@ export const fixture = [
     const p = new URL(u).pathname;
     if (p === '/admin/check') return balas({ ok: true });
     if (p === '/admin/notes') return balas({ notes: [...NOTA, { id: 'aaaaaa06', title: 'Draf tersembunyi', code: 'HIM999', desc: '', price: 5, pages: 3, size: 1000, ext: 'pdf', preview: '', created: '2026-09-06T00:00:00.000Z', hidden: true, name: 'draf.pdf' }].map(n => ({ hidden: false, name: n.title + '.pdf', ...n })), settings: TETAPAN });
+    if (/\/file$/.test(p)) return new Response(PNG, { headers: { 'content-type': 'application/pdf', 'access-control-allow-origin': '*' } });
     if (/\/link$/.test(p)) return balas({ ok: true, url: 'https://nota.siswacap.my/dl/abcdefghijkmnpqrstuvwxyz', expires: '2026-10-17T00:00:00.000Z' });
     return balas({ error: 'Laluan tidak dijumpai.' }, 404);
   }]
@@ -140,5 +142,46 @@ export default [
     await t.klik('#view-nota [data-act="logout"]');
     await toast(t, /Log keluar/);
     await tunggu(page, () => !document.querySelector('#view-nota .nt-badge'), null, 5000);
-  } }
+  } },
+
+  { kumpulan: K, nama: 'Nota: fail pemilik dimuat turun dalam pelayar dan disimpan dalam app', lebar: 1280, storan: { bl_nota_key: JSON.stringify(KUNCI_PEMILIK) }, langkah: async (t, page) => {
+    const dl = '#view-nota .nt-card[data-id="aaaaaa06"] [data-act="dl"]';
+    await t.buka('#nota'); await t.tunggu(dl);
+    const f = await muatTurun(page, () => t.klik(dl));
+    sama(f.nama, 'draf.pdf', 'Nama fail');
+    await appAsli(page); await t.buka('?app#nota'); await t.tunggu(dl);
+    await t.klik(dl);
+    await toast(t, /^Disimpan dalam telefon: Documents\/Ar-Rushd\/draf-\d{8}-\d{6}\.pdf\.$/);
+    sama((await isiFail(page, /^DOCUMENTS/)).data.length, PNG.length, 'Saiz fail');
+    sama((await jejak(page)).turun, 0, 'Muat turun pelayar');
+  } },
+
+  /* ================= Jadual ketika UiTM tidak dapat dicapai ================= */
+  { kumpulan: K, nama: 'Jadual: iCress tidak dapat dicapai (504): notis, tiada tunggu berulang, Cuba lagi dan kelas sendiri', langkah: async (t, page) => {
+    let panggil = 0;
+    await page.route(/jadual\.siswacap\.my/, r => { panggil++; return r.fulfill({ status: 504, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"error":"x"}' }); });
+    await t.buka('#jadual');
+    await t.ada('#jdDown', /Jadual UiTM tidak dapat dicapai.*bukan salah anda/s);
+    sama(panggil, 1, 'Satu panggilan sahaja');
+    await t.klik('#jdDown [data-down="cuba"]');
+    await t.ada('#jdDown', /bukan salah anda/);
+    sama(panggil, 2, 'Cuba lagi menghubungi pelayan semula');
+    await t.klik('#jdDown [data-down="manual"]');
+    await page.waitForSelector('#jmKod', { state: 'visible' });
+    await t.isi('#jmKod', 'CSC584'); await t.klik('#jdManual button[type=submit]');
+    await t.ada('#jdItems', /CSC584/);
+    await t.klik('#jdSiap');
+    await t.ada('.jd-legend', /CSC584/);
+    sama((await page.$$('.jd-acts [data-act="refresh"]')).length, 0, 'Tiada butang kemas kini bagi kelas sendiri');
+  } },
+
+  { kumpulan: K, nama: 'Jadual: jadual tersimpan kekal apabila kemas kini gagal (502)',
+    storan: { bl_jadual: { uni: 'UiTM', campus: 'J', campusName: 'SEGAMAT', picks: [{ course: 'CSC584', group: 'CS2305A' }], items: [{ course: 'CSC584', name: '', group: 'CS2305A', slots: [{ d: 1, s: 480, e: 600, room: 'BK 1' }] }], updated: 1 } },
+    langkah: async (t, page) => {
+      await page.route(/jadual\.siswacap\.my/, r => r.fulfill({ status: 502, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{}' }));
+      await t.buka('#jadual');
+      await t.klik('.jd-acts [data-act="refresh"]');
+      await t.ada('#jdDown', /disimpan dalam peranti ini masih boleh digunakan/);
+      await t.ada('.jd-legend', /CSC584/);
+    } }
 ];

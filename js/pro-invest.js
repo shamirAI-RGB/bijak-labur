@@ -28,9 +28,9 @@
         if (!cap || !entry || !stop) { $('#psOut').innerHTML = '<p class="muted">Isi modal, harga masuk dan stop loss.</p>'; return; }
         if (stop === entry) { $('#psOut').innerHTML = '<p class="down">Stop loss mesti berbeza daripada harga masuk.</p>'; return; }
         const long = stop < entry, perUnit = Math.abs(entry - stop), riskAmt = cap * riskPct / 100;
-        let units = Math.floor(riskAmt / perUnit);
+        let units = Math.floor(riskAmt / perUnit * (1 + 1e-9));
         if ($('#psLot').checked) units = Math.floor(units / 100) * 100;
-        const posVal = units * entry, rr = target ? Math.abs(target - entry) / perUnit : null;
+        const posVal = units * entry, rr = target && (long ? target > entry : target < entry) ? Math.abs(target - entry) / perUnit : null;
         const capLimited = posVal > cap;
         $('#psOut').innerHTML = `<div class="stat-row">${out('Unit dibeli', units.toLocaleString('en-US'))}${out('Nilai posisi', fmtRM(posVal))}${out('Risiko maksimum', fmtRM(units * perUnit), 'down')}</div>
           <dl class="zk-lines"><div><dt>Arah</dt><dd>${long ? 'Beli (long)' : 'Jual (short)'}</dd></div>
@@ -38,7 +38,7 @@
           <div><dt>Bahagian modal digunakan</dt><dd class="num">${(posVal / cap * 100).toFixed(1)}%</dd></div>
           ${rr != null ? `<div><dt>Nisbah ganjaran:risiko</dt><dd class="num ${rr >= 2 ? 'up' : rr < 1 ? 'down' : ''}">1 : ${rr.toFixed(2)}</dd></div><div><dt>Untung jika capai sasaran</dt><dd class="num up">${fmtRM(units * Math.abs(target - entry))}</dd></div>` : ''}</dl>
           ${units === 0 ? '<p class="small down" style="margin-top:10px">Risiko seunit terlalu besar untuk modal ini. Kecilkan jarak stop loss atau tambah modal.</p>' : ''}
-          ${capLimited ? '<p class="small warn-t" style="margin-top:10px">Nilai posisi melebihi modal. Anda memerlukan margin, atau kurangkan unit.</p>' : ''}
+          ${target && rr == null ? '<p class="small down" style="margin-top:10px">Harga sasaran berada di arah yang salah bagi dagangan ini.</p>' : ''}${capLimited ? '<p class="small warn-t" style="margin-top:10px">Nilai posisi melebihi modal. Anda memerlukan margin, atau kurangkan unit.</p>' : ''}
           ${rr != null && rr < 1.5 ? '<p class="small muted" style="margin-top:10px">Nisbah di bawah 1:1.5 bermakna anda perlu menang lebih kerap untuk untung.</p>' : ''}`;
       });
     }
@@ -101,7 +101,7 @@
         const q = s => { s = String(s); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
         const csv = ['Tarikh,Simbol,Arah,Unit,Masuk,Keluar,Caj,Untung,Nota'].concat(trades.map(t =>
           [q(t.date), q(t.sym), t.side, +t.qty, +t.inP, +t.outP, +t.fee || 0, ((t.side === 'short' ? t.inP - t.outP : t.outP - t.inP) * t.qty - (t.fee || 0)).toFixed(2), q(t.note || '')].join(','))).join('\n');
-        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'jurnal-dagangan.csv'; a.click();
+        Simpan.fail(new Blob(['﻿' + csv], { type: 'text/csv' }), 'jurnal-dagangan.csv', { judul: 'Jurnal dagangan', kongsi: false });
       });
       render();
     }

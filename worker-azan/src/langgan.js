@@ -13,7 +13,7 @@
  * Penghantaran dipecah kepada kelompok kecil (alarm) kerana pelan percuma Cloudflare hanya membenarkan 50 subpermintaan setiap panggilan.
  */
 import { hantarTolak, janaKunciVapid } from './webpush.js';
-import { SOLAT, SEMUA_SOLAT, ZON_RE, bulanMY, kunciBulan, bersihBulan, tiapDalamMinit, muatanAzan } from './waktu.js';
+import { SOLAT, SEMUA_SOLAT, ZON_RE, bulanMY, kunciBulan, bersihBulan, tiapDalamMinit, muatanAzan, namaBulan } from './waktu.js';
 
 const nowSec = () => Math.floor(Date.now() / 1000);
 export const KELOMPOK = 30;          // pelanggan setiap panggilan (had 50 subpermintaan, selebihnya untuk ambilan data)
@@ -21,7 +21,9 @@ export const BAJET_AMBIL = 6;        // ambilan data waktu solat setiap panggila
 const SIMPAN_LANGGAN_HARI = 120;     // pelanggan yang tidak disegarkan lebih lama dibuang (perkhidmatan tolak pun menamatkannya)
 const GAGAL_MAKS = 5;                // padam selepas 5 kegagalan berturut-turut
 const SEGAR_DATA_SAAT = 7 * 86400;
-const ULANG_TIADA_SAAT = 6 * 3600;   // fail bulan yang tiada dicuba semula selepas 6 jam
+const ULANG_TIADA_SAAT = 6 * 3600;   // fail bulan depan yang tiada dicuba semula selepas 6 jam
+const ULANG_KINI_SAAT = 30 * 60;     // fail bulan ini yang tiada dicuba semula selepas 30 minit (azan zon itu sedang terhenti)
+const JAM_MAKLUM = [8, 22];          // makluman "data tiada" hanya antara 8 pagi dan 10 malam waktu Malaysia
 const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } });
 const MAX_LANGGAN = 50000;
 // Had pendaftaran baharu sejam secara keseluruhan: langganan palsu dalam jumlah besar akan menghimpit penghantaran kepada pengguna sebenar
@@ -104,10 +106,10 @@ export class Langgan {
   }
 
   /* ---------- Data waktu solat ---------- */
-  async data(zon, tahun, bulan, bajet) {
+  async data(zon, tahun, bulan, bajet, ulang = ULANG_TIADA_SAAT) {
     const kunci = kunciBulan(zon, tahun, bulan), t = nowSec();
     const r = this.one('SELECT json, t FROM waktu WHERE kunci = ?', kunci);
-    const lama = !r || (r.json ? t - r.t > SEGAR_DATA_SAAT : t - r.t > ULANG_TIADA_SAAT);
+    const lama = !r || (r.json ? t - r.t > SEGAR_DATA_SAAT : t - r.t > ulang);
     if (lama && bajet.ambil > 0) {
       bajet.ambil--;
       try {
@@ -170,7 +172,8 @@ export class Langgan {
     for (let m = dari; m <= cur; m++) {
       const mula = m * 60, { tahun, bulan } = bulanMY(mula);
       for (const { zon: z } of zon) {
-        const d = await this.data(z, tahun, bulan, bajet);
+        const d = await this.data(z, tahun, bulan, bajet, ULANG_KINI_SAAT);
+        if (!d && m === cur) this.maklumTiada(z, tahun, bulan, mula);
         for (const s of tiapDalamMinit(d, mula)) {
           const kunci = `${z}|${s.k}|${s.t}`;
           if (this.one('SELECT 1 AS x FROM dihantar WHERE kunci = ?', kunci)) continue;
@@ -183,6 +186,16 @@ export class Langgan {
       }
     }
     if (cur !== terakhir) this.simpanTetapan('minit', cur);
+  }
+
+  /** Laman mengesahkan tiada fail bulan ini bagi zon itu (bukan gangguan rangkaian): maklumkan pelanggan sekali sebulan, supaya azan tidak senyap tanpa sebab. */
+  maklumTiada(zon, tahun, bulan, mula) {
+    const jam = new Date((mula + 8 * 3600) * 1000).getUTCHours(), kunci = `${zon}|tiada|${tahun}-${bulan}`;
+    if (jam < JAM_MAKLUM[0] || jam >= JAM_MAKLUM[1]) return;
+    const r = this.one('SELECT json FROM waktu WHERE kunci = ?', kunciBulan(zon, tahun, bulan));
+    if (!r || r.json || this.one('SELECT 1 AS x FROM dihantar WHERE kunci = ?', kunci)) return;
+    this.run('INSERT INTO dihantar (kunci, t) VALUES (?, ?)', kunci, mula + 31 * 86400);   // kekal sehingga bulan itu tamat (lihat kemas)
+    this.run('INSERT INTO kerja (zon, bit, k, nama, t, tamat) VALUES (?, ?, ?, ?, ?, ?)', zon, SEMUA_SOLAT, 'tiada', namaBulan(tahun, bulan), mula, mula + 6 * 3600);
   }
 
   /** Penyelenggaraan harian: buang rekod lama */
@@ -201,7 +214,7 @@ export class Langgan {
   async hantarKelompok(sekarang, bajet) {
     const t = Math.floor(sekarang / 1000);
     this.run('DELETE FROM kerja WHERE tamat < ?', t);
-    const kerja = this.one('SELECT * FROM kerja ORDER BY id LIMIT 1');
+    const kerja = this.one("SELECT * FROM kerja ORDER BY k = 'tiada', id LIMIT 1");   // azan sentiasa didahulukan daripada makluman
     if (!kerja) return 0;
     const baris = this.all('SELECT id, endpoint, p256dh, auth, gagal FROM langgan WHERE zon = ? AND (solat & ?) != 0 AND id > ? ORDER BY id LIMIT ?', kerja.zon, kerja.bit, kerja.kursor, KELOMPOK);
     if (!baris.length) { this.run('DELETE FROM kerja WHERE id = ?', kerja.id); return 0; }

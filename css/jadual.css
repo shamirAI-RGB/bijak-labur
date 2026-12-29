@@ -2,9 +2,8 @@
 :root {
   --jd0: #0b7a5c; --jd1: #2f62d1; --jd2: #b4581f; --jd3: #7a4bd0; --jd4: #b8326a; --jd5: #0d7fa0; --jd6: #8a6a00; --jd7: #4f6b2a;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --jd0: #4fcfa4; --jd1: #7ea6ff; --jd2: #f0a066; --jd3: #b597ff; --jd4: #f586b4; --jd5: #5ccbea; --jd6: #e3c45a; --jd7: #a7cf72; }
-}
+/* Auto sentiasa gelap (sinema.css) */
+:root:not([data-theme="light"]) { --jd0: #4fcfa4; --jd1: #7ea6ff; --jd2: #f0a066; --jd3: #b597ff; --jd4: #f586b4; --jd5: #5ccbea; --jd6: #e3c45a; --jd7: #a7cf72; }
 :root[data-theme="dark"] { --jd0: #4fcfa4; --jd1: #7ea6ff; --jd2: #f0a066; --jd3: #b597ff; --jd4: #f586b4; --jd5: #5ccbea; --jd6: #e3c45a; --jd7: #a7cf72; }
 
 .jd-head-acts { display: flex; gap: 8px; }

@@ -4,6 +4,8 @@
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { appPlay } from './play-palsu.mjs';
+import { ROOT, logMasuk } from './harness.mjs';
+import { appAsli, jejak, isiFail } from './capacitor-palsu.mjs';
 
 const K = 'Premium';
 
@@ -45,6 +47,34 @@ const tickerSatu = page => jawab(page, /data-api\.binance\.vision\/api\/v3\/tick
   const s = new URL(u).searchParams.get('symbol'); return { symbol: s, price: HARGA[s] || '1.00' };
 });
 
+/* Bayaran web: pelayan Premium tiruan dan kunci lesen ujian. g.jawab menentukan jawapan /claim: 'bayar', 'proses' atau 'belum'. */
+async function bayarWeb(page, jawab) {
+  const kunci = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const b64 = x => Buffer.from(x).toString('base64url'), g = { jawab, tuntut: 0, exp: Math.floor(Date.now() / 1000) + 30 * 86400 };
+  await logMasuk(page);
+  await page.route('**/js/premium.js', async r => {
+    const pub = await crypto.subtle.exportKey('jwk', kunci.publicKey);
+    const js = (await readFile(`${ROOT}/js/premium.js`, 'utf8')).replace(/x: '[^']+', y: '[^']+'/, `x: '${pub.x}', y: '${pub.y}'`);
+    await r.fulfill({ contentType: 'text/javascript', body: js });
+  });
+  await page.route('https://bijak-labur-premium.khanz-amir.workers.dev/**', async r => {
+    const q = r.request(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization' };
+    if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    let status = 200, d = { ok: true, licence: null };
+    if (new URL(q.url()).pathname === '/claim') {
+      g.tuntut++;
+      if (g.jawab === 'bayar') {
+        const isi = b64(JSON.stringify({ v: 2, p: 'lengkap', x: Math.floor(Date.now() / 1000) + 7 * 86400, e: g.exp, b: 'abc12345', u: 'uji-u1', d: q.postDataJSON().device }));
+        d = { licence: `${isi}.${b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kunci.privateKey, new TextEncoder().encode(isi)))}`, plan: 'lengkap', exp: g.exp };
+      } else { status = 402; d = { error: 'Pembayaran untuk bil ini belum diterima.', pending: g.jawab === 'proses' }; }
+    }
+    return r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(d) });
+  });
+  return g;
+}
+const bilSimpan = (umurHari = 0) => ({ bl_pendingBill: { code: 'abc12345', email: 'ali@contoh.my', at: Date.now() - umurHari * 864e5 } });
+const tarikhMs = sec => new Intl.DateTimeFormat('ms-MY', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(sec * 1000));
+
 const PF = [
   { type: 'crypto', sym: 'BTC', qty: 0.1, cost: 60000, cur: 'USD' },
   { type: 'stock', sym: 'MAYBANK', qty: 1000, cost: 9.5, cur: 'MYR', price: 10.2 }
@@ -60,7 +90,7 @@ function haulDijangka(iso) {
   // Enjin tarikh laman sendiri (js/hijri.js); ketepatannya diuji dalam kes-islam.mjs
   const h = d => { const x = Hijri.of(d); return { day: x.d, month: x.m, year: x.y }; };
   const [y, m, d] = iso.split('-').map(Number), mula = Date.UTC(y, m - 1, d, 4), h0 = h(new Date(mula));
-  for (let i = 1; i < 800; i++) {
+  for (let i = 1; i < 40000; i++) {
     const t = new Date(mula + i * 864e5), x = h(t);
     if (x.year > h0.year && x.month === h0.month && x.day === h0.day && t.getTime() >= Date.now() - 432e5) return { t, h: x };
   }
@@ -98,6 +128,20 @@ export default [
     const jadual = await page.$$eval('#proBanding table tr', rs => rs.map(r => [...r.children].map(c => c.textContent.replace(/\s+/g, ' ').trim())));
     pasti(JSON.stringify(jadual.slice(0, 3)) === JSON.stringify([['Ciri', 'Percuma', 'Premium'], ['Harga', 'RM0', 'RM15/30 hari'], ['Tanya AI Fiqh', '3 soalan bagi setiap akaun', '20 soalan sehari']]), 'Jadual: ' + JSON.stringify(jadual.slice(0, 3)));
     pasti(jadual.slice(3).every(r => r[1] === 'Ya' && r[2] === 'Ya'), 'Ciri lain patut percuma: ' + JSON.stringify(jadual));
+  } },
+
+  { kumpulan: K, nama: 'Premium: kaedah log masuk untuk tetamu sepadan dengan butang yang ada (web dan app)', premium: false, langkah: async (t, page) => {
+    const semak = async (jangka, butang) => {
+      await t.buka(`?${butang.length}#premium`);
+      await t.ada('#proGuestText', new RegExp(`^Log masuk atau daftar dengan ${jangka} untuk 3 soalan`));
+      // Kad tetamu tersembunyi dalam app selagi produk kedai belum dimuat, jadi dialog dibuka terus
+      await page.evaluate(() => Akaun.open()); await t.tunggu('dialog[open] .ak-list');
+      const b = await page.$$eval('.ak-list [data-ak], .ak-list [data-ak-pane]', l => l.map(x => x.dataset.ak || x.dataset.akPane));
+      pasti(b.join() === butang, `Butang log masuk: ${b}`);
+    };
+    await semak('Google atau e-mel', 'google,emel');
+    await appAsli(page);
+    await semak('e-mel', 'emel');
   } },
 
   /* ---------- App Android: langganan Google Play disahkan oleh pelayan ---------- */
@@ -195,6 +239,43 @@ export default [
     await page.fill('#akPw', 'Rahsia123'); await t.klik('#akGo');
     await t.ada('.toast', /Akaun anda telah dipadam/);
     pasti(g.dipadam === 1 && g.minta.includes('/akaun/padam'), 'Pelayan patut memadam akaun');
+  } },
+
+  /* ---------- Bayaran web (ToyyibPay) ---------- */
+  { kumpulan: K, nama: 'Bayaran web: bil tertangguh diaktifkan pada lawatan seterusnya dengan tarikh tamat 30 hari', premium: false, storan: bilSimpan(), langkah: async (t, page) => {
+    const g = await bayarWeb(page, 'bayar');
+    await t.buka('#premium');
+    await t.ada('.toast', new RegExp('Pelan Premium aktif hingga ' + rx(tarikhMs(g.exp))));
+    pasti(g.tuntut === 1, 'Patut dituntut sekali, bukan ' + g.tuntut);
+    pasti(await page.evaluate(() => localStorage.getItem('bl_pendingBill') === 'null'), 'Rekod bil patut dibuang');
+  } },
+  { kumpulan: K, nama: 'Bayaran web: status 2 dinyatakan sedang diproses, jangan bayar semula, kemudian Semak semula berjaya', premium: false, storan: bilSimpan(), langkah: async (t, page) => {
+    const g = await bayarWeb(page, 'belum');
+    await t.buka('?bill=abc12345&status=2#premium');
+    await t.ada('.toast', /masih diproses\. Jangan bayar semula/);
+    await t.ada('#proStatus', /Pembayaran sedang diproses.*Jangan bayar semula/);
+    pasti(g.tuntut === 1, 'Tidak patut disemak dua kali: ' + g.tuntut);
+    await t.klik('[data-bil-semula]');
+    await t.ada('.toast', /jangan bayar semula/);
+    g.jawab = 'bayar';
+    await t.klik('[data-bil-semula]');
+    await t.ada('#proStatus', /Pelan Premium aktif/);
+  } },
+  { kumpulan: K, nama: 'Bayaran web: bil belum dibayar disemak sekali secara senyap', premium: false, storan: bilSimpan(), langkah: async (t, page) => {
+    const g = await bayarWeb(page, 'belum');
+    await t.buka('#premium');
+    await page.waitForFunction(() => Akaun.active);
+    await t.rehat(1500);
+    pasti(g.tuntut === 1, 'Patut disemak sekali: ' + g.tuntut);
+    pasti(!(await page.$('.toast')) && !(await page.$('[data-bil-semula]')), 'Bil belum dibayar patut senyap');
+  } },
+  { kumpulan: K, nama: 'Bayaran web: bil berumur lebih 7 hari tidak disemak dan dibuang', premium: false, storan: bilSimpan(8), langkah: async (t, page) => {
+    const g = await bayarWeb(page, 'bayar');
+    await t.buka('#premium');
+    await page.waitForFunction(() => Akaun.active);
+    await t.rehat(800);
+    pasti(g.tuntut === 0, 'Bil lama tidak patut disemak');
+    pasti(await page.evaluate(() => localStorage.getItem('bl_pendingBill') === 'null'), 'Rekod lama patut dibuang');
   } },
 
   /* ---------- 1. Portfolio ---------- */
@@ -670,6 +751,35 @@ export default [
     await t.ada('#cvPreview .cv-meta', /3 November 2026/);
     pasti(!!(await page.$('#cvPreview img.cv-logo')), 'Logo patut kekal selepas muat semula');
   } },
+
+  { kumpulan: K, nama: 'App Android: muka depan menjadi PDF A4 dan CSV jurnal disimpan, tanpa cetak atau muat turun pelayar',
+    storan: { bl_t_mukadepan: { cvUni: 'Universiti Teknologi MARA', cvFac: 'Fakulti Perakaunan', cvCode: 'FIN310', cvCourse: 'Pengurusan Pelaburan', cvTitle: 'Analisis Portfolio Patuh Syariah bagi Pelabur Muda di Malaysia', cvStudents: 'Nur Aisyah binti Ahmad, 2023123456\nMuhammad Danish Hakimi bin Abdul Rahman Shah, 2023654321', cvLect: 'Dr. Rahman', cvDate: '2026-11-03' },
+      bl_coverLogo: JSON.stringify(`data:image/png;base64,${PNG.toString('base64')}`), bl_journal: [{ date: '2026-01-05', sym: 'MAYBANK', side: 'long', qty: 1000, inP: 9.5, outP: 10, fee: 20, note: 'Ikut pelan' }] }, langkah: async (t, page) => {
+      await appAsli(page);
+      await alat(t, page, 'mukadepan');
+      await t.ada('#cvPrint', /^Simpan PDF$/);
+      await tekan(page, '#cvPrint');
+      await toastAda(t, /^Disimpan dalam telefon: Documents\/Ar-Rushd\/muka-depan-tugasan-\d{8}-\d{6}\.pdf\. Buka PDF itu untuk mencetak\.$/);
+      const pdf = (await isiFail(page, /^DOCUMENTS.*\.pdf$/)).data, s = pdf.toString('latin1');
+      pasti(/^%PDF-1\.4\n[\s\S]*\/MediaBox \[0 0 595 842\][\s\S]*\/Width 1654 \/Height 2339[\s\S]*%%EOF\n$/.test(s), 'PDF A4 menegak');
+      const mula = s.indexOf('stream\n', s.indexOf('/DCTDecode')) + 7, jpg = pdf.subarray(mula, mula + +s.match(/\/DCTDecode \/Length (\d+)/)[1]);
+      if (process.env.UJI_MUKADEPAN) (await import('node:fs')).writeFileSync(process.env.UJI_MUKADEPAN, jpg);
+      // Kandungan dilukis: ada dakwat pada bahagian atas (universiti), tengah (jadual) dan bawah (pensyarah, tarikh); tepi kekal putih
+      const dakwat = await page.evaluate(async b => {
+        const i = new Image(); i.src = 'data:image/jpeg;base64,' + b; await i.decode();
+        const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0);
+        const d = (X, Y, W, H) => { const p = x.getImageData(X, Y, W, H).data; let n = 0; for (let k = 0; k < p.length; k += 4) if (p[k] < 128) n++; return n > 200; };
+        return [d(170, 190, 1314, 300), d(170, 800, 1314, 600), d(170, 1800, 1314, 380), d(0, 0, 150, 2339), d(1504, 0, 150, 2339), d(0, 2250, 1654, 89)];
+      }, jpg.toString('base64'));
+      pasti(dakwat.join() === 'true,true,true,false,false,false', 'Susunan muka depan: ' + dakwat);
+      const cetak = await jejak(page);
+      await muatSemula(t, page); await alat(t, page, 'jurnal');
+      await tekan(page, '#jnCsv');
+      await toastAda(t, /^Disimpan dalam telefon: Documents\/Ar-Rushd\/jurnal-dagangan-\d{8}-\d{6}\.csv\.$/);
+      pasti(/^\ufeffTarikh,Simbol.*\n"2026-01-05","MAYBANK",long,1000,9\.5,10,20,480\.00,"Ikut pelan"$/.test((await isiFail(page, /^DOCUMENTS.*\.csv$/)).data.toString('utf8')), 'Kandungan CSV');
+      const A = await jejak(page);
+      pasti(A.turun + A.cetak + cetak.turun + cetak.cetak === 0 && !(await kelas(page, 'body', 'printing')), 'Muat turun atau cetakan pelayar digunakan');
+    } },
 
   { kumpulan: K, nama: 'Muka depan: storan lama dengan nilai input fail tidak merosakkan alat', storan: { bl_t_mukadepan: { cvUni: 'Universiti Malaya', cvTitle: 'Tugasan 2', cvLogo: 'C:\\fakepath\\logo.png' } }, langkah: async (t, page) => {
     await alat(t, page, 'mukadepan');

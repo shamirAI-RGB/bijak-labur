@@ -14,7 +14,7 @@
  *   POST /telegram         webhook kemas kini
  * Cron: semak kesihatan setiap 15 minit (amaran Telegram apabila rosak/pulih), laporan harian jam 08:00 Malaysia.
  */
-import { jawab, semakKesihatan, laporan, penyediaAgen, BANTUAN } from './agen.js';
+import { jawab, arahanPantas, semakKesihatan, laporan, penyediaAgen, BANTUAN } from './agen.js';
 import { hantar, menaip, pasangWebhook, statusBot, webhookSecret, samaRahsia } from './telegram.js';
 export { AKTIF_SAAT } from './pusat.js';
 
@@ -60,6 +60,7 @@ export function peranti(ua = '', asal = '') {
 }
 
 /* ---------- Telegram ---------- */
+const HAD_PANTAS = 22000;
 async function chatPemilik(env, stub) {
   if (env.TELEGRAM_CHAT_ID) return String(env.TELEGRAM_CHAT_ID);
   const t = await (await stub.fetch('https://pusat/tetapan')).json();
@@ -88,9 +89,21 @@ export async function prosesTelegram(env, upd) {
     if (/^\/(start|mula)/.test(msg.text)) await hantar(env, chat, 'Bot ini khas untuk pemilik Ar-Rushd. Pemilik: hantar /mula <kunci pemilik> untuk berpasangan.');
     return;
   }
-  await menaip(env, chat);
-  const { jawapan } = await jawab(env, stub, msg.text, 'telegram');
-  await hantar(env, chat, jawapan);
+  // Arahan pantas dijawab di sini (had 22 saat, kerana waitUntil dibatalkan selepas 30 saat). Teks bebas untuk agen AI boleh
+  // mengambil beberapa minit, jadi ia beratur dalam Durable Object dan dijawab oleh alarm (lihat pusat.js).
+  const kerja = (async () => {
+    const pantas = await arahanPantas(env, stub, msg.text);
+    if (pantas !== null) return pantas;
+    if (!msg.text.trim() || !penyediaAgen(env)) return (await jawab(env, stub, msg.text, 'telegram')).jawapan;
+    const d = await (await stub.fetch('https://pusat/tugas', { method: 'POST', body: JSON.stringify({ chat, teks: msg.text }) })).json();
+    return d.ok ? '' : 'Arahan ini tidak dapat diterima sekarang kerana terlalu banyak arahan sedang beratur atau storan bermasalah. Cuba lagi sebentar.';
+  })().catch(e => { console.log('telegram kerja', String(e && e.message || e).slice(0, 200)); return `Arahan ini gagal: ${String(e && e.message || 'ralat pelayan').slice(0, 160)}. Cuba lagi sebentar.`; });
+  let pemasa;
+  const lambat = new Promise(ok => { pemasa = setTimeout(ok, HAD_PANTAS, 'Perkhidmatan yang disemak terlalu lambat menjawab. Cuba lagi sebentar.'); });
+  menaip(env, chat);
+  const jawapan = await Promise.race([kerja, lambat]);
+  clearTimeout(pemasa);
+  if (jawapan) await hantar(env, chat, jawapan);
 }
 
 /* ---------- Cron ---------- */
@@ -137,7 +150,7 @@ export default {
         if (!env.TELEGRAM_BOT_TOKEN) return json({ error: 'Telegram belum diaktifkan.' }, 503);
         if (!(await samaRahsia(req.headers.get('x-telegram-bot-api-secret-token'), await webhookSecret(env)))) return json({ error: 'Tidak dibenarkan.' }, 401);
         const upd = await badan(req, 100000); if (!upd) return json({ ok: true });
-        // Jawab Telegram serta-merta; agen berjalan di latar (Telegram menghantar semula jika webhook lambat)
+        // Jawab Telegram serta-merta; arahan pantas berjalan di latar dan agen AI dalam alarm Durable Object (Telegram menghantar semula jika webhook lambat)
         const kerja = prosesTelegram(env, upd).catch(e => console.log('telegram ralat', e && e.stack || e));
         if (ctx && ctx.waitUntil) ctx.waitUntil(kerja); else await kerja;
         return json({ ok: true });

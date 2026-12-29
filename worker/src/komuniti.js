@@ -92,7 +92,7 @@ export class Komuniti {
     try {
       const fn = OPS[b.op];
       if (!fn) throw new Http(404, 'Tidak dijumpai');
-      if (!b.admin) {
+      if (!b.admin && !(b.op === 'padamSaya' && b.akaunDipadam)) {
         this.profil(b.uid, b.nama);
         if (this.one('SELECT sekat FROM profil WHERE uid = ?', b.uid).sekat) throw new Http(403, 'Akaun anda telah disekat daripada Komuniti kerana melanggar garis panduan.');
       }
@@ -404,6 +404,8 @@ const OPS = {
 
   // Padam semua data Komuniti akaun ini
   padamSaya(uid) {
+    const nama = this.namaOf(uid);
+    this.run("DELETE FROM notif WHERE jenis = 'rakan' AND teks IN (?, ?)", `${nama} mahu menjadi rakan anda.`, `${nama} menerima permintaan rakan anda.`);
     for (const r of this.all('SELECT id FROM hantaran WHERE uid = ?', uid)) hapusHantaran(this, r.id);
     for (const q of ['DELETE FROM lokasi WHERE uid = ?', 'DELETE FROM rakan WHERE a = ?1 OR b = ?1', 'DELETE FROM blok WHERE a = ?1 OR b = ?1',
       'DELETE FROM mesej WHERE a = ?1 OR b = ?1', 'DELETE FROM minat WHERE uid = ?', 'DELETE FROM notif WHERE uid = ?1 OR rujuk = ?1',
@@ -435,6 +437,7 @@ function hapusHantaran(k, id) {
   k.run('DELETE FROM hantaran WHERE id = ?', id);
   k.run('DELETE FROM minat WHERE hid = ?', id);
   k.run('DELETE FROM lapor WHERE sasaran = ?', `h${id}`);
+  k.run("DELETE FROM notif WHERE jenis = 'acara' AND rujuk = ?", `h${id}`);
 }
 
 const ADMIN = new Set(['adminLapor', 'adminPadam', 'adminPulih', 'adminSekat']);
@@ -456,7 +459,7 @@ async function pemilik(req, env) {
 // Dipanggil apabila akaun dipadam (akaun.js)
 export async function padamKomuniti(env, uid) {
   if (!env.KOMUNITI) return;
-  const r = await stub(env).fetch('https://komuniti/', { method: 'POST', body: JSON.stringify({ op: 'padamSaya', uid, nama: '', data: {} }) });
+  const r = await stub(env).fetch('https://komuniti/', { method: 'POST', body: JSON.stringify({ op: 'padamSaya', akaunDipadam: true, uid, nama: '', data: {} }) });
   if (!r.ok) console.log('Padam akaun: Komuniti', r.status);
 }
 

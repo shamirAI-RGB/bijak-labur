@@ -62,7 +62,11 @@
     if (cs.length) {
       try {
         const q = encodeURIComponent(JSON.stringify(cs.map(s => s + 'USDT')));
-        (await (await fetch(`${REST}/ticker/price?symbols=${q}`)).json()).forEach(t => prices[t.symbol.replace(/USDT$/, '')] = +t.price);
+        let d = await (await fetch(`${REST}/ticker/price?symbols=${q}`)).json();
+      // Satu simbol yang tidak dikenali menolak seluruh permintaan: ambil satu demi satu
+      if (!Array.isArray(d)) d = await Promise.all(cs.map(s => fetch(`${REST}/ticker/price?symbol=${encodeURIComponent(s)}USDT`).then(r => r.json()).catch(() => ({}))));
+      d.forEach(t => { if (t.symbol) prices[t.symbol.replace(/USDT$/, '')] = +t.price; });
+      if (cs.includes('USDT')) prices.USDT = 1;
       } catch {}
     }
     await FX.get();
@@ -214,7 +218,7 @@
       await refreshPrices();
       const fx = FX.rate.v; let st = 0, cr = 0;
       hold.forEach(h => { const v = valueOf(h, fx).now || 0; if (h.type === 'crypto') cr += v; else st += v; });
-      $('#zkStock').value = st.toFixed(2); $('#zkCrypto').value = cr.toFixed(2); calcZakat();
+      if (hold.some(h => valueOf(h, fx).now == null)) toast('Harga sesetengah aset tidak dapat dimuatkan. Semak nilainya sendiri.', 5000); $('#zkStock').value = st.toFixed(2); $('#zkCrypto').value = cr.toFixed(2); calcZakat();
     });
     calcZakat();
   });

@@ -27,12 +27,14 @@
     const start = noon(iso), h0 = hijri(start), today = Date.now() - DAY / 2;
     for (let k = 1; k < 200; k++) {
       const approx = start.getTime() + Math.round(k * 354.367) * DAY;
-      let hit = null;
+      let hit = null, ganti = null;
       for (const off of [0, -1, 1, -2, 2, -3, 3]) {
         const d = new Date(approx + off * DAY), h = hijri(d);
-        if (h.m === h0.m && h.y === h0.y + k && (h.d === h0.d || (h0.d === 30 && h.d === 29))) { hit = d; break; }
+        if (h.m !== h0.m || h.y !== h0.y + k) continue;
+        if (h.d === h0.d) { hit = d; break; }
+        if (h0.d === 30 && h.d === 29) ganti = d;   // bulan 29 hari sahaja
       }
-      const d = hit || new Date(approx);
+      const d = hit || ganti || new Date(approx);
       if (d.getTime() >= today) return d;
     }
     return null;
@@ -48,12 +50,12 @@
       $('#syTable').innerHTML = `<p class="muted pf-empty">Portfolio anda masih kosong. <button type="button" class="link-btn" data-sy-pf>Tambah pegangan dalam Portfolio</button> dahulu.</p>`;
       paintHaul(0); return;
     }
-    let tot = 0, ok = 0, purify = 0;
+    let tot = 0, ok = 0, purify = 0; const dikira = new Set();
     const rows = hold.map(h => {
       const k = keyOf(h), m = meta[k] || {}, st = statusOf(h), v = valueOf(h, fx).now || 0;
       tot += v; if (st === 'patuh') ok += v;
       const nisbah = m.nisbah != null && m.nisbah !== '' ? +m.nisbah : st === 'patuh' ? 0 : 100;
-      const bersih = (+m.div || 0) * Math.min(Math.max(nisbah, 0), 100) / 100; purify += bersih;
+      const bersih = (+m.div || 0) * Math.min(Math.max(nisbah, 0), 100) / 100; if (!dikira.has(k)) { dikira.add(k); purify += bersih; }
       if (partial) { const o = $$('[data-sy-out]', root.parentNode).find(x => x.dataset.syOut === k); if (o) o.textContent = fmtRM(bersih); return ''; }
       const stCell = h.type === 'crypto'
         ? `<span class="sy sy-${st}">${LABEL[st]}</span><span class="muted small"> senarai MPS SC</span>`
@@ -75,6 +77,8 @@
     if (partial) return;
     $('#syTable').innerHTML = rows;
     $('#syWarn').innerHTML = bad.length ? `<p class="small"><b>Perlu perhatian:</b> ${bad.map(h => `${esc(h.sym)} (${LABEL[statusOf(h)].toLowerCase()})`).join(', ')}.</p>` : '<p class="small">Semua pegangan anda berstatus patuh Syariah mengikut maklumat yang ada.</p>';
+    const tanpa = hold.filter(h => valueOf(h, fx).now == null);
+    if (tanpa.length) $('#syWarn').insertAdjacentHTML('afterbegin', `<p class="small down">Harga tidak dapat diambil bagi ${tanpa.map(h => esc(h.sym)).join(', ')}. Jumlah dan anggaran zakat tidak lengkap.</p>`);
     paintHaul(tot);
   }
 
@@ -82,7 +86,7 @@
     const el = $('#syHaul'); if (!el) return;
     const d = nextHaul(cfg.haul);
     if (!d) { el.innerHTML = '<p class="muted small">Pilih tarikh mula haul (tarikh harta anda mula mencapai nisab, atau tarikh zakat tahunan anda).</p>'; return; }
-    const left = Math.ceil((d.getTime() - Date.now()) / DAY);
+    const hariMY = t => Math.floor((t + 288e5) / DAY), left = hariMY(d.getTime()) - hariMY(Date.now());
     el.innerHTML = `<div class="zk-due"><span>Haul seterusnya</span><b>${hStr(hijri(d))}</b></div>
       <p class="small">${gFmt.format(d)}, ${left <= 0 ? 'hari ini' : `${left} hari lagi`}. Anggaran zakat 2.5% atas nilai portfolio semasa: <b class="num">${fmtRM(tot * 0.025)}</b>, jika harta anda mencapai nisab.</p>
       <button type="button" class="btn sm ghost" data-sy-zakat>Kira dengan nisab dalam Zakat pelaburan</button>`;
@@ -95,7 +99,8 @@
     const id = 7300001;
     LN.cancel({ notifications: [{ id }] }).catch(() => {}).then(() => {
       if (!cfg.ingatHaul || at.getTime() < Date.now()) return;
-      LN.schedule({ notifications: [{ id, title: 'Haul zakat pelaburan minggu depan', body: `Haul anda jatuh pada ${hStr(hijri(d))} (${gFmt.format(d)}). Semak nilai portfolio dan nisab dalam Ar-Rushd.`, schedule: { at } }] }).catch(() => {});
+      // Tarikh sahaja penting: tanpa penggera tepat, plugin tidak membuka tetapan "Penggera & peringatan"
+      LN.schedule({ notifications: [{ id, title: 'Haul zakat pelaburan minggu depan', body: `Haul anda jatuh pada ${hStr(hijri(d))} (${gFmt.format(d)}). Semak nilai portfolio dan nisab dalam Ar-Rushd.`, schedule: { at }, isExactNotification: false }] }).catch(() => {});
     });
   }
   function remind() {

@@ -41,7 +41,7 @@ select { text-overflow: ellipsis; }
 :root[dir="rtl"] .nt-wa-btn small, :root[dir="rtl"] .q-chg, :root[dir="rtl"] .q-price { direction: ltr; unicode-bidi: isolate; }
 
 /* Kontras teks (WCAG AA 4.5:1) dalam tema Putih: hijau naik, jingga amaran dan emas pada latar kertas */
-:root[data-theme="light"] { --up: #0a6e4a; --warn: #94590a; --gold: #8a5f12; }
+:root[data-theme="light"] { --up: #0a6e4a; --down: #b3261e; --warn: #94590a; --gold: #8a5f12; }
 .chip .done-n { opacity: 1; color: var(--muted); }
 /* Avatar Komuniti: huruf putih jelas pada setiap warna pilihan (jingga dan kuning terlalu cerah) */
 .km-av, .km-pin { background: color-mix(in srgb, var(--c) 75%, #000); }
