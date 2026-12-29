@@ -25,28 +25,49 @@ concurrency:
   group: fiqh-${{ github.ref }}
   cancel-in-progress: false
 
+# deploy: hanya di main, dengan rahsia. uji: PR dan cawangan lain, langkah ujian dan pembinaan yang sama tanpa rahsia
+# (dikongsi melalui sauh YAML: &nama ditakrifkan dalam deploy, *nama digunakan semula dalam uji).
 jobs:
+  # Hanya di main. Persekitaran "produksi" mesti dihadkan kepada main oleh pemilik (Settings > Environments), supaya rahsia
+  # di dalamnya tidak dapat dibaca oleh cawangan atau PR walaupun fail aliran kerja ini diubah di situ.
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: produksi
     env:
       HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
       HAS_GEMINI: ${{ secrets.GEMINI_API_KEY != '' }}
       HAS_DEEPSEEK: ${{ secrets.DEEPSEEK_API_KEY != '' }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     defaults:
       run:
         working-directory: worker-fiqh
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - &kod
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Kod lama tidak boleh menimpa kod baharu (cth. larian lama yang dijalankan semula): larian ini berhenti di sini jika
+      # main sudah berubah bagi pelayan ini. PR yang di-merge semasa larian ini berjalan menunggu giliran dan dipasang selepasnya.
+      - name: Semak versi terbaharu di main
+        working-directory: .
+        run: |
+          git fetch --quiet --depth=1 origin main
+          kod=0; git diff --quiet HEAD FETCH_HEAD -- worker-fiqh js/fiqh-data.js .github/workflows/fiqh.yml || kod=$?
+          case "$kod" in
+            0) ;;
+            1) echo "::error::main sudah mempunyai versi lebih baharu bagi pelayan ini. Larian ini tidak memasang apa-apa; semak larian terbaharu di main."; exit 1 ;;
+            *) echo "::error::Versi terbaharu di main tidak dapat disemak"; exit 1 ;;
+          esac
+      - &node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - run: npm ci
-      - name: Uji
+      - &pakej
+        run: npm ci
+      - &ujian
+        name: Uji
         run: node test.mjs
       # Teks kitab Shamela yang telah dimuat turun disimpan antara larian, supaya setiap halaman hanya diambil sekali
-      - name: Cache teks kitab
+      - &cache
+        name: Cache teks kitab
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: worker-fiqh/.cache
@@ -55,7 +76,8 @@ jobs:
       # Fatwa, irsyad dan soal jawab hukum daripada laman web Jabatan Mufti setiap negeri dan portal e-SMAF (artikel baharu
       # sahaja; yang lama disimpan dalam cache yang sama). Larian harian dan manual diberi masa lebih panjang; larian
       # selepas perubahan kod hanya menyemak artikel terbaharu. Laman yang tidak dapat dicapai disenaraikan dalam ringkasan.
-      - name: Muat fatwa laman Mufti
+      - &mufti
+        name: Muat fatwa laman Mufti
         timeout-minutes: 32
         continue-on-error: true
         env:
@@ -63,14 +85,16 @@ jobs:
         run: node scripts/muat-mufti.mjs
       # Penghalang ID kitab: tajuk dan pengarang setiap kitab dibandingkan dengan halaman kitab di Shamela. PR gagal jika mana-mana ID
       # salah atau belum pernah disahkan; pada larian lain Shamela yang tidak dapat dicapai hanya amaran (kitab itu dilangkau).
-      - name: Sahkan ID kitab (tajuk dan pengarang di Shamela)
+      - &sah_kitab
+        name: Sahkan ID kitab (tajuk dan pengarang di Shamela)
         timeout-minutes: 15
         env:
           SAH_KETAT: ${{ github.event_name == 'pull_request' && '1' || '0' }}
         run: node scripts/sah-kitab.mjs
       # Rujukan: muat turun 4 PDF rasmi moden dan teks kitab muktabar (Shamela), ambil teks setiap muka surat dan bina
       # indeks carian ke worker-fiqh/aset (tidak disimpan dalam repo). Dokumen yang gagal dimuat turun dilangkau.
-      - name: Muat turun dan indeks rujukan
+      - &indeks
+        name: Muat turun dan indeks rujukan
         id: rujukan
         timeout-minutes: 65
         continue-on-error: true
@@ -80,32 +104,38 @@ jobs:
           RUJUKAN_MINIT: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '50' || '24' }}
         run: node scripts/muat-rujukan.mjs
       # Tanpa penghalang ini, pembinaan yang terhenti separuh jalan akan memasang Tanya AI tanpa rujukan
-      - name: Pastikan indeks rujukan siap dibina
+      - &indeks_siap
+        name: Pastikan indeks rujukan siap dibina
         run: |
           if [ "${{ steps.rujukan.outcome }}" != "success" ] || [ ! -s aset/rujukan/meta.json ]; then echo "::error::Indeks rujukan tidak siap dibina; pemasangan dihentikan supaya pelayan sedia ada kekal"; exit 1; fi
           echo "Indeks rujukan: $(find aset -type f | wc -l) fail"
       # Bank soalan: soal jawab dan fatwa Jabatan Mufti yang dibaca terus tanpa AI, dengan muka surat kitab yang dipetik
-      - name: Bina bank soalan
+      - &bank
+        name: Bina bank soalan
         timeout-minutes: 10
         run: node scripts/muat-bank.mjs
       # Edisi cetakan kitab: padankan halaman Shamela dengan muka surat PDF bergambar (archive.org) melalui OCR,
       # supaya Tanya AI boleh memberi muka surat PDF, penerbit dan edisi. Kitab tanpa padanan dilangkau.
-      - name: Pasang OCR (poppler, tesseract Arab)
+      - &ocr
+        name: Pasang OCR (poppler, tesseract Arab)
         continue-on-error: true
         run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils tesseract-ocr tesseract-ocr-ara > /dev/null
       # Gambar satu muka surat bagi setiap dokumen rasmi moden, supaya Tanya AI memaparkan muka surat yang dipetik sahaja
-      - name: Gambar muka surat dokumen moden
+      - &gambar
+        name: Gambar muka surat dokumen moden
         timeout-minutes: 15
         continue-on-error: true
         run: node scripts/gambar-pdf.mjs
-      - name: Padankan PDF cetakan kitab
+      - &padan
+        name: Padankan PDF cetakan kitab
         timeout-minutes: 85
         continue-on-error: true
         env:
           PADAN_MINIT: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '75' || '24' }}
         run: node scripts/padan-pdf.mjs
       # Bagi setiap kitab dan mazhab: halaman dengan teks, dengan pautan PDF dan dengan gambar cetakan yang disahkan
-      - name: Laporan liputan kitab
+      - &liputan
+        name: Laporan liputan kitab
         continue-on-error: true
         run: node scripts/liputan-kitab.mjs
       # Semak kunci Gemini dan uji setiap model dengan permintaan Tanya AI sebenar (tanpa mendedahkan kunci)
@@ -137,6 +167,9 @@ jobs:
       - name: Semak Workers AI (FLUX)
         if: env.HAS_CF == 'true'
         continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/ai/run/@cf/black-forest-labs/flux-1-schnell" \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'content-type: application/json' \
@@ -145,11 +178,17 @@ jobs:
       # Cuba dengan domain fiqh.siswacap.my dahulu. Jika gagal, pasang ke alamat workers.dev sahaja.
       - name: Pasang ke Cloudflare (domain fiqh.siswacap.my)
         id: domain
-        if: github.ref == 'refs/heads/main' && env.HAS_CF == 'true'
+        if: env.HAS_CF == 'true'
         continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@3 deploy
       - name: Pasang ke Cloudflare (workers.dev sahaja)
         if: steps.domain.outcome == 'failure'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           sed -i '/^routes = /d' wrangler.toml
           npx --yes wrangler@3 deploy
@@ -157,24 +196,30 @@ jobs:
       # Tanya AI memilih Claude jika ada, kemudian model percuma OpenRouter dan DeepSeek (dimuat naik dalam langkah penyedia AI
       # di bawah), dan Gemini hanya jika kedua-dua kunci itu tiada.
       - name: Rahsia ANTHROPIC_API_KEY
-        if: github.ref == 'refs/heads/main' && env.HAS_CF == 'true'
+        if: env.HAS_CF == 'true'
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           if [ -n "$ANTHROPIC_API_KEY" ]; then printf '%s' "$ANTHROPIC_API_KEY" | npx --yes wrangler@3 secret put ANTHROPIC_API_KEY; fi
       # Pilihan percuma: kunci Gemini (Google AI Studio). Digunakan oleh ciri AI lain, dan oleh Tanya AI hanya jika tiada kunci
       # Claude, OpenRouter atau DeepSeek.
       - name: Rahsia GEMINI_API_KEY
-        if: github.ref == 'refs/heads/main' && env.HAS_CF == 'true'
+        if: env.HAS_CF == 'true'
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           if [ -n "$GEMINI_API_KEY" ]; then printf '%s' "$GEMINI_API_KEY" | npx --yes wrangler@3 secret put GEMINI_API_KEY; fi
       # Penghala AI (gaya 9Router): setiap kunci penyedia sandaran dimuat naik hanya jika ditetapkan dalam GitHub Secrets.
       # AI_COMBO (susunan, cth. "groq,cerebras") juga pilihan. Model boleh ditukar melalui <ID>_MODEL dalam [vars] wrangler.toml.
       - name: Rahsia penyedia AI sandaran
-        if: github.ref == 'refs/heads/main' && env.HAS_CF == 'true'
+        if: env.HAS_CF == 'true'
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -210,8 +255,11 @@ jobs:
           done
       # Uji pelayan sebenar (selepas dipasang di main; pada PR, uji versi yang sedang berjalan): Studio Gambar, Buku Nota, Kerjaya
       - name: Uji pelayan sebenar
-        if: env.HAS_CF == 'true' && (github.ref != 'refs/heads/main' || steps.domain.outcome == 'success')
+        if: env.HAS_CF == 'true' && steps.domain.outcome == 'success'
         continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           sleep 15
           # Log pelayan (wrangler tail) semasa ujian, untuk melihat punca ralat sebenar (240 s: log permintaan hanya dihantar selepas jawapan siap, dan Tanya AI boleh mengambil masa 1 hingga 2 minit)
@@ -233,7 +281,6 @@ jobs:
           jq -r 'select(.logs) | .logs[] | .message | map(tostring) | join(" ")' tail.log 2>/dev/null | grep -v '^$' | head -40 || true
           jq -r 'select(.exceptions) | .exceptions[] | "PENGECUALIAN: \(.name): \(.message)"' tail.log 2>/dev/null | head -10 || true
       - name: Ringkasan
-        if: github.ref == 'refs/heads/main'
         env:
           HAS_AI: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.OPENROUTER_API_KEY != '' || secrets.DEEPSEEK_API_KEY != '' || secrets.GEMINI_API_KEY != '' }}
         run: |
@@ -247,3 +294,26 @@ jobs:
           else
             echo "Domain fiqh.siswacap.my belum boleh digunakan. Pelayan dipasang di alamat workers.dev; lihat log di atas untuk URL." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  # PR dan cawangan selain main: tiada rahsia. Kunci model dan pelayan sebenar hanya diuji di main (dalam deploy).
+  uji:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker-fiqh
+    steps:
+      - *kod
+      - *node
+      - *pakej
+      - *ujian
+      - *cache
+      - *mufti
+      - *sah_kitab
+      - *indeks
+      - *indeks_siap
+      - *bank
+      - *ocr
+      - *gambar
+      - *padan
+      - *liputan

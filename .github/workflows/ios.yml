@@ -17,26 +17,34 @@ on:
 permissions:
   contents: read
 
+# Langkah yang sama dikongsi oleh kedua-dua kerja melalui sauh YAML (&nama ditakrifkan, *nama digunakan semula)
 jobs:
+  # PR dan cawangan selain main: semakan binaan sahaja, tanpa sebarang rahsia
   build:
+    if: github.ref != 'refs/heads/main'
     # macOS 26: Apple menolak muat naik yang tidak dibina dengan SDK iOS 26 (Xcode 26) sejak 28 April 2026.
     # Intel: kumpulan mesin arm64 kerap penuh, dan binaan dibatalkan sebelum bermula.
     runs-on: macos-26-intel
-    env:
-      HAS_ASC: ${{ secrets.APPSTORE_API_KEY_ID != '' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - &kod
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - name: Muat turun data waktu solat sandaran
+      - &pakej
+        run: npm ci
+      - &solat
+        name: Muat turun data waktu solat sandaran
         run: npm run solat-data || echo "Data sandaran dilangkau"
-      - run: npm run build
-      - run: npx cap sync ios
+      - &laman
+        run: npm run build
+      - &cap
+        run: npx cap sync ios
 
-      - name: Bina untuk simulator (semakan, tanpa tandatangan)
+      - &simulator
+        name: Bina untuk simulator (semakan, tanpa tandatangan)
         working-directory: ios/App
         run: |
           # pipefail: tanpa ini, kegagalan xcodebuild disembunyikan oleh "| tail"
@@ -45,8 +53,25 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | tail -n 30
 
+  # Hanya di main. Persekitaran "produksi" mesti dihadkan kepada main oleh pemilik (Settings > Environments), supaya rahsia
+  # di dalamnya tidak dapat dibaca oleh cawangan atau PR walaupun fail aliran kerja ini diubah di situ.
+  keluaran:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26-intel
+    environment: produksi
+    env:
+      HAS_ASC: ${{ secrets.APPSTORE_API_KEY_ID != '' }}
+    steps:
+      - *kod
+      - *node
+      - *pakej
+      - *solat
+      - *laman
+      - *cap
+      - *simulator
+
       - name: Arkib, tandatangan dan muat naik ke App Store Connect
-        if: github.ref == 'refs/heads/main' && env.HAS_ASC == 'true'
+        if: env.HAS_ASC == 'true'
         env:
           ASC_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}

@@ -13,16 +13,20 @@ on:
 permissions:
   contents: read
 
+# Satu larian bagi setiap cawangan pada satu masa. Pemasangan yang sedang berjalan tidak dibatalkan; larian baharu menunggu
+# gilirannya, dan jika beberapa PR di-merge serentak, hanya larian terbaharu yang kekal menunggu.
+concurrency:
+  group: pelayan-pusat-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  deploy:
+  # Berjalan pada PR dan main, tanpa sebarang rahsia
+  uji:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: worker-pusat
-    env:
-      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -33,21 +37,66 @@ jobs:
       - run: npm ci
       - name: Uji
         run: node test.mjs
+
+  # Hanya di main. Persekitaran "produksi" mesti dihadkan kepada main oleh pemilik (Settings > Environments), supaya rahsia
+  # di dalamnya tidak dapat dibaca oleh cawangan atau PR walaupun fail aliran kerja ini diubah di situ.
+  deploy:
+    needs: uji
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: produksi
+    defaults:
+      run:
+        working-directory: worker-pusat
+    env:
+      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Kod lama tidak boleh menimpa kod baharu (cth. larian lama yang dijalankan semula): jika main sudah berubah bagi
+      # pelayan ini, larian ini tidak memasang apa-apa dan larian bagi commit terbaharu itu yang memasangnya.
+      - name: Semak versi terbaharu di main
+        id: terkini
+        working-directory: .
+        run: |
+          git fetch --quiet --depth=1 origin main
+          kod=0; git diff --quiet HEAD FETCH_HEAD -- worker-pusat .github/workflows/pusat.yml || kod=$?
+          case "$kod" in
+            0) echo "ya=true" >> "$GITHUB_OUTPUT" ;;
+            1) echo "ya=false" >> "$GITHUB_OUTPUT"
+               echo "::warning::main sudah mempunyai versi lebih baharu bagi pelayan ini. Larian ini tidak memasang apa-apa; semak larian terbaharu di main."
+               echo "Tidak dipasang: main sudah mempunyai versi lebih baharu bagi pelayan ini." >> "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "::error::Versi terbaharu di main tidak dapat disemak"; exit 1 ;;
+          esac
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker-pusat/package-lock.json
+      - run: npm ci
       # Cuba dengan domain pusat.siswacap.my dahulu. Jika gagal, pasang ke alamat workers.dev sahaja.
       - name: Pasang ke Cloudflare (domain pusat.siswacap.my)
         id: domain
-        if: github.ref == 'refs/heads/main' && env.HAS_CF == 'true'
+        if: env.HAS_CF == 'true' && steps.terkini.outputs.ya == 'true'
         continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@3 deploy
       - name: Pasang ke Cloudflare (workers.dev sahaja)
         if: steps.domain.outcome == 'failure'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           sed -i '/^routes = /d' wrangler.toml
           npx --yes wrangler@3 deploy
       # Setiap rahsia dimuat naik hanya jika ia ditetapkan dalam GitHub Secrets.
       - name: Rahsia
-        if: github.ref == 'refs/heads/main' && env.HAS_CF == 'true'
+        if: env.HAS_CF == 'true' && steps.terkini.outputs.ya == 'true'
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PUSAT_SECRET: ${{ secrets.PUSAT_SECRET }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -63,7 +112,7 @@ jobs:
           done
       # Daftar webhook Telegram ke pelayan ini (rahsia webhook diterbitkan daripada token bot, sama seperti dalam src/telegram.js)
       - name: Pasang webhook Telegram
-        if: github.ref == 'refs/heads/main' && env.HAS_CF == 'true' && steps.domain.outcome == 'success'
+        if: env.HAS_CF == 'true' && steps.terkini.outputs.ya == 'true' && steps.domain.outcome == 'success'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
@@ -74,7 +123,7 @@ jobs:
             -d "{\"url\":\"https://pusat.siswacap.my/telegram\",\"secret_token\":\"$secret\",\"allowed_updates\":[\"message\"],\"max_connections\":10}" \
             | jq -r 'if .ok then "Webhook Telegram dipasang." else "Webhook gagal: \(.description)" end'
       - name: Ringkasan
-        if: github.ref == 'refs/heads/main'
+        if: steps.terkini.outputs.ya == 'true'
         env:
           HAS_TG: ${{ secrets.TELEGRAM_BOT_TOKEN != '' }}
           HAS_SECRET: ${{ secrets.PUSAT_SECRET != '' }}

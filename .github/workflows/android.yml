@@ -12,28 +12,71 @@ on:
 permissions:
   contents: read
 
+# Langkah yang sama dikongsi oleh kedua-dua kerja melalui sauh YAML (&nama ditakrifkan, *nama digunakan semula)
 jobs:
+  # PR dan cawangan selain main: bina APK dan AAB tanpa tandatangan. Kunci tandatangan tidak diberikan kepada kod yang belum disemak.
   build:
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
+    steps:
+      - &kod
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - &java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - &gradle
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - &pakej
+        run: npm ci
+      - &solat
+        name: Muat turun data waktu solat sandaran
+        run: npm run solat-data || echo "Data sandaran dilangkau"
+      - &laman
+        run: npm run build
+      - &cap
+        run: npx cap sync android
+
+      - name: Bina APK dan AAB (tanpa tandatangan)
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug bundleRelease
+
+      - &simpan
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bijak-labur-android
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+
+  # Hanya di main. Persekitaran "produksi" mesti dihadkan kepada main oleh pemilik (Settings > Environments), supaya rahsia
+  # di dalamnya tidak dapat dibaca oleh cawangan atau PR walaupun fail aliran kerja ini diubah di situ.
+  keluaran:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: produksi
     env:
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
       HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22
-          cache: npm
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
-      - run: npm ci
-      - name: Muat turun data waktu solat sandaran
-        run: npm run solat-data || echo "Data sandaran dilangkau"
-      - run: npm run build
-      - run: npx cap sync android
+      - *kod
+      - *node
+      - *java
+      - *gradle
+      - *pakej
+      - *solat
+      - *laman
+      - *cap
 
       - name: Sediakan kunci tandatangan
         if: env.HAS_KEYSTORE == 'true'
@@ -92,15 +135,10 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug bundleRelease
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: bijak-labur-android
-          path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/build/outputs/bundle/release/app-release.aab
+      - *simpan
 
       - name: Hantar ke Google Play (trek ujian dalaman)
-        if: github.ref == 'refs/heads/main' && env.HAS_PLAY == 'true' && env.HAS_KEYSTORE == 'true'
+        if: env.HAS_PLAY == 'true' && env.HAS_KEYSTORE == 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
